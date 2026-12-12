@@ -1,0 +1,857 @@
+
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowDown,
+  BookOpen,
+  Bot,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  Edit3,
+  ExternalLink,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+  FolderOpen,
+  Globe,
+  History,
+  Image as ImageIcon,
+  Layers,
+  Link2,
+  Loader2,
+  Mail,
+  Maximize2,
+  MessageSquare,
+  Mic,
+  PenLine,
+  Plug,
+  Plus,
+  RotateCcw,
+  Search,
+  Settings,
+  Sheet,
+  ShieldAlert,
+  Sparkles,
+  Square,
+  Table2,
+  Telescope,
+  Trash2,
+  Volume2,
+  VolumeX,
+  Wand2,
+  X,
+  Bell,
+  CheckCircle2,
+  AlertTriangle,
+  Info,
+  CheckCheck,
+} from "lucide-react";
+
+import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants";
+import { geminiHeaders } from "../config/apiKey";
+import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp";
+
+// 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
+// ============================================================================
+
+/**
+ * Avalia em um único forward pass paralelo (com 0 tokens de saída via gemini-decision-1):
+ * - intent (choice): chat | document | image | workspace
+ * - skill (choice): habilidade modular mais adequada sob demanda
+ * - complexity (score 0..3): nível de profundidade analítica
+ * - needs_live_web (noul): necessidade de pesquisa na web em tempo real
+ * - open_in_canvas (noul): adequação para abertura como artefato no Canvas
+ * - wants_structured_table (noul): se comparação ou dados estruturados se beneficiam de tabela
+ * Suporta texto + anexos multimodais (imagens e PDFs) e retorna null silenciosamente
+ * caso o endpoint /decisions não esteja disponível no ambiente.
+ */
+export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
+  const cleanPrompt = String(prompt || "").trim();
+  const attachmentNames = files.map((f) => f.name).filter(Boolean);
+  if (!cleanPrompt && files.length === 0) return null;
+
+  const summaryText = attachmentNames.length
+    ? `${cleanPrompt || "Avalie os arquivos anexados."}\n[Arquivos anexados: ${attachmentNames.join(", ")}]`
+    : cleanPrompt;
+
+  const inputBlocks = [{ type: "text", text: summaryText }];
+
+  for (const f of files.slice(0, 3)) {
+    const desc = getFileDescriptor(f);
+    if ((desc.category === "image" || desc.category === "pdf") && f.size <= 8 * 1024 * 1024) {
+      try {
+        const base64Data = await fileToBase64(f);
+        if (base64Data) {
+          inputBlocks.push({
+            type: desc.category === "pdf" ? "document" : "image",
+            inline_data: {
+              mime_type: desc.mimeType,
+              data: base64Data,
+            },
+          });
+        }
+      } catch {
+        // segue com o contexto textual caso a leitura do arquivo falhe
+      }
+    }
+  }
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/decisions`,
+      {
+        method: "POST",
+        headers: geminiHeaders(),
+        body: JSON.stringify({
+          model: "gemini-decision-1",
+          input: inputBlocks.length > 1 ? inputBlocks : summaryText,
+          questions: {
+            intent: {
+              type: "choice",
+              instructions: "What is the primary goal of this user request?",
+              criteria: {
+                chat: "General conversation, Q&A, explanation, or troubleshooting.",
+                document: "Writing or editing a poem, article, essay, report, email, or creative text.",
+                image: "Generating, drawing, illustrating, or visually editing an image.",
+                workspace: "Interacting with Google Drive, Gmail, Calendar, Docs, or Sheets.",
+              },
+            },
+            skill: {
+              type: "choice",
+              instructions: "Which specialized agent skill best fits this user request?",
+              criteria: {
+                gemini_dev_expert: "Building with Gemini API, Google AI Studio, SDK @google/genai, MCP, or AI agents.",
+                research_agent: "In-depth web research, multi-source synthesis, or current facts investigation.",
+                data_analyst: "Analyzing CSV/JSON datasets, spreadsheets, numbers, or Python calculations.",
+                editorial_writer: "Drafting, rewriting, or polishing articles, essays, poems, or structured documents.",
+                none: "Casual greeting or simple direct conversation without specialized skill.",
+              },
+            },
+            complexity: {
+              type: "score",
+              instructions: "Rate the reasoning depth and analytical complexity required.",
+              criteria: [
+                "Casual greeting or simple direct lookup.",
+                "Standard explanation or everyday task.",
+                "Structured analysis, multi-step planning, or coding.",
+                "Deep research, complex software architecture, or dense synthesis.",
+              ],
+            },
+            needs_live_web: {
+              type: "noul",
+              instructions: "Does answering accurately require current events, live prices, recent news, or up-to-date web facts?",
+              criteria: {
+                true_description: "Requires recent or real-time facts from the web.",
+                false_description: "Can be answered from general knowledge, creativity, or provided files.",
+              },
+            },
+            open_in_canvas: {
+              type: "noul",
+              instructions: "Should the generated output be offered as an editable document in a side-by-side Canvas editor?",
+              criteria: {
+                true_description: "User asked to write/draft a poem, story, letter, article, plan, or structured artifact.",
+                false_description: "Conversational reply, quick answer, or workspace status check.",
+              },
+            },
+            wants_structured_table: {
+              type: "noul",
+              instructions: "Does the request ask for a side-by-side comparison, matrix, or structured tabular breakdown of non-literary data?",
+              criteria: {
+                true_description: "Analytical comparison, benchmark, schedule, or structured dataset breakdown.",
+                false_description: "Poems, stories, casual chat, or narrative explanations.",
+              },
+            },
+          },
+        }),
+        signal,
+      }
+    );
+
+    if (!response.ok) return null;
+    const data = await response.json();
+    const answers = data?.answers;
+    if (!answers) return null;
+
+    const intentConfidence = Number(answers.intent?.confidence || 0);
+    const complexityScore = Number(answers.complexity?.score ?? 1);
+    const complexityConfidence = Number(answers.complexity?.confidence || 0);
+    const needsLiveWeb = Number(answers.needs_live_web?.noul || 0) >= 0.72;
+    const openInCanvas = Number(answers.open_in_canvas?.noul || 0) >= 0.68;
+    const wantsStructuredTable = Number(answers.wants_structured_table?.noul || 0) >= 0.75;
+
+    return {
+      intent: answers.intent?.choice || "chat",
+      intentConfidence,
+      selectedSkill:
+        answers.skill?.choice &&
+        answers.skill.choice !== "none" &&
+        Number(answers.skill?.confidence || 0) >= 0.6
+          ? answers.skill.choice
+          : null,
+      complexityScore,
+      complexityConfidence,
+      needsLiveWeb,
+      openInCanvas,
+      wantsStructuredTable,
+      summaryBadge: `Decision 1 (${Math.round(Math.max(intentConfidence, complexityConfidence) * 100)}%)`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Monta uma fonte a partir de um groundingChunk. Retorna null se não houver URL. */
+function buildSource(chunk, index) {
+  const uri = chunk?.web?.uri;
+  if (!uri) return null;
+  const domain = hostnameOf(uri);
+  const title = (chunk.web?.title || "").trim() || domain;
+  return { index, uri, title, domain };
+}
+
+function hostnameOf(uri) {
+  try {
+    return new URL(uri).hostname.replace(/^www\./, "");
+  } catch {
+    return uri;
+  }
+}
+
+/**
+ * Insere marcadores [n] no texto nos pontos indicados por groundingSupports.
+ * Os offsets são de bytes UTF-8, então o trabalho é feito sobre bytes.
+ * Processa do fim para o início para que os offsets anteriores continuem válidos.
+ */
+export function addCitationMarkers(text, supports = []) {
+  if (!text || !Array.isArray(supports) || supports.length === 0) return text;
+  const enc = new TextEncoder();
+  let bytes = enc.encode(text);
+  const usable = supports
+    .filter(
+      (s) =>
+        Number.isInteger(s?.segment?.endIndex) &&
+        Array.isArray(s.groundingChunkIndices) &&
+        s.groundingChunkIndices.length > 0
+    )
+    .sort((a, b) => b.segment.endIndex - a.segment.endIndex);
+
+  for (const s of usable) {
+    const end = Math.min(Math.max(s.segment.endIndex, 0), bytes.length);
+    const marker = enc.encode(" " + s.groundingChunkIndices.slice(0, 3).map((i) => `[${i + 1}]`).join(""));
+    const merged = new Uint8Array(bytes.length + marker.length);
+    merged.set(bytes.subarray(0, end), 0);
+    merged.set(marker, end);
+    merged.set(bytes.subarray(end), end + marker.length);
+    bytes = merged;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * Envia mensagens multimodais para o Gemini com suporte a:
+ * - Histórico conversacional, AGENTS.md e SKILL.md carregadas sob demanda (Progressive Disclosure)
+ * - Telemetria de raciocínio (thought: true) e etapas do agente em tempo real
+ * - Ferramentas nativas: Google Search, URL Context, Python Code Execution
+ * - Loop de execução Function Calling para Gemini Docs MCP e Google Workspace MCP
+ * - Governança Human-in-the-Loop para ações de escrita externa
+ */
+export async function callGeminiTextAPI({
+  prompt,
+  history = [],
+  files = [],
+  modelChoice = "Auto",
+  search = false,
+  research = false,
+  isIncrementalEdit = false,
+  decisionInsights = null,
+  mcpEnabledApps = {},
+  mcpConfig = {},
+  agentsMd = DEFAULT_AGENTS_MD,
+  enabledSkills = {},
+  onAgentStep = null,
+  requestToolApproval = null,
+  systemInstruction = "",
+  signal,
+}) {
+  const { apiModel, fallbackApiModel, resolvedLabel, thinkingLevel } = selectGeminiTextModel(
+    modelChoice,
+    prompt,
+    files.length > 0,
+    search,
+    research,
+    isIncrementalEdit,
+    decisionInsights
+  );
+
+  onAgentStep?.({
+    type: "route",
+    label: `Modelo selecionado: ${resolvedLabel} (thinking: ${thinkingLevel})`,
+  });
+
+  const contents = history
+    .slice(-10)
+    .filter((item) => item.text)
+    .map((item) => ({
+      role: item.role === "assistant" ? "model" : "user",
+      parts: [{ text: item.text }],
+    }));
+
+  let hasTabularOrStructuredData = false;
+  const userParts = [];
+
+  for (const f of files) {
+    const desc = getFileDescriptor(f);
+    if (desc.category === "csv" || desc.category === "json") {
+      hasTabularOrStructuredData = true;
+    }
+    if (desc.category === "image" || desc.category === "pdf" || desc.category === "audio") {
+      const data = await fileToBase64(f);
+      userParts.push({ inlineData: { mimeType: desc.mimeType, data } });
+      userParts.push({
+        text: `[Arquivo ${desc.label} anexado: "${f.name}" (${formatFileSize(f.size)})]`,
+      });
+    } else {
+      const txt = await f.text().catch(() => "");
+      if (txt) {
+        const prefix =
+          desc.category === "csv"
+            ? `Planilha/Dados ${desc.label} ("${f.name}")`
+            : desc.category === "json"
+            ? `Dados estruturados JSON ("${f.name}")`
+            : `Arquivo ${desc.label} ("${f.name}")`;
+        userParts.push({
+          text: `${prefix}:\n\`\`\`${desc.label.toLowerCase()}\n${txt.slice(0, 24000)}\n\`\`\``,
+        });
+      } else {
+        const data = await fileToBase64(f).catch(() => "");
+        if (data) {
+          userParts.push({
+            inlineData: { mimeType: f.type || "application/octet-stream", data },
+          });
+        }
+      }
+    }
+  }
+
+  userParts.push({ text: prompt || (userParts.length === 0 ? "Olá" : "") });
+  contents.push({ role: "user", parts: userParts.filter((p) => p.text !== "" || p.inlineData) });
+
+  const detectedUrls = extractUrlsFromText(prompt);
+  const activeTools = [];
+  const activeBadges = [];
+  const activeMcpDeclarations = [];
+  const activeMcpNames = [];
+
+  for (const srv of GOOGLE_MCP_SERVERS) {
+    const isAvailable = srv.requiresGoogleLogin
+      ? Boolean(mcpConfig.googleAccount?.email && mcpEnabledApps[srv.id])
+      : Boolean(mcpEnabledApps[srv.id]);
+    if (isAvailable) {
+      activeMcpNames.push(srv.name);
+      activeMcpDeclarations.push(...(GOOGLE_MCP_FUNCTION_DECLARATIONS[srv.id] || []));
+    }
+  }
+
+  // Seleção sob demanda (Progressive Disclosure) da SKILL.md mais adequada
+  const resolvedSkillId =
+    research && enabledSkills.research_agent !== false
+      ? "research_agent"
+      : hasTabularOrStructuredData && enabledSkills.data_analyst !== false
+      ? "data_analyst"
+      : decisionInsights?.selectedSkill && enabledSkills[decisionInsights.selectedSkill] !== false
+      ? decisionInsights.selectedSkill
+      : /\b(gemini|ai studio|@google\/genai|decisions api|nano banana|mcp|agente|agent)\b/i.test(prompt || "") &&
+        enabledSkills.gemini_dev_expert !== false
+      ? "gemini_dev_expert"
+      : null;
+
+  const activeSkill = resolvedSkillId
+    ? AGENT_SKILLS.find((s) => s.id === resolvedSkillId)
+    : null;
+
+  if (activeSkill) {
+    activeBadges.push(`Skill: ${activeSkill.slug}`);
+    onAgentStep?.({
+      type: "skill",
+      label: `Skill carregada sob demanda: ${activeSkill.name} (${activeSkill.slug}/SKILL.md)`,
+    });
+  }
+
+  // Ordem estável das ferramentas para maximizar Implicit Context Caching
+  const autoWebSearch = Boolean(decisionInsights?.needsLiveWeb);
+  if (activeMcpDeclarations.length > 0) {
+    activeTools.push({ functionDeclarations: activeMcpDeclarations });
+    activeBadges.push(`MCP (${activeMcpNames.length})`);
+  }
+  if (search || research || detectedUrls.length > 0 || autoWebSearch) {
+    activeTools.push({ google_search: {} });
+    if (autoWebSearch && !search && !research) {
+      activeBadges.push("Auto Search");
+    }
+  }
+  if (detectedUrls.length > 0) {
+    activeTools.push({ url_context: {} });
+    activeBadges.push("URL Context");
+  }
+  if (hasTabularOrStructuredData) {
+    activeTools.push({ code_execution: {} });
+    activeBadges.push("Python Sandbox");
+  }
+
+  // Prefixo estático em parts[0] (regras editoriais + AGENTS.md) para cache hits de até 95%
+  const staticSystemPrompt =
+    systemInstruction ||
+    (research
+      ? `${GEMINI_CONTENT_RULES}\n\n${agentsMd}\n\nModo Deep Research ativo: investigue múltiplas perspectivas, sintetize evidências e entregue um relatório estruturado, completo e claro em português do Brasil.`
+      : `${GEMINI_CONTENT_RULES}\n\n${agentsMd}`);
+
+  const systemParts = [{ text: staticSystemPrompt }];
+  if (activeSkill) {
+    systemParts.push({
+      text: `Habilidade especializada ativa (${activeSkill.slug}/SKILL.md):\n${activeSkill.skillMd}`,
+    });
+  }
+  if (activeMcpNames.length > 0) {
+    systemParts.push({
+      text: `Servidores MCP (Model Context Protocol) ativos: ${activeMcpNames.join(
+        ", "
+      )}. Utilize as ferramentas MCP declaradas sempre que o pedido envolver documentação do Gemini/AI Studio ou aplicativos do Google Workspace.`,
+    });
+  }
+
+  const basePayload = {
+    contents,
+    systemInstruction: {
+      parts: systemParts,
+    },
+    generationConfig: {
+      thinkingConfig: {
+        thinkingLevel,
+        includeThoughts: true,
+      },
+    },
+    ...(activeTools.length > 0 ? { tools: activeTools } : {}),
+  };
+
+  const sendWithRetry = async (payloadToSend, modelName) => {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
+      {
+        method: "POST",
+        headers: geminiHeaders(),
+        body: JSON.stringify(payloadToSend),
+        signal,
+      }
+    );
+    if (!res.ok && (res.status === 404 || res.status === 403) && fallbackApiModel && modelName !== fallbackApiModel) {
+      activeEndpointModel = fallbackApiModel;
+      return fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${fallbackApiModel}:generateContent`,
+        {
+          method: "POST",
+          headers: geminiHeaders(),
+          body: JSON.stringify(payloadToSend),
+          signal,
+        }
+      );
+    }
+    return res;
+  };
+
+  let activeEndpointModel = apiModel;
+  let response = await sendWithRetry(basePayload, activeEndpointModel);
+
+  // Fallback caso alguma combinação de ferramenta ou thinkingConfig retorne 400
+  if (!response.ok && response.status === 400) {
+    const fallbackTools = [];
+    if (activeMcpDeclarations.length > 0) {
+      fallbackTools.push({ functionDeclarations: activeMcpDeclarations });
+    }
+    if (search || research || detectedUrls.length > 0 || autoWebSearch) {
+      fallbackTools.push({ google_search: {} });
+    }
+    const { thinkingConfig: _omitThinking, ...restGenConfig } = basePayload.generationConfig || {};
+    response = await sendWithRetry(
+      {
+        ...basePayload,
+        generationConfig: restGenConfig,
+        tools: fallbackTools.length > 0 ? fallbackTools : undefined,
+      },
+      activeEndpointModel
+    );
+  }
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(`Erro na API (${response.status}): ${errText || "Falha ao gerar resposta"}`);
+  }
+
+  let data = await response.json();
+  let candidate = data?.candidates?.[0];
+  let parts = candidate?.content?.parts || [];
+  const executedMcpCalls = [];
+  const collectedThoughts = [];
+  const agentTrace = [];
+
+  if (activeSkill) {
+    agentTrace.push({
+      type: "skill",
+      title: `Skill carregada: ${activeSkill.name}`,
+      detail: `${activeSkill.slug}/SKILL.md`,
+    });
+  }
+
+  const extractThoughtsFromParts = (partList) => {
+    for (const p of partList) {
+      if (p.thought && typeof p.text === "string" && p.text.trim()) {
+        collectedThoughts.push(p.text.trim());
+        onAgentStep?.({
+          type: "thought",
+          label: "Raciocínio do agente atualizado",
+          thoughtPreview: p.text.trim(),
+        });
+      }
+    }
+  };
+
+  extractThoughtsFromParts(parts);
+
+  for (let hop = 0; hop < 4; hop++) {
+    const fnCallParts = parts.filter((p) => p.functionCall);
+    if (fnCallParts.length === 0) break;
+
+    contents.push({ role: "model", parts });
+    const responseParts = [];
+    for (const part of fnCallParts) {
+      const fc = part.functionCall;
+      const isWriteAction = MCP_WRITE_TOOL_NAMES.has(fc.name);
+
+      onAgentStep?.({
+        type: "tool",
+        label: `Executando ferramenta MCP: ${fc.name}()`,
+      });
+
+      let toolResult;
+      if (isWriteAction && !mcpConfig.autoApproveWrites && typeof requestToolApproval === "function") {
+        const approved = await requestToolApproval({
+          toolName: fc.name,
+          args: fc.args || {},
+        });
+        if (!approved) {
+          toolResult = {
+            app: "Governança MCP (Human-in-the-Loop)",
+            status: "rejected_by_user",
+            message: "O usuário optou por não executar esta ação externa agora.",
+          };
+          agentTrace.push({
+            type: "governance",
+            title: `Ação bloqueada pelo usuário: ${fc.name}`,
+            detail: JSON.stringify(fc.args || {}),
+          });
+        } else {
+          toolResult = await executeGoogleMcpToolCall(fc, mcpConfig);
+          agentTrace.push({
+            type: "tool",
+            title: `Ação aprovada e executada: ${fc.name}`,
+            detail: JSON.stringify(fc.args || {}),
+          });
+        }
+      } else {
+        toolResult = await executeGoogleMcpToolCall(fc, mcpConfig);
+        agentTrace.push({
+          type: "tool",
+          title: `Ferramenta MCP: ${fc.name}`,
+          detail: JSON.stringify(fc.args || {}),
+        });
+      }
+
+      executedMcpCalls.push({ name: fc.name, args: fc.args || {}, result: toolResult });
+      responseParts.push({
+        functionResponse: { name: fc.name, response: { result: toolResult } },
+      });
+    }
+    contents.push({ role: "user", parts: responseParts });
+
+    const followUpRes = await sendWithRetry({ ...basePayload, contents }, activeEndpointModel);
+    if (!followUpRes.ok) break;
+    data = await followUpRes.json();
+    candidate = data?.candidates?.[0];
+    parts = candidate?.content?.parts || [];
+    extractThoughtsFromParts(parts);
+  }
+
+  const rawText = parts
+    .filter((p) => typeof p.text === "string" && !p.thought)
+    .map((p) => p.text)
+    .join("");
+
+  // Fontes da busca (Google Search grounding). O índice de cada fonte é o mesmo
+  // usado nas citações [n] do texto, por isso ele é guardado junto com a fonte.
+  const groundingMetadata = candidate?.groundingMetadata;
+  const chunks = groundingMetadata?.groundingChunks || [];
+  const sources = chunks
+    .map((c, idx) => buildSource(c, idx + 1))
+    .filter(Boolean)
+    .slice(0, 10);
+
+  // Citações [n] no texto, a partir de groundingSupports (offsets em bytes UTF-8).
+  const text = addCitationMarkers(rawText, groundingMetadata?.groundingSupports || []).trim();
+
+  return {
+    text: text || "Não foi possível gerar uma resposta no momento.",
+    resolvedLabel: `${resolvedLabel}${activeBadges.length ? ` · ${activeBadges.join(" + ")}` : ""}`,
+    sources,
+    hasUrlContext: detectedUrls.length > 0,
+    hasCodeExecution: hasTabularOrStructuredData,
+    mcpCalls: executedMcpCalls,
+    thoughts: collectedThoughts.join("\n\n"),
+    agentTrace,
+    activeSkill,
+  };
+}
+
+/**
+ * Executa ações rápidas no documento do Canvas utilizando Saída Estruturada
+ * (responseSchema JSON) e Model Pairing rápido (gemini-4-hydrogen / LOW).
+ */
+export async function callGeminiStructuredCanvasAction({ title, content, actionInstruction, signal }) {
+  const payload = {
+    contents: [
+      {
+        role: "user",
+        parts: [
+          {
+            text: `Título atual: ${title || "Sem título"}\n\nConteúdo atual:\n${content}\n\nInstrução editorial: ${actionInstruction}`,
+          },
+        ],
+      },
+    ],
+    systemInstruction: {
+      parts: [
+        {
+          text: "Você é um editor sênior. Aplique a transformação solicitada preservando a clareza e retorne estritamente no schema JSON definido.",
+        },
+      ],
+    },
+    generationConfig: {
+      responseMimeType: "application/json",
+      thinkingConfig: { thinkingLevel: "LOW" },
+      responseSchema: {
+        type: "OBJECT",
+        properties: {
+          title: { type: "STRING" },
+          content: { type: "STRING" },
+          summaryOfChanges: { type: "STRING" },
+        },
+        required: ["title", "content", "summaryOfChanges"],
+      },
+    },
+  };
+
+  const primaryUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent`;
+  const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
+
+  let activeUrl = primaryUrl;
+  let response = await fetch(activeUrl, {
+    method: "POST",
+    headers: geminiHeaders(),
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!response.ok && (response.status === 404 || response.status === 403)) {
+    activeUrl = fallbackUrl;
+    response = await fetch(activeUrl, {
+      method: "POST",
+      headers: geminiHeaders(),
+      body: JSON.stringify(payload),
+      signal,
+    });
+  }
+
+  if (!response.ok && response.status === 400) {
+    const { thinkingConfig: _omitThinking, ...restGenConfig } = payload.generationConfig;
+    response = await fetch(activeUrl, {
+      method: "POST",
+      headers: geminiHeaders(),
+      body: JSON.stringify({ ...payload, generationConfig: restGenConfig }),
+      signal,
+    });
+  }
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(`Erro ao transformar documento (${response.status}): ${errText}`);
+  }
+
+  const data = await response.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+  return JSON.parse(rawText);
+}
+
+/**
+ * Sintetiza texto em áudio falado utilizando o modelo Gemini TTS
+ * (gemini-3.8-flash-tts com fallback automático para 3.8-flash-lite-tts e 2.5-flash-preview-tts)
+ * e retorna uma Object URL pronta para reprodução no navegador.
+ */
+export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
+  const cleanText = String(text || "").replace(/[#*`>_~]/g, "").trim().slice(0, 3500);
+  if (!cleanText) throw new Error("Não há texto disponível para leitura.");
+
+  const buildPayload = (ttsModel) => ({
+    contents: [{ parts: [{ text: cleanText }] }],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+    },
+    model: ttsModel,
+  });
+
+  const ttsCandidates = [
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
+    "gemini-2.5-flash-preview-tts",
+  ];
+
+  let response = null;
+  for (const modelId of ttsCandidates) {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`,
+      {
+        method: "POST",
+        headers: geminiHeaders(),
+        body: JSON.stringify(buildPayload(modelId)),
+        signal,
+      }
+    );
+    if (response.ok) break;
+    if (response.status !== 404 && response.status !== 403 && response.status !== 400) break;
+  }
+
+  if (!response || !response.ok) {
+    const errText = await response?.text().catch(() => "");
+    throw new Error(`Erro TTS (${response?.status || 500}): ${errText || "Falha ao sintetizar voz"}`);
+  }
+
+  const data = await response.json();
+  const part = data?.candidates?.[0]?.content?.parts?.[0];
+  const audioData = part?.inlineData?.data;
+  const mimeType = part?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+  if (!audioData) throw new Error("A API não retornou dados de áudio.");
+
+  const rateMatch = mimeType.match(/rate=(\d+)/);
+  const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+  const wavBlob = pcm16ToWavBlob(audioData, sampleRate);
+  return URL.createObjectURL(wavBlob);
+}
+
+/**
+ * Gera ou edita imagens utilizando os modelos Nano Banana (multimodal TEXT + IMAGE),
+ * aceitando imagens de referência anexadas ou a imagem anterior do histórico.
+ */
+export async function callNanoBananaImageAPI({
+  prompt,
+  files = [],
+  previousImageBase64 = null,
+  previousImageMimeType = "image/png",
+  imageModel = "gemini-nano-banana-3",
+  signal,
+}) {
+  const parts = [];
+
+  if (files.length > 0) {
+    for (const f of files) {
+      if (f.type.startsWith("image/")) {
+        parts.push({ inlineData: { mimeType: f.type, data: await fileToBase64(f) } });
+      }
+    }
+  } else if (previousImageBase64) {
+    parts.push({
+      inlineData: { mimeType: previousImageMimeType, data: previousImageBase64 },
+    });
+  }
+
+  parts.push({
+    text: prompt || "Crie uma imagem minimalista de estética limpa e editorial.",
+  });
+
+  const payload = {
+    contents: [{ role: "user", parts }],
+    generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
+  };
+
+  const modelMeta = NANO_BANANA_MODELS.find((m) => m.id === imageModel) || NANO_BANANA_MODELS[0];
+  let response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${modelMeta.id}:generateContent`,
+    {
+      method: "POST",
+      headers: geminiHeaders(),
+      body: JSON.stringify(payload),
+      signal,
+    }
+  );
+
+  if (!response.ok && modelMeta.fallbackId && modelMeta.fallbackId !== modelMeta.id) {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelMeta.fallbackId}:generateContent`,
+      {
+        method: "POST",
+        headers: geminiHeaders(),
+        body: JSON.stringify(payload),
+        signal,
+      }
+    );
+  }
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(`Erro Nano Banana (${response.status}): ${errText || "Falha ao gerar imagem"}`);
+  }
+
+  const data = await response.json();
+  const resParts = data?.candidates?.[0]?.content?.parts || [];
+  let imageUrl = "";
+  let rawBase64 = "";
+  let mimeType = "image/png";
+  let caption = "";
+
+  for (const p of resParts) {
+    if (p.inlineData?.data) {
+      rawBase64 = p.inlineData.data;
+      mimeType = p.inlineData.mimeType || "image/png";
+      imageUrl = `data:${mimeType};base64,${rawBase64}`;
+    } else if (p.text) {
+      caption += p.text;
+    }
+  }
+
+  if (!imageUrl) throw new Error("O modelo não retornou uma imagem.");
+
+  const modelName = modelMeta.name || "Nano Banana 3";
+
+  return {
+    imageUrl,
+    rawBase64,
+    mimeType,
+    caption: caption.trim() || `Imagem gerada com ${modelName}.`,
+    modelName,
+  };
+}
+
