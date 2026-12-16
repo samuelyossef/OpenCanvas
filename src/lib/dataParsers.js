@@ -143,8 +143,11 @@ export function splitChatContent(text = "") {
       while (j < lines.length && !/^\s*```\s*$/.test(lines[j])) j += 1;
       if (j < lines.length) {
         const lang = fence[1].toLowerCase();
-        if (lang === "chart") {
-          const config = parseChartBlock(lines.slice(i + 1, j).join("\n"));
+        if (lang === "chart" || lang === "json") {
+          const body = lines.slice(i + 1, j).join("\n");
+          // Um bloco json só vira gráfico com a forma de gráfico (type conhecido e data).
+          const looksLikeChart = lang === "chart" || /"type"\s*:\s*"(bar|line|area|pie|table)"/.test(body);
+          const config = looksLikeChart ? parseChartBlock(body) : null;
           flushText();
           if (config) {
             segments.push({ type: "chart", config });
@@ -349,7 +352,13 @@ export function buildChartConfigFromTable(table, title = "Visualização de Dado
  */
 export function parseChartBlock(raw = "") {
   try {
-    const parsed = JSON.parse(String(raw || ""));
+    // Modelos costumam deixar vírgula sobrando ou comentários de linha; aceita os dois.
+    const cleaned = String(raw || "")
+      .split("\n")
+      .filter((line) => !/^\s*\/\//.test(line))
+      .join("\n")
+      .replace(/,\s*([}\]])/g, "$1");
+    const parsed = JSON.parse(cleaned);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     if (!Array.isArray(parsed.data) || parsed.data.length === 0) return null;
 
