@@ -65,10 +65,13 @@ import {
 import { VoiceBars } from "./ui";
 import { CHAT_MODELS, DICTATION, NANO_BANANA_MODELS, PROMPTS, SPRING } from "../config/constants";
 import { cn, extractUrlsFromText, formatFileSize, getFileDescriptor } from "../lib/utils";
+import { getOpenRouterApiKey } from "../config/apiKey";
+import { getFunctionPrefs, setFunctionPrefs } from "../config/openrouterPrefs";
+import { chatComposerOptions, fetchCatalog } from "../services/openrouterCatalog";
 
 export const AIComposer = memo(function AIComposer({
   prompts = PROMPTS,
-  models = CHAT_MODELS,
+  models,
   dictation = DICTATION,
   onSubmit,
   onStop,
@@ -89,7 +92,25 @@ export const AIComposer = memo(function AIComposer({
   const [focus, setFocus] = useState(false);
   const [listening, setListening] = useState(false);
   const [promptIdx, setPromptIdx] = useState(0);
-  const [model, setModel] = useState(models[0]?.id || "Auto");
+  // Com chave do OpenRouter, o seletor lista o catálogo de Chat e a escolha vai para o modelo principal
+  // de Chat (é esse que o envio usa). Sem chave, segue a lista do Gemini.
+  const openRouterActive = !models && Boolean(getOpenRouterApiKey());
+  const [orModels, setOrModels] = useState([]);
+  const listModels = models || (openRouterActive ? orModels : CHAT_MODELS);
+  const [model, setModel] = useState(() =>
+    openRouterActive ? getFunctionPrefs("chat").model || "" : listModels[0]?.id || "Auto"
+  );
+
+  useEffect(() => {
+    if (!openRouterActive) return undefined;
+    let alive = true;
+    fetchCatalog("chat")
+      .then((list) => alive && setOrModels(chatComposerOptions(list)))
+      .catch(() => alive && setOrModels([]));
+    return () => {
+      alive = false;
+    };
+  }, [openRouterActive]);
   const [imageModel, setImageModel] = useState(NANO_BANANA_MODELS[0].id);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
@@ -294,7 +315,7 @@ export const AIComposer = memo(function AIComposer({
   const btnSize = compact ? 36 : 40;
   const activeModelLabel = imageMode
     ? NANO_BANANA_MODELS.find((m) => m.id === imageModel)?.name || "Nano Banana 3"
-    : models.find((m) => m.id === model)?.name || model;
+    : listModels.find((m) => m.id === model)?.name || model || "Escolher modelo";
 
   return (
     <div onKeyDown={onKeyDown} className="relative w-full">
@@ -487,7 +508,7 @@ export const AIComposer = memo(function AIComposer({
                     onClick={(e) => e.stopPropagation()}
                     className="absolute bottom-full left-0 z-40 mb-2.5 w-[264px] origin-bottom-left rounded-[20px] bg-white p-1.5 shadow-[0_0_0_1px_rgb(0_0_0/0.07),0_20px_40px_-14px_rgb(0_0_0/0.26)]"
                   >
-                    {(imageMode ? NANO_BANANA_MODELS : models).map((m) => {
+                    {(imageMode ? NANO_BANANA_MODELS : listModels).map((m) => {
                       const selected = imageMode ? m.id === imageModel : m.id === model;
                       return (
                         <li key={m.id}>
@@ -497,7 +518,10 @@ export const AIComposer = memo(function AIComposer({
                             aria-selected={selected}
                             onClick={() => {
                               if (imageMode) setImageModel(m.id);
-                              else setModel(m.id);
+                              else {
+                                setModel(m.id);
+                                if (openRouterActive) setFunctionPrefs("chat", { model: m.id });
+                              }
                               setMenu(false);
                               inputRef.current?.focus();
                             }}
