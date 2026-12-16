@@ -139,6 +139,15 @@ const priceFormatter = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 2,
 });
 
+/** Janela de contexto em tokens, legível (ex.: "128K tokens"). Vazio se o catálogo não informar. */
+export function formatContextWindow(contextLength) {
+  const n = Number(contextLength);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M tokens`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}K tokens`;
+  return `${n} tokens`;
+}
+
 /**
  * Converte o preço por token do catálogo em algo legível por milhão de tokens.
  * Retorna null quando não há preço utilizável e "Preço variável" para valores negativos.
