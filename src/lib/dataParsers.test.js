@@ -9,6 +9,7 @@ import {
   parseJsonToTable,
   parseSortableNumber,
   parseXmlToTable,
+  replaceChatBlock,
   splitChatContent,
   tableToCsv,
 } from "./dataParsers.js";
@@ -171,4 +172,45 @@ test("parseChartFence accepts chart and chart-shaped json only", () => {
   assert.ok(parseChartFence("json", '{"type":"pie","data":[{"a":1}]}'));
   assert.equal(parseChartFence("json", '{"nome":"x"}'), null);
   assert.equal(parseChartFence("js", '{"type":"bar","data":[{"a":1}]}'), null);
+});
+
+test("replaceChatBlock edits one table and keeps text and the chart block", () => {
+  const text = [
+    "Intro",
+    "",
+    "| A | B |",
+    "| --- | ---: |",
+    "| x | 1 |",
+    "",
+    "```chart",
+    '{"type":"bar","title":"T","xKey":"A","series":["B"],"data":[{"A":"x","B":1}]}',
+    "```",
+    "",
+    "| C | D |",
+    "| --- | --- |",
+    "| y | 2 |",
+  ].join("\n");
+  const out = replaceChatBlock(text, 0, { type: "table", headers: ["A", "B"], rows: [["x", "9"], ["z", "3"]], alignments: ["left", "right"] });
+  const segments = splitChatContent(out);
+  const tables = segments.filter((s) => s.type === "table");
+  const charts = segments.filter((s) => s.type === "chart");
+  assert.equal(tables.length, 2);
+  assert.deepEqual(tables[0].table.rows, [["x", "9"], ["z", "3"]]);
+  assert.deepEqual(tables[1].table.rows, [["y", "2"]]);
+  assert.equal(charts.length, 1);
+  assert.equal(charts[0].config.title, "T");
+  assert.ok(out.startsWith("Intro"));
+});
+
+test("replaceChatBlock rewrites a chart block from its config", () => {
+  const text = '```chart\n{"type":"bar","xKey":"A","series":["B"],"data":[{"A":"x","B":1}]}\n```';
+  const out = replaceChatBlock(text, 0, {
+    type: "chart",
+    config: { type: "line", title: "Novo", xKey: "A", series: ["B"], data: [{ A: "x", B: 5 }] },
+  });
+  const [seg] = splitChatContent(out);
+  assert.equal(seg.type, "chart");
+  assert.equal(seg.config.title, "Novo");
+  assert.equal(seg.config.type, "line");
+  assert.equal(seg.config.data[0].B, 5);
 });

@@ -458,3 +458,27 @@ export async function buildTabularPreview(file) {
     return null;
   }
 }
+
+/** Serializa um bloco ```chart de volta para Markdown. */
+export function chartToFence(config) {
+  return "```chart\n" + JSON.stringify(config, null, 2) + "\n```";
+}
+
+/**
+ * Troca o bloco de tabela ou gráfico de número `blockIndex` (contando só tabelas e gráficos,
+ * na ordem do texto) e devolve o texto inteiro. Os demais blocos e textos são preservados.
+ */
+export function replaceChatBlock(text = "", blockIndex, next) {
+  let k = -1;
+  return splitChatContent(text)
+    .map((seg) => {
+      if (seg.type === "text") return seg.text;
+      k += 1;
+      if (k === blockIndex && next?.type === "table") {
+        return tableToMarkdown(next.headers, next.rows, next.alignments);
+      }
+      if (k === blockIndex && next?.type === "chart") return chartToFence(next.config);
+      return seg.type === "table" ? seg.table.markdown : chartToFence(seg.config);
+    })
+    .join("\n");
+}
