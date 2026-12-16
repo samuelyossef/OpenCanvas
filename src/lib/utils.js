@@ -61,6 +61,7 @@ import {
   Info,
   CheckCheck,
 } from "lucide-react";
+import { OFFICE_FORMATS } from "./fileFormats.js";
 
 
 
@@ -123,6 +124,15 @@ export function getFileDescriptor(file) {
       label: "JSON",
       mimeType: "application/json",
       badgeBg: "border-blue-200 bg-blue-50 text-blue-700",
+    };
+  }
+  const ext = name.split(".").pop();
+  if (OFFICE_FORMATS[ext]) {
+    return {
+      category: "office",
+      label: OFFICE_FORMATS[ext].label,
+      mimeType: OFFICE_FORMATS[ext].mimeType,
+      badgeBg: "border-sky-200 bg-sky-50 text-sky-700",
     };
   }
   return {

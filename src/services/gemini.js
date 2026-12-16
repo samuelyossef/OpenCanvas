@@ -77,6 +77,8 @@ import {
 } from "./openrouterCatalog.js";
 import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
+import { extractFileText } from "../lib/fileExtraction.js";
+import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
@@ -388,24 +390,30 @@ export async function callGeminiTextAPI({
         text: `[Arquivo ${desc.label} anexado: "${f.name}" (${formatFileSize(f.size)})]`,
       });
     } else {
-      const txt = await f.text().catch(() => "");
-      if (txt) {
+      // Texto, código, planilhas e documentos Office viram texto extraído localmente.
+      const extracted = await extractFileText(f).catch((err) => ({ text: "", error: err?.message }));
+      if (extracted.text) {
+        const body = extracted.text.slice(0, MAX_EXTRACTED_CHARS);
         const prefix =
           desc.category === "csv"
             ? `Planilha/Dados ${desc.label} ("${f.name}")`
             : desc.category === "json"
             ? `Dados estruturados JSON ("${f.name}")`
+            : desc.category === "office"
+            ? `Documento ${desc.label} ("${f.name}")`
             : `Arquivo ${desc.label} ("${f.name}")`;
+        const truncated =
+          extracted.text.length > body.length
+            ? `\n[trecho truncado: ${body.length} de ${extracted.text.length} caracteres enviados]`
+            : "";
         userParts.push({
-          text: `${prefix}:\n\`\`\`${desc.label.toLowerCase()}\n${txt.slice(0, 24000)}\n\`\`\``,
+          text: `${prefix}:\n\`\`\`${desc.label.toLowerCase()}\n${body}\n\`\`\`${truncated}`,
         });
+        if (extracted.notice) userParts.push({ text: `[Aviso sobre "${f.name}": ${extracted.notice}]` });
       } else {
-        const data = await fileToBase64(f).catch(() => "");
-        if (data) {
-          userParts.push({
-            inlineData: { mimeType: f.type || "application/octet-stream", data },
-          });
-        }
+        userParts.push({
+          text: `[Não foi possível ler "${f.name}": ${extracted.error || "arquivo sem texto"}]`,
+        });
       }
     }
   }
