@@ -76,13 +76,14 @@ export const DataTableBlockView = memo(function DataTableBlockView({
   headers = [],
   rows = [],
   alignments = [],
+  defaultShowChart = false,
 }) {
   const [query, setQuery] = useState("");
   const [sortCol, setSortCol] = useState(null);
   const [sortDir, setSortDir] = useState("asc");
   const [copiedFmt, setCopiedFmt] = useState(null);
   const [expanded, setExpanded] = useState(false);
-  const [showInlineChart, setShowInlineChart] = useState(false);
+  const [showInlineChart, setShowInlineChart] = useState(defaultShowChart);
 
   const inlineChartConfig = useMemo(
     () => buildChartConfigFromTable({ headers, rows }, "Visualização Gráfica da Tabela"),
