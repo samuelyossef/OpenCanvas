@@ -1,12 +1,13 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
+import { t } from "../i18n";
 
 /** Numbered list of web search sources, with links that open in a new tab. */
-export function SourcesList({ sources = [], title = "Fontes", className = "" }) {
+export function SourcesList({ sources = [], title = null, className = "" }) {
   if (!sources?.length) return null;
   return (
     <div className={className}>
-      <p className="mb-1.5 text-[11px] font-medium text-neutral-500">{title}</p>
+      <p className="mb-1.5 text-[11px] font-medium text-neutral-500">{title ?? t("sources.title")}</p>
       <ol className="space-y-1">
         {sources.map((src, i) => (
           <li key={`${src.uri}-${i}`} className="text-[12px] leading-snug">
