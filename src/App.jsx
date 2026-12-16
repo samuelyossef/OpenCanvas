@@ -82,6 +82,7 @@ import {
 import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from "./config/modelPrefs";
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { buildTabularPreview } from "./lib/dataParsers.js";
+import { shouldGenerateImage } from "./lib/intentRouting.js";
 import { hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { extractFileText } from "./lib/fileExtraction";
 import {
@@ -1151,18 +1152,17 @@ export function App() {
           : null;
 
         const hasImageFile = files.some((f) => getFileDescriptor(f).category === "image");
-        const shouldGenerateImage =
-          Boolean(options.imageMode) ||
-          (decisionInsights?.intent === "image" &&
-            decisionInsights.intentConfidence >= 0.78 &&
-            !options.research &&
-            !options.search) ||
-          (!hasImageFile &&
-            /\b(gere uma imagem|crie uma imagem|desenhe|ilustre|faça uma foto|gera uma imagem)\b/i.test(
-              promptText || ""
-            ));
+        const wantsImage = shouldGenerateImage({
+          promptText,
+          imageMode: Boolean(options.imageMode),
+          decisionIntent: decisionInsights?.intent,
+          intentConfidence: decisionInsights?.intentConfidence,
+          hasImageFile,
+          research: Boolean(options.research),
+          search: Boolean(options.search),
+        });
 
-        if (shouldGenerateImage) {
+        if (wantsImage) {
           setAgentLiveStatus("Gerando imagem com Nano Banana…");
           const prevImgMsg = [...baseHistory]
             .reverse()
