@@ -218,6 +218,12 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
   return compatible;
 }
 
+/** Linha do chat para cada falha elegível: qual modelo falhou, por quê e para onde o app foi. */
+function routeLabel({ modelId, status, nextCandidate }) {
+  const next = nextCandidate ? `passou para ${nextCandidate}` : "não há mais modelos na lista";
+  return `Tentou ${modelId} (${status}), ${next}`;
+}
+
 /** Retry-After do OpenRouter, em segundos, limitado a 3 s: pausa curta antes do próximo candidato. */
 const MAX_RETRY_AFTER_MS = 3000;
 const DEFAULT_429_PAUSE_MS = 1000;
@@ -261,7 +267,8 @@ function leanChatBody(body) {
 /** Mesmo contrato de um fetch do generateContent: devolve um Response no formato Gemini. */
 export async function openRouterGenerate(payload, model, signal, opts = {}) {
   const modelIds = await resolveCompatibleModels(payload, model, opts, signal);
-  let firstRequest = true;
+  // Uma requisição por modelo, na ordem da lista: sem `models`, para não haver dupla tentativa
+  // (o provedor não repete os fallbacks que o app já tenta).
   // Depois de um 400, os pedidos seguintes saem sem os campos que o provedor recusou.
   let lean = false;
   // Depois de um 400 que cita instrução/sistema, a instrução vai no turno do usuário.
@@ -310,11 +317,10 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
     const { result } = await runWithModelFallback({
       modelIds,
       signal,
+      onAttempt: (event) => opts.onRoute?.(routeLabel(event)),
       request: async (modelId) => {
-        const useModelsArray = firstRequest;
-        firstRequest = false;
         try {
-          return await sendChat(modelId, useModelsArray ? modelIds.slice(1) : [], lean);
+          return await sendChat(modelId, [], lean);
         } catch (error) {
           if (error?.status !== 400) throw error;
           // 400 pode vir da forma do corpo (models, reasoning, require_parameters). Repete o mesmo

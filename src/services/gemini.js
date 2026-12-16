@@ -550,8 +550,15 @@ export async function callGeminiTextAPI({
     ...(activeTools.length > 0 ? { tools: activeTools } : {}),
   };
 
+  const routeTrace = [];
   const sendWithRetry = async (payloadToSend, modelName) => {
-    if (useOpenRouter) return openRouterGenerate(payloadToSend, modelName, signal, { fallbacks: chatPrefs.fallbacks, routing: orRouting });
+    if (useOpenRouter) {
+      return openRouterGenerate(payloadToSend, modelName, signal, {
+        fallbacks: chatPrefs.fallbacks,
+        routing: orRouting,
+        onRoute: (label) => routeTrace.push(label),
+      });
+    }
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
       {
@@ -612,7 +619,7 @@ export async function callGeminiTextAPI({
   let parts = candidate?.content?.parts || [];
   const executedMcpCalls = [];
   const collectedThoughts = [];
-  const agentTrace = [];
+  const agentTrace = routeTrace.map((title) => ({ type: "route", title }));
 
   if (activeSkill) {
     agentTrace.push({
