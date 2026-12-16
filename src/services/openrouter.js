@@ -220,10 +220,32 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
 
 /** Retry-After do OpenRouter, em segundos, limitado a 3 s: pausa curta antes do próximo candidato. */
 const MAX_RETRY_AFTER_MS = 3000;
+const DEFAULT_429_PAUSE_MS = 1000;
 function retryAfterMsFrom(res) {
   const seconds = Number(res?.headers?.get?.("retry-after"));
-  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  if (!Number.isFinite(seconds) || seconds <= 0) return res?.status === 429 ? DEFAULT_429_PAUSE_MS : 0;
   return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
+}
+
+/** Alguns modelos (ex.: Gemma no OpenRouter) recusam o papel `system`: junta a instrução no primeiro turno do usuário. */
+export function mergeSystemIntoUser(body) {
+  const systemTexts = body.messages.filter((m) => m.role === "system").map((m) => String(m.content || ""));
+  if (!systemTexts.length) return body;
+  const rest = body.messages.filter((m) => m.role !== "system");
+  const system = systemTexts.join("\n\n");
+  const firstUser = rest.findIndex((m) => m.role === "user");
+  if (firstUser === -1) return { ...body, messages: [{ role: "user", content: system }, ...rest] };
+  const user = rest[firstUser];
+  const merged = Array.isArray(user.content)
+    ? [{ type: "text", text: system }, ...user.content]
+    : `${system}\n\n${user.content ?? ""}`;
+  const messages = rest.map((m, i) => (i === firstUser ? { ...m, content: merged } : m));
+  return { ...body, messages };
+}
+
+/** Modelos que recusam instrução de sistema, identificados pelo ID. */
+export function rejectsSystemRole(modelId) {
+  return /gemma/i.test(String(modelId || ""));
 }
 
 /** Corpo sem os campos que um 400 costuma recusar: reasoning e require_parameters/max_price. */
@@ -242,9 +264,12 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
   let firstRequest = true;
   // Depois de um 400, os pedidos seguintes saem sem os campos que o provedor recusou.
   let lean = false;
+  // Depois de um 400 que cita instrução/sistema, a instrução vai no turno do usuário.
+  let mergeSystem = false;
   const sendChat = async (modelId, fallbacks, useLean) => {
     const fullBody = toOpenRouterBody(payload, modelId, { ...opts, fallbacks });
-    const body = useLean ? leanChatBody(fullBody) : fullBody;
+    const leaned = useLean ? leanChatBody(fullBody) : fullBody;
+    const body = mergeSystem || rejectsSystemRole(modelId) ? mergeSystemIntoUser(leaned) : leaned;
     const res = await fetch(URL_CHAT, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
@@ -295,6 +320,7 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
           // 400 pode vir da forma do corpo (models, reasoning, require_parameters). Repete o mesmo
           // modelo uma vez sem esses campos; se ainda falhar, o runner avança para o próximo.
           lean = true;
+          if (/instruc|system|developer|sistema/i.test(error.message || "")) mergeSystem = true;
           return sendChat(modelId, [], true);
         }
       },

@@ -706,3 +706,37 @@ test("Retry-After curto espera antes do próximo candidato", async () => {
 });
 
 const DEFAULT_ROUTING_FOR_TEST = { sort: null, partition: "model", order: [], only: [], ignore: [], allowFallbacks: true, requireParameters: false, dataCollection: "allow", zdr: false, maxPrice: { prompt: "", completion: "", image: "", request: "" } };
+
+const systemPayload = () => ({ ...textPayload(), systemInstruction: { parts: [{ text: "REGRAS DO SISTEMA" }] } });
+
+test("Gemma (:free) recebe a instrução de sistema no turno do usuário, sem papel system", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.messages.some((m) => m.role === "system")) {
+      return jsonResponse({ error: { message: "Developer instruction is not enabled for models/gemma" } }, 400);
+    }
+    return jsonResponse(openRouterResponse("ok gemma", "google/gemma-4-26b-a4b-it:free"));
+  });
+
+  const response = await openRouterGenerate(systemPayload(), "google/gemma-4-26b-a4b-it:free", undefined, {});
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "ok gemma");
+  assert.equal(chatCalls().length, 1);
+  const user = chatCalls()[0].body.messages.find((m) => m.role === "user");
+  assert.match(JSON.stringify(user.content), /REGRAS DO SISTEMA/);
+});
+
+test("400 que cita instrução de sistema repete sem papel system e com o texto no usuário", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.messages.some((m) => m.role === "system")) {
+      return jsonResponse({ error: { message: "Developer instruction is not enabled for this model" } }, 400);
+    }
+    return jsonResponse(openRouterResponse("ok sem system", "acme/modelo"));
+  });
+
+  const response = await openRouterGenerate(systemPayload(), "acme/modelo", undefined, {});
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "ok sem system");
+  assert.equal(chatCalls().length, 2);
+  assert.equal(chatCalls()[1].body.messages.some((m) => m.role === "system"), false);
+  assert.match(JSON.stringify(chatCalls()[1].body.messages.find((m) => m.role === "user").content), /REGRAS DO SISTEMA/);
+});
