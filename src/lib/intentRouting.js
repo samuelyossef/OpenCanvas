@@ -3,9 +3,10 @@
 // e DataTableBlockView), nunca imagem. Imagem só quando o usuário pede imagem, ilustração,
 // foto ou arte, ou aciona o botão Imagem.
 
-// Pedidos de dados visuais: gráfico, tabela, pizza, barras, linha, área, diagrama de dados.
+// Pedidos de dados visuais: gráfico (de pizza, barras, linha etc. entram por "gráfico"), tabela,
+// diagrama de dados, planilha. "pizza" e "barras" sozinhos não contam: "desenhe uma pizza" é imagem.
 const DATA_VISUAL_REQUEST =
-  /\b(gr[aá]fico|gr[aá]ficos|grafico|graficos|chart|charts|pizza|barras?|tabela|tabelas|diagrama de dados|visualiza[cç][aã]o de (dados|n[uú]meros)|planilha)\b/i;
+  /\b(gr[aá]fico|gr[aá]ficos|grafico|graficos|chart|charts|tabela|tabelas|diagrama de dados|visualiza[cç][aã]o de (dados|n[uú]meros)|planilha|em (barras|pizza|linhas?|[aá]rea)|(barras|pizza) com (dados|valores|n[uú]meros))\b/i;
 
 // Sinais de imagem de verdade: imagem, ilustração, foto, arte, pintura, retrato, logo.
 const EXPLICIT_IMAGE_REQUEST =

@@ -28,6 +28,8 @@ const imagePhrases = [
   "crie uma ilustração para o post",
   "faça uma foto realista de uma praia",
   "desenhe uma imagem de um gráfico estilizado",
+  "desenhe uma pizza",
+  "desenhe um prato de pizza",
 ];
 
 for (const phrase of imagePhrases) {
