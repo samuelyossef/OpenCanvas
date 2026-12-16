@@ -1,6 +1,6 @@
-// Categorias e preferências das notificações do espaço.branco.
-// Tudo fica local: as preferências vão para o localStorage e a Notification API
-// do navegador é usada só para avisar quando a aba está em segundo plano.
+// Categories and preferences for espaço.branco notifications.
+// Everything stays local: preferences go to localStorage and the Notification API
+// in the browser is used only to alert when the tab is in the background.
 
 export const NOTIFICATION_CATEGORIES = [
   {
@@ -25,7 +25,7 @@ export const NOTIFICATION_CATEGORIES = [
   },
 ];
 
-// Itens da lista original que não têm origem neste app (não são oferecidos como opção).
+// Items from the original list that have no origin in this app (they are not offered as options).
 export const NOT_APPLICABLE_NOTIFICATIONS = [
   "Notificações push de outros apps",
   "Tarefas agendadas",
@@ -38,7 +38,7 @@ const CATEGORY_IDS = NOTIFICATION_CATEGORIES.map((c) => c.id);
 export const DEFAULT_NOTIFICATION_PREFS = {
   // Central de notificações e aviso na tela (toast) por categoria.
   inApp: { responses: true, permissions: true, activity: true, errors: true },
-  // Notificação do sistema (navegador) quando a aba está oculta. Desligada por padrão.
+  // System (browser) notification when the tab is hidden. Off by default.
   browser: { responses: false, permissions: false, activity: false, errors: false },
 };
 
@@ -46,7 +46,7 @@ export function isNotificationCategory(id) {
   return CATEGORY_IDS.includes(id);
 }
 
-/** Normaliza preferências vindas do localStorage, preenchendo o que faltar com o padrão. */
+/** Normalizes preferences coming from localStorage, filling missing values with defaults. */
 export function normalizeNotificationPrefs(raw) {
   const source = raw && typeof raw === "object" ? raw : {};
   const pick = (group) => {
@@ -79,15 +79,15 @@ export function saveNotificationPrefs(storage, prefs) {
 
 export const STORAGE_KEY = "espaco_branco_notif_prefs_v1";
 
-/** Uma notificação deve aparecer na central/toast para esta categoria? */
+/** Should a notification appear in the center/toast for this category? */
 export function shouldShowInApp(prefs, category) {
   if (!isNotificationCategory(category)) return true;
   return prefs.inApp[category] !== false;
 }
 
 /**
- * Deve disparar a Notification do navegador?
- * Só com a aba oculta, permissão concedida e a categoria ligada.
+ * Should the browser Notification be fired?
+ * Only with the tab hidden, permission granted, and the category on.
  */
 export function shouldSendBrowserNotification({ prefs, category, hidden, permission }) {
   if (!hidden || permission !== "granted") return false;
@@ -95,7 +95,7 @@ export function shouldSendBrowserNotification({ prefs, category, hidden, permiss
   return prefs.browser[category] === true;
 }
 
-/** Categoria padrão quando quem chama não informa uma. */
+/** Default category when the caller does not provide one. */
 export function defaultCategoryFor(type) {
   return type === "error" ? "errors" : "activity";
 }

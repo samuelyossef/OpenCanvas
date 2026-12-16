@@ -25,7 +25,7 @@ function asString(value) {
   return typeof value === "string" ? value : "";
 }
 
-/** Saneia fallbacks: strings não vazias, únicas, sem o principal, no máximo MAX_FALLBACKS. */
+/** Sanitizes fallbacks: non-empty, unique strings, without the primary, at most MAX_FALLBACKS. */
 function cleanFallbacks(list, model) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -46,7 +46,7 @@ function readRaw() {
     const raw = window.localStorage.getItem(PREFS_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    // JSON válido mas com forma inesperada vira preferências seguras.
+    // Valid JSON with an unexpected shape becomes safe defaults.
     return asPlainObject(parsed);
   } catch {
     return null;
@@ -62,13 +62,13 @@ function writeRaw(value) {
 }
 
 /**
- * Lê as preferências salvas. Migra a preferência antiga (openrouter/auto) para o modelo
- * principal de Chat e Canvas, sem exigir nova configuração.
+ * Reads the saved preferences. Migrates the old preference (openrouter/auto) to the
+ * primary Chat and Canvas model, without requiring new setup.
  */
 export function getOpenRouterPrefs() {
   const saved = readRaw() || {};
   const savedFunctions = asPlainObject(saved.functions);
-  // Migração: o modelo único antigo vira o principal de Chat e Canvas, se ainda não houver escolha nova.
+  // Migration: the old single model becomes the primary for Chat and Canvas, if there is no new choice yet.
   const legacy = getOpenRouterModel();
   const functions = {};
   for (const name of OPENROUTER_FUNCTIONS) {
@@ -94,7 +94,7 @@ export function getOpenRouterPrefs() {
   routing.only = normalizeSlugs(routing.only);
   routing.ignore = normalizeSlugs(routing.ignore);
   routing.order = normalizeSlugs(routing.order);
-  // order tem precedência sobre sort; não devolvemos os dois juntos.
+  // order takes precedence over sort; we never return both together.
   if (routing.order.length) routing.sort = null;
   return { functions, routing };
 }
@@ -113,7 +113,7 @@ export function getFunctionPrefs(name) {
   return getOpenRouterPrefs().functions[name];
 }
 
-/** Define modelo principal e fallbacks de uma função. Fallbacks são únicos, no máximo 3, e nunca repetem o principal. */
+/** Sets the primary model and fallbacks for a function. Fallbacks are unique, at most 3, and never repeat the primary. */
 export function setFunctionPrefs(name, { model, fallbacks, ...extra } = {}) {
   const current = getFunctionPrefs(name);
   const nextModel = model ?? current.model;
@@ -127,7 +127,7 @@ export function setRouting(patch) {
   next.only = normalizeSlugs(next.only);
   next.ignore = normalizeSlugs(next.ignore);
   next.order = normalizeSlugs(next.order);
-  // order tem precedência sobre sort no OpenRouter; não enviamos os dois juntos.
+  // order takes precedence over sort in OpenRouter; we never send both together.
   if (next.order.length) next.sort = null;
   return save({ routing: next }).routing;
 }

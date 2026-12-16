@@ -1,7 +1,7 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
 
-/** Lista numerada de fontes da busca web, com links que abrem em nova aba. */
+/** Numbered list of web search sources, with links that open in a new tab. */
 export function SourcesList({ sources = [], title = "Fontes", className = "" }) {
   if (!sources?.length) return null;
   return (

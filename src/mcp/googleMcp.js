@@ -67,7 +67,7 @@ import {
 // 2. PROTOCOLO MCP (GOOGLE WORKSPACE + GEMINI DOCS) & AGENTES/SKILLS
 // ============================================================================
 
-/** Conteúdo padrão do arquivo AGENTS.md (regras globais do workspace no estilo AI Studio) */
+/** Default content of the AGENTS.md file (global workspace rules in the AI Studio style) */
 export const DEFAULT_AGENTS_MD = `# AGENTS.md — espaço.branco
 
 ## Identidade e Estilo Editorial
@@ -145,7 +145,7 @@ description: Redação editorial de alta legibilidade pronta para edição colab
   },
 ];
 
-/** Catálogo dos servidores MCP disponíveis (Google Workspace + Gemini Docs) */
+/** Catalog of available MCP servers (Google Workspace + Gemini Docs) */
 export const GOOGLE_MCP_SERVERS = [
   {
     id: "geminiDocs",
@@ -206,7 +206,7 @@ export const GOOGLE_MCP_SERVERS = [
 /** Conjunto de ferramentas MCP classificadas como escrita externa (exigem aprovação Human-in-the-Loop) */
 export const MCP_WRITE_TOOL_NAMES = new Set(["gmail_create_draft", "calendar_create_event"]);
 
-/** Declarações de funções (Function Calling) expostas ao Gemini quando cada servidor MCP está ativo */
+/** Function declarations (Function Calling) exposed to Gemini when each MCP server is active */
 export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
   geminiDocs: [
     {
@@ -358,7 +358,7 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
   ],
 };
 
-/** Índice resumido da documentação oficial do Google AI Studio para resposta rápida do geminiDocs MCP */
+/** Summary index of the official Google AI Studio documentation for quick answers from the geminiDocs MCP */
 export const GEMINI_DOCS_INDEX = [
   {
     slug: "choosing-a-model",
@@ -438,7 +438,7 @@ export async function executeGoogleMcpToolCall(fnCall, mcpConfig = {}) {
         };
       }
     } catch {
-      // Fallback para índice local embutido caso CORS bloqueie o fetch direto
+      // Fallback to the embedded local index in case CORS blocks the direct fetch
     }
     return {
       app: "Gemini Docs MCP",
@@ -472,7 +472,7 @@ export async function executeGoogleMcpToolCall(fnCall, mcpConfig = {}) {
         return { app: "Google MCP Gateway", status: "ok", data: rpcJson.result || rpcJson };
       }
     } catch {
-      // Fallback para APIs diretas ou contexto da conta conectada
+      // Fallback to direct APIs or the connected account context
     }
   }
 
@@ -511,7 +511,7 @@ export async function executeGoogleMcpToolCall(fnCall, mcpConfig = {}) {
     );
     return json.files || [];
   };
-  // Aceita o ID do arquivo ou o nome dele.
+  // Accepts the file ID or its name.
   const resolveFileId = async (titleOrId, mimeType) => {
     const value = String(titleOrId || "").trim();
     if (/^[\w-]{25,}$/.test(value)) return value;
@@ -570,7 +570,7 @@ export async function executeGoogleMcpToolCall(fnCall, mcpConfig = {}) {
     }
 
     if (name === "calendar_create_event") {
-      // Sem fuso explícito, a data é interpretada no horário local do navegador.
+      // Without an explicit time zone, the date is read in the browser's local time.
       const start = new Date(args.dateTime);
       if (Number.isNaN(start.getTime())) {
         throw new Error(`Data inválida: "${args.dateTime}". Use o formato ISO 8601.`);

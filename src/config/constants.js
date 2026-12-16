@@ -67,7 +67,7 @@ import {
 // 1. CONSTANTES, MODELOS E REGRAS EDITORIAIS
 // ============================================================================
 
-/** Chave da API Gemini injetada pelo ambiente de execução */
+/** Gemini API key injected by the runtime environment */
 
 /** Chaves de persistência local no navegador */
 export const STORAGE_KEYS = {
@@ -79,7 +79,7 @@ export const STORAGE_KEYS = {
   skillsConfig: "espaco_branco_skills_cfg_v1",
 };
 
-/** Física padrão de mola para transições fluidas */
+/** Default spring physics for smooth transitions */
 export const SPRING = { type: "spring", stiffness: 440, damping: 34 };
 
 /** Sugestões dinâmicas exibidas no placeholder do AI Composer */
@@ -127,7 +127,7 @@ export const GEMINI_CONTENT_RULES = `Você é um assistente editorial inteligent
 - Quando o usuário anexar dados tabulares (CSV, TSV, JSON, XML ou planilha), trate-os como tabela e inclua também um bloco chart com JSON válido, usando as colunas exatamente como aparecem no arquivo: {"type":"bar","title":"Título do Gráfico","xKey":"categoria","series":["valor1","valor2"],"data":[{"categoria":"A","valor1":10,"valor2":20}]}. Escolha "pie" para partes de um total e "line" ou "area" para séries no tempo.
 - Quando o usuário pedir gráficos ou visualizações de dados, também inclua o bloco chart, mesmo sem anexo.`;
 
-/** Opções de seleção de modelo de texto no chat (alinhado a Choosing a Model) */
+/** Text model selection options in chat (aligned with Choosing a Model) */
 export const CHAT_MODELS = [
   {
     id: "Auto",
@@ -166,7 +166,7 @@ export const CHAT_MODELS = [
   },
 ];
 
-/** Modelos dedicados para geração e edição de imagens (família Nano Banana) */
+/** Dedicated models for image generation and editing (Nano Banana family) */
 export const NANO_BANANA_MODELS = [
   {
     id: "gemini-nano-banana-3",
@@ -188,7 +188,7 @@ export const NANO_BANANA_MODELS = [
   },
 ];
 
-/** Frases simuladas para fallback do ditado por voz */
+/** Simulated phrases for the voice dictation fallback */
 export const DICTATION = [
   "Escreva um pequeno ensaio sobre a estética do espaço em branco.",
   "Gere uma fotografia minimalista de uma mesa de madeira clara ao sol.",

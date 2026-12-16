@@ -39,8 +39,8 @@ export function hasCanvasTables(content) {
   return extractMarkdownTables(content).length > 0;
 }
 
-// Conteúdo com bloco de gráfico (```chart) abre como documento, não como planilha,
-// para que tabela e gráfico apareçam no Canvas exatamente como no chat.
+// Content with a chart block (```chart) opens as a document, not a spreadsheet,
+// so that the table and chart appear in the Canvas exactly as in the chat.
 export function hasCanvasChart(content) {
   return splitChatContent(content).some((segment) => segment.type === "chart");
 }

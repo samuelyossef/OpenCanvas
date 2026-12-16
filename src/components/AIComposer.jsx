@@ -101,7 +101,7 @@ export const AIComposer = memo(function AIComposer({
   const [listening, setListening] = useState(false);
   const [promptIdx, setPromptIdx] = useState(0);
   // Provedor usado agora: só um fica ligado. Espelha o "Provedor ativo" de Modelos e roteadores.
-  // Com OpenRouter, o seletor mostra só o modelo principal de Chat; com Gemini, a lista do Gemini.
+  // With OpenRouter, the selector shows only the primary Chat model; with Gemini, the Gemini list.
   const [provider, setProvider] = useState(() => getActiveProvider());
   const hasOpenRouterKey = Boolean(getOpenRouterApiKey());
   const openRouterActive = !models && provider === "openrouter" && hasOpenRouterKey;
@@ -184,7 +184,7 @@ export const AIComposer = memo(function AIComposer({
 
     const accepted = [];
     for (const file of candidates) {
-      // Recusa formato não suportado e arquivo acima do limite antes de mostrar o anexo.
+      // Rejects unsupported formats and files over the limit before showing the attachment.
       const problem = getAttachmentProblem(file);
       if (problem) {
         toastStore.add({ text: problem, tone: "error", duration: 6000 });
@@ -192,7 +192,7 @@ export const AIComposer = memo(function AIComposer({
       }
       const descriptor = getFileDescriptor(file);
       if (descriptor.category === "office") {
-        // Planilhas e documentos são lidos agora: arquivo corrompido vira erro na hora, não no envio.
+        // Spreadsheets and documents are read now: a corrupt file errors immediately, not on send.
         try {
           const { notice } = await extractFileText(file);
           if (notice) toastStore.add({ text: `${file.name}: ${notice}`, tone: "warning", duration: 8000 });
@@ -756,6 +756,6 @@ export const AIComposer = memo(function AIComposer({
 
 /**
  * Bolha individual de mensagem no fluxo do chat:
- * - Para o usuário: permite edição inline do comando enviado e reprocessamento.
- * - Para o assistente: exibe badges de modelo/MCP, extração rápida de tabelas, imagens geradas, fontes, áudio TTS e atalho para o Canvas.
+ * - For the user: allows inline editing of the sent prompt and reprocessing.
+ * - For the assistant: shows model/MCP badges, quick table extraction, generated images, sources, TTS audio, and a shortcut to the Canvas.
  */

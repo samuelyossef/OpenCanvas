@@ -1,9 +1,9 @@
-// Formatos aceitos como anexo no compositor. Sem dependências: usado pela interface e pelos testes.
+// Formats accepted as attachments in the composer. No dependencies: used by the interface and the tests.
 
-/** Limite por arquivo anexado. Acima disso o anexo é recusado com mensagem clara. */
+/** Limit per attached file. Above this, the attachment is rejected with a clear message. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
-/** Limite de texto extraído enviado ao modelo por arquivo (evita estourar o contexto). */
+/** Limit of extracted text sent to the model per file (avoids overflowing the context). */
 export const MAX_EXTRACTED_CHARS = 24000;
 
 /** Formatos de texto e código: lidos como UTF-8 e enviados como texto. */
@@ -13,7 +13,7 @@ export const TEXT_EXTENSIONS = [
   "txt", "xml", "yaml", "yml", "csv", "tsv",
 ];
 
-/** Formatos de Office e OpenDocument: o texto é extraído no navegador antes de ir ao modelo. */
+/** Office and OpenDocument formats: the text is extracted in the browser before it goes to the model. */
 export const OFFICE_FORMATS = {
   xlsx: { label: "XLSX", kind: "spreadsheet", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
   ods: { label: "ODS", kind: "spreadsheet", mimeType: "application/vnd.oasis.opendocument.spreadsheet" },
@@ -30,7 +30,7 @@ export function getExtension(name = "") {
   return dot === -1 ? "" : clean.slice(dot + 1);
 }
 
-/** Lista de extensões para o atributo accept do input de arquivo. */
+/** List of extensions for the file input's accept attribute. */
 export const ACCEPT_ATTRIBUTE = [
   ...TEXT_EXTENSIONS,
   ...Object.keys(OFFICE_FORMATS),
@@ -40,11 +40,11 @@ export const ACCEPT_ATTRIBUTE = [
   .concat(["image/*", "audio/*"])
   .join(",");
 
-/** Legenda humana dos formatos aceitos, usada na mensagem de erro. */
+/** Human-readable list of accepted formats, used in the error message. */
 export const SUPPORTED_FORMATS_TEXT =
   "texto e código (.txt, .md, .csv, .tsv, .json, .html, .py, .js, .ts, .java, .c, .cpp, .cs, .go, .php, .rb, .sh, .tex, .css, entre outros), planilhas (.xlsx, .ods), documentos (.docx, .doc, .pdf), apresentações (.pptx), imagens e áudio";
 
-/** Diz se o arquivo pode ser anexado. Olha a extensão primeiro e o MIME como reserva. */
+/** Says whether the file can be attached. Checks the extension first and the MIME type as a fallback. */
 export function isSupportedFile(file) {
   const ext = getExtension(file?.name);
   const type = String(file?.type || "").toLowerCase();
@@ -54,8 +54,8 @@ export function isSupportedFile(file) {
 }
 
 /**
- * Valida um anexo antes de ele entrar no compositor.
- * Devolve a mensagem de erro para o usuário, ou null quando o arquivo está aceito.
+ * Validates an attachment before it enters the composer.
+ * Returns the error message for the user, or null when the file is accepted.
  */
 export function getAttachmentProblem(file) {
   const name = file?.name || "arquivo";

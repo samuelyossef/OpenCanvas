@@ -63,7 +63,7 @@ function configure({ openRouterKey = "", image, routing } = {}) {
 const imageCalls = () => calls.filter((call) => call.url.endsWith("/images"));
 const catalogCalls = () => calls.filter((call) => call.url.includes("/images/models"));
 
-// Modelo já normalizado, para injeção direta no serviço.
+// Already-normalized model, for direct injection into the service.
 const injectedImageModel = (id, { edit = false } = {}) => ({
   id,
   name: id,
@@ -76,7 +76,7 @@ const injectedImageModel = (id, { edit = false } = {}) => ({
   speech: null,
 });
 
-// Modelo bruto, como chega de GET /images/models.
+// Raw model, as returned by GET /images/models.
 const rawImageModel = (id, { edit = false } = {}) => ({
   id,
   name: id,
@@ -107,7 +107,7 @@ test.beforeEach(() => {
   });
 });
 
-test("POST /images usa model, prompt e response_format b64_json", async () => {
+test("POST /images uses model, prompt and response_format b64_json", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(b64Image()));
 
@@ -124,7 +124,7 @@ test("POST /images usa model, prompt e response_format b64_json", async () => {
   assert.deepEqual(result, { dataUrl: "data:image/png;base64,aW1hZ2Vt", mediaType: "image/png", model: "acme/img" });
 });
 
-test("serializa referências como image_url e preserva o máximo de 16", async () => {
+test("serializes references as image_url and keeps the maximum of 16", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(b64Image()));
 
@@ -148,7 +148,7 @@ test("serializa referências como image_url e preserva o máximo de 16", async (
   assert.equal(imageCalls().length, 1);
 });
 
-test("com referências, o runner pula o fallback incompatível e nenhuma referência vaza para ele", async () => {
+test("with references, the runner skips the incompatible fallback and no reference leaks to it", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.model === "acme/edit") return jsonResponse({ error: { message: "limite" } }, 429);
@@ -182,7 +182,7 @@ test("com referências, o runner pula o fallback incompatível e nenhuma referê
   }
 });
 
-test("modelo principal ausente do catálogo carregado falha antes de qualquer POST", async () => {
+test("primary model missing from the loaded catalog fails before any POST", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(b64Image()));
 
@@ -199,7 +199,7 @@ test("modelo principal ausente do catálogo carregado falha antes de qualquer PO
   assert.equal(imageCalls().length, 0);
 });
 
-test("edição sem catálogo disponível falha de forma explícita sem enviar referências", async () => {
+test("editing without an available catalog fails explicitly without sending references", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.url.includes("/images/models")) return jsonResponse({}, 503);
@@ -213,7 +213,7 @@ test("edição sem catálogo disponível falha de forma explícita sem enviar re
   assert.equal(imageCalls().length, 0);
 });
 
-test("geração sem referências continua com os candidatos configurados e sem catálogo", async () => {
+test("generation without references keeps the configured candidates and no catalog", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.url.includes("/images/models")) return jsonResponse({}, 503);
@@ -228,7 +228,7 @@ test("geração sem referências continua com os candidatos configurados e sem c
   assert.equal(imageCalls()[0].body.model, "acme/img");
 });
 
-test("429 no principal tenta o próximo candidato e devolve o ID dele", async () => {
+test("429 on the primary tries the next candidate and returns its ID", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.model === "acme/primary") return jsonResponse({ error: { message: "limite" } }, 429);
@@ -244,7 +244,7 @@ test("429 no principal tenta o próximo candidato e devolve o ID dele", async ()
   );
 });
 
-test("status retentável (400) segue a política do runner e tenta o próximo", async () => {
+test("retryable status (400) follows the runner policy and tries the next one", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.model === "acme/primary") return jsonResponse({ error: { message: "pedido inválido" } }, 400);
@@ -257,7 +257,7 @@ test("status retentável (400) segue a política do runner e tenta o próximo", 
   assert.equal(imageCalls().length, 2);
 });
 
-test("401 interrompe imediatamente, sem nova tentativa", async () => {
+test("401 stops immediately, without a retry", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse({ error: { message: "unauthorized" } }, 401));
 
@@ -268,7 +268,7 @@ test("401 interrompe imediatamente, sem nova tentativa", async () => {
   assert.equal(imageCalls().length, 1);
 });
 
-test("cancelamento interrompe imediatamente, sem nova tentativa", async () => {
+test("cancellation stops immediately, without a retry", async () => {
   configure({ openRouterKey: "sk-test" });
   const abort = new Error("cancelado");
   abort.name = "AbortError";
@@ -283,7 +283,7 @@ test("cancelamento interrompe imediatamente, sem nova tentativa", async () => {
   assert.equal(imageCalls().length, 1);
 });
 
-test("b64_json sem media_type volta ao padrão image/png no contrato atual", async () => {
+test("b64_json without media_type falls back to the image/png default in the current contract", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse({ data: [{ b64_json: "anBlZw==" }] }));
 
@@ -292,7 +292,7 @@ test("b64_json sem media_type volta ao padrão image/png no contrato atual", asy
   assert.deepEqual(result, { dataUrl: "data:image/png;base64,anBlZw==", mediaType: "image/png", model: "acme/img" });
 });
 
-test("resposta por URL é baixada pelo fetchImpl injetado, sem encaminhar a chave", async () => {
+test("URL response is downloaded by the injected fetchImpl, without forwarding the key", async () => {
   configure({ openRouterKey: "sk-test" });
   const viaFetchImpl = [];
   const fetchImpl = async (url, options = {}) => {
@@ -312,7 +312,7 @@ test("resposta por URL é baixada pelo fetchImpl injetado, sem encaminhar a chav
   assert.equal(result.model, "acme/img");
 });
 
-test("download da mídia não encaminha Authorization ao host externo", async () => {
+test("media download does not forward Authorization to the external host", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.url.endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
@@ -325,7 +325,7 @@ test("download da mídia não encaminha Authorization ao host externo", async ()
   assert.ok(result.dataUrl.startsWith("data:image/png;base64,"));
 });
 
-test("falha HTTP no download produz erro explícito, não sucesso vazio", async () => {
+test("HTTP failure on download produces an explicit error, not an empty success", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.url.endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
@@ -338,7 +338,7 @@ test("falha HTTP no download produz erro explícito, não sucesso vazio", async 
   );
 });
 
-test("bytes vazios no download produzem erro explícito", async () => {
+test("empty bytes on download produce an explicit error", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.url.endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
@@ -351,7 +351,7 @@ test("bytes vazios no download produzem erro explícito", async () => {
   );
 });
 
-test("leitura inválida dos bytes produz erro explícito de conversão", async () => {
+test("invalid byte reading produces an explicit conversion error", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.url.endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
@@ -371,7 +371,7 @@ test("leitura inválida dos bytes produz erro explícito de conversão", async (
   );
 });
 
-test("sem chave OpenRouter ou sem modelo de imagem, o caminho Gemini permanece e nenhum POST /images ocorre", async () => {
+test("without an OpenRouter key or an image model, the Gemini path remains and no POST /images happens", async () => {
   const geminiImage = () =>
     jsonResponse({
       candidates: [
@@ -383,7 +383,7 @@ test("sem chave OpenRouter ou sem modelo de imagem, o caminho Gemini permanece e
       ],
     });
 
-  // 9a — sem chave OpenRouter
+  // 9a — no OpenRouter key
   configure();
   installFetch(() => geminiImage());
   let result = await callNanoBananaImageAPI({ prompt: "um gato" });
@@ -394,7 +394,7 @@ test("sem chave OpenRouter ou sem modelo de imagem, o caminho Gemini permanece e
   assert.ok(calls.every((call) => call.url.includes("generativelanguage.googleapis.com")));
   assert.ok(!calls.some((call) => call.url.includes("openrouter.ai")));
 
-  // 9b — com chave, mas sem modelo de imagem configurado
+  // 9b — with a key, but no image model configured
   configure({ openRouterKey: "sk-test", image: { model: "", fallbacks: [] } });
   installFetch(() => geminiImage());
   await callNanoBananaImageAPI({ prompt: "um gato" });
@@ -402,7 +402,7 @@ test("sem chave OpenRouter ou sem modelo de imagem, o caminho Gemini permanece e
   assert.ok(!calls.some((call) => call.url.includes("openrouter.ai")));
 });
 
-test("provider preserva order/only/ignore/allow_fallbacks/data_collection/zdr/sort e nunca require_parameters ou max_price", async () => {
+test("provider keeps order/only/ignore/allow_fallbacks/data_collection/zdr/sort and never require_parameters or max_price", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(b64Image()));
 
@@ -435,7 +435,7 @@ test("provider preserva order/only/ignore/allow_fallbacks/data_collection/zdr/so
   assert.equal(imageCalls()[1].body.provider.sort, "price");
 });
 
-test("callNanoBananaImageAPI usa prefs de imagem, filtra pelo catálogo dedicado e faz fallback", async () => {
+test("callNanoBananaImageAPI uses image prefs, filters by the dedicated catalog and falls back", async () => {
   configure({
     openRouterKey: "sk-test",
     image: { model: "acme/edit", fallbacks: ["acme/text-only", "acme/edit-2"] },

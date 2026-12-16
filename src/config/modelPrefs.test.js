@@ -15,12 +15,12 @@ const prefs = await import("./modelPrefs.js");
 
 beforeEach(() => store.clear());
 
-test("Gemini é o provedor ativo por padrão", () => {
+test("Gemini is the active provider by default", () => {
   assert.equal(prefs.getActiveProvider(), "gemini");
   assert.equal(prefs.isOpenRouterActive("sk-or-123"), false);
 });
 
-test("só o provedor escolhido fica ativo e precisa de chave para usar o OpenRouter", () => {
+test("only the chosen provider is active, and OpenRouter needs a key to be used", () => {
   prefs.setActiveProvider("openrouter");
   assert.equal(prefs.getActiveProvider(), "openrouter");
   assert.equal(prefs.isOpenRouterActive("sk-or-123"), true);
@@ -30,7 +30,7 @@ test("só o provedor escolhido fica ativo e precisa de chave para usar o OpenRou
   assert.equal(prefs.isOpenRouterActive("sk-or-123"), false);
 });
 
-test("valor inválido no armazenamento cai no Gemini", () => {
+test("invalid stored value falls back to Gemini", () => {
   store.set("espaco-branco:active-provider", "outro");
   assert.equal(prefs.getActiveProvider(), "gemini");
   prefs.setActiveProvider("xyz");

@@ -1,10 +1,10 @@
-// Preenchimento de coluna linha a linha com a Decisions API do OpenRouter.
-// As funções puras (plano, leitura e escrita da tabela Markdown, veredito) não importam nada de rede,
-// então rodam no `node --test`. A chamada de decisão é injetada por quem usa (ColumnFillPanel).
+// Fills a column row by row with the OpenRouter Decisions API.
+// The pure functions (plan, reading and writing the Markdown table, verdict) import nothing network-related,
+// so they run under `node --test`. The decision call is injected by the caller (ColumnFillPanel).
 
 export const DEFAULT_CONFIDENCE_THRESHOLD = 0.5;
 
-/** Separa a regra "Coluna: Opção A/Opção B/..." em nome da coluna e opções. */
+/** Splits the rule "Column: Option A/Option B/..." into the column name and options. */
 export function parseRule(rule = "") {
   const text = String(rule).trim();
   const colon = text.indexOf(":");
@@ -21,8 +21,8 @@ export function parseRule(rule = "") {
 }
 
 /**
- * Plano para preencher uma coluna. A pergunta usa o tipo `choice` da Decisions API; as opções
- * recebem chaves neutras (opt_0, opt_1...) e `options` mapeia de volta para o rótulo exibido.
+ * Plan to fill a column. The question uses the `choice` type of the Decisions API; the options
+ * get neutral keys (opt_0, opt_1...) and `options` maps back to the displayed label.
  */
 export function createPlan(rule) {
   const { columnName, labels } = parseRule(rule);
@@ -50,13 +50,13 @@ export function createPlan(rule) {
   };
 }
 
-/** Veredito de uma célula: abaixo do limiar de confiança, a decisão fica com uma pessoa. */
+/** Verdict for a cell: below the confidence threshold, the decision is left to a person. */
 export function verdictFor(confidence, threshold = DEFAULT_CONFIDENCE_THRESHOLD) {
   return Number(confidence) >= threshold ? "confiável" : "precisa de humano";
 }
 
 /**
- * Avalia uma linha. `decide` recebe { state, questions, signal } e devolve { answers, model }
+ * Evaluates a row. `decide` receives { state, questions, signal } and returns { answers, model }
  * (o retorno de openRouterDecisions). Cancelamento propaga como AbortError.
  */
 export async function evaluateCell({ state, plan, decide, signal }) {
@@ -81,7 +81,7 @@ export async function evaluateCell({ state, plan, decide, signal }) {
 
 const isTableLine = (line) => line.trim().startsWith("|");
 
-/** Quebra uma linha `| a | b |` em células. */
+/** Splits a line `| a | b |` into cells. */
 export function splitRow(line) {
   return line
     .trim()
@@ -94,7 +94,7 @@ export function splitRow(line) {
 const isSeparatorRow = (cells) => cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell));
 
 /**
- * Localiza a primeira tabela Markdown (linhas começando com "|") do conteúdo.
+ * Finds the first Markdown table (lines starting with "|") in the content.
  * Devolve índices de início/fim (fim exclusivo), cabeçalho e linhas de dados.
  */
 export function findTable(content) {
@@ -114,8 +114,8 @@ const escapeCell = (value) => String(value ?? "").replace(/\|/g, "\\|").replace(
 const formatRow = (cells) => `| ${cells.map(escapeCell).join(" | ")} |`;
 
 /**
- * Acrescenta (ou sobrescreve, se o cabeçalho já existir) uma coluna na primeira tabela do conteúdo.
- * `values` segue a ordem das linhas de dados. Texto fora da tabela não muda.
+ * Appends (or overwrites, if the header already exists) a column in the first table of the content.
+ * `values` follows the order of the data rows. Text outside the table does not change.
  */
 export function addColumn(content, header, values) {
   const table = findTable(content);

@@ -5,19 +5,19 @@ import { addColumn, createPlan, evaluateCell, findTable, parseRule, verdictFor }
 
 const TABLE = ["Texto antes", "", "| Chamado | Descrição |", "|---|---|", "| 1 | Sistema caiu |", "| 2 | Dúvida de cor |", "", "Texto depois"].join("\n");
 
-test("separa nome da coluna e opções da regra", () => {
+test("splits the column name and options from the rule", () => {
   assert.deepEqual(parseRule("Urgência: Baixa/Média/Alta"), {
     columnName: "Urgência",
     labels: ["Baixa", "Média", "Alta"],
   });
 });
 
-test("createPlan exige pelo menos duas opções", () => {
+test("createPlan requires at least two options", () => {
   assert.throws(() => createPlan("Urgência"), /pelo menos duas opções/);
   assert.throws(() => createPlan("Urgência: Única"), /pelo menos duas opções/);
 });
 
-test("createPlan monta pergunta choice com chaves neutras mapeadas para os rótulos", () => {
+test("createPlan builds a choice question with neutral keys mapped to the labels", () => {
   const plan = createPlan("Urgência: Baixa/Alta");
   assert.equal(plan.columnName, "Urgência");
   assert.deepEqual(plan.options, { opt_0: "Baixa", opt_1: "Alta" });
@@ -25,13 +25,13 @@ test("createPlan monta pergunta choice com chaves neutras mapeadas para os rótu
   assert.deepEqual(Object.keys(plan.questions.value.criteria), ["opt_0", "opt_1"]);
 });
 
-test("verdictFor marca baixa confiança como precisa de humano", () => {
+test("verdictFor flags low confidence as needing a human", () => {
   assert.equal(verdictFor(0.9), "confiável");
   assert.equal(verdictFor(0.5), "confiável");
   assert.equal(verdictFor(0.49), "precisa de humano");
 });
 
-test("evaluateCell traduz a escolha para o rótulo e aplica o limiar", async () => {
+test("evaluateCell translates the choice to the label and applies the threshold", async () => {
   const plan = createPlan("Urgência: Baixa/Alta");
   const seen = [];
   const decide = async (args) => {
@@ -44,7 +44,7 @@ test("evaluateCell traduz a escolha para o rótulo e aplica o limiar", async () 
   assert.equal(seen[0].questions, plan.questions);
 });
 
-test("evaluateCell marca resposta sem escolha como precisa de humano", async () => {
+test("evaluateCell flags an answer without a choice as needing a human", async () => {
   const plan = createPlan("Urgência: Baixa/Alta");
   const decide = async () => ({ model: "m", answers: {} });
   const result = await evaluateCell({ state: "x", plan, decide });
@@ -52,7 +52,7 @@ test("evaluateCell marca resposta sem escolha como precisa de humano", async () 
   assert.equal(result.verdict, "precisa de humano");
 });
 
-test("evaluateCell repassa cancelamento e encapsula outras falhas", async () => {
+test("evaluateCell passes cancellation through and wraps other failures", async () => {
   const plan = createPlan("Urgência: Baixa/Alta");
   const abort = Object.assign(new Error("cancelado"), { name: "AbortError" });
   await assert.rejects(
@@ -65,7 +65,7 @@ test("evaluateCell repassa cancelamento e encapsula outras falhas", async () => 
   );
 });
 
-test("findTable lê cabeçalho e linhas de dados sem o separador", () => {
+test("findTable reads the header and data rows without the separator", () => {
   const table = findTable(TABLE);
   assert.deepEqual(table.headers, ["Chamado", "Descrição"]);
   assert.deepEqual(table.rows, [
@@ -74,7 +74,7 @@ test("findTable lê cabeçalho e linhas de dados sem o separador", () => {
   ]);
 });
 
-test("addColumn acrescenta a coluna e preserva o texto fora da tabela", () => {
+test("addColumn appends the column and preserves text outside the table", () => {
   const next = addColumn(TABLE, "Urgência", ["Alta", "Baixa"]);
   assert.equal(
     next,
@@ -91,7 +91,7 @@ test("addColumn acrescenta a coluna e preserva o texto fora da tabela", () => {
   );
 });
 
-test("addColumn sobrescreve coluna existente em vez de duplicar", () => {
+test("addColumn overwrites an existing column instead of duplicating it", () => {
   const once = addColumn(TABLE, "Urgência", ["Alta", "Baixa"]);
   const twice = addColumn(once, "Urgência", ["Baixa", "Alta"]);
   assert.equal(twice.split("\n")[2], "| Chamado | Descrição | Urgência |");
@@ -99,11 +99,11 @@ test("addColumn sobrescreve coluna existente em vez de duplicar", () => {
   assert.equal(twice.split("\n")[5], "| 2 | Dúvida de cor | Alta |");
 });
 
-test("addColumn escapa barras verticais nos valores", () => {
+test("addColumn escapes vertical bars in values", () => {
   const next = addColumn(TABLE, "Nota", ["a|b", "c"]);
   assert.ok(next.includes("| 1 | Sistema caiu | a\\|b |"));
 });
 
-test("addColumn falha quando não há tabela", () => {
+test("addColumn fails when there is no table", () => {
   assert.throws(() => addColumn("só texto", "X", []), /Não encontrei uma tabela/);
 });

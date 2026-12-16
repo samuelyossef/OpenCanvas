@@ -1,5 +1,5 @@
-// Chave da API Gemini informada pelo próprio usuário (BYOK).
-// Fica apenas no localStorage do navegador dele. Nunca vai para o código ou o build.
+// Gemini API key entered by the user (BYOK).
+// Stored only in the user's browser localStorage. Never goes into the code or the build.
 const API_KEY_STORAGE = "espaco-branco:gemini-api-key";
 
 export function getGeminiApiKey() {
@@ -20,7 +20,7 @@ export function setGeminiApiKey(value) {
   }
 }
 
-/** Headers para as chamadas à API Gemini. Usa header, não ?key= na URL, para a chave não aparecer em logs. */
+/** Headers for Gemini API calls. Uses a header, not ?key= in the URL, so the key does not appear in logs. */
 export function geminiHeaders() {
   const key = getGeminiApiKey();
   if (!key) {
@@ -29,7 +29,7 @@ export function geminiHeaders() {
   return { "Content-Type": "application/json", "x-goog-api-key": key };
 }
 
-// OpenRouter: com uma chave salva, o chat e o Canvas passam a usar este provedor.
+// OpenRouter: with a saved key, chat and Canvas switch to this provider.
 const OR_KEY_STORAGE = "espaco-branco:openrouter-api-key";
 const OR_MODEL_STORAGE = "espaco-branco:openrouter-model";
 export const OPENROUTER_DEFAULT_MODEL = "openrouter/auto";

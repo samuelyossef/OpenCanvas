@@ -54,7 +54,7 @@ export function setActiveProvider(id) {
   write(KEYS.activeProvider, PROVIDERS.includes(id) ? id : "gemini");
 }
 
-/** OpenRouter só vale quando é o provedor ativo e há chave salva. */
+/** OpenRouter applies only when it is the active provider and a key is saved. */
 export function isOpenRouterActive(hasKey) {
   return getActiveProvider() === "openrouter" && Boolean(hasKey);
 }

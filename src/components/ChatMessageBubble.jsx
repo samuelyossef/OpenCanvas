@@ -68,9 +68,9 @@ import { cn } from "../lib/utils";
 import { DataChartBlockView, DataTableBlockView } from "./DataElements.jsx";
 import { splitChatContent } from "../lib/dataParsers.js";
 
-// Oferece ver um anexo CSV/TSV/JSON/XML como tabela (com gráfico) no próprio chat.
+// Offers to view a CSV/TSV/JSON/XML attachment as a table (with a chart) in the chat itself.
 function AttachmentTablePreview({ attachment }) {
-  // Abre já com o gráfico, como no original: tabela e gráfico aparecem sem clique extra.
+  // Opens with the chart already shown, as in the original: table and chart appear without an extra click.
   const [open, setOpen] = useState(true);
   const { table } = attachment;
   const note =

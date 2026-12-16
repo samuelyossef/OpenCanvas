@@ -6,14 +6,14 @@ import { toastStore } from "../lib/notifications";
 import { XlsxViewerPreview } from "./extend/xlsx-viewer";
 
 /**
- * Mostra a planilha enviada pelo usuário com o arquivo original (todas as abas, mesclagens,
- * formatos e fórmulas com o valor calculado). Edições são guardadas neste navegador e
+ * Shows the spreadsheet uploaded by the user with the original file (all sheets, merged cells,
+ * formats, and formulas with their computed values). Edits are saved in this browser and
  * o botão de download exporta o estado atual como .xlsx.
  */
 export default function CanvasWorkbookView({ workbookId, workbookName = "", title, readOnly = false }) {
   const [src, setSrc] = useState(null);
   const [missing, setMissing] = useState(false);
-  // Última versão editada, usada pelo botão de exportar (o download do viewer usa o arquivo original).
+  // Latest edited version, used by the export button (the viewer's download uses the original file).
   const latestBytesRef = useRef(null);
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export default function CanvasWorkbookView({ workbookId, workbookName = "", titl
     (snapshot) => {
       if (!snapshot) return;
       latestBytesRef.current = snapshot;
-      // O viewer já espera 350 ms antes de entregar cada versão; cada versão vai direto ao navegador.
+      // The viewer already waits 350 ms before delivering each version; each version goes straight to the browser.
       saveWorkbookBytes(workbookId, snapshot).catch(() => {
         toastStore.add({
           text: "Não consegui guardar as alterações da planilha neste navegador.",
@@ -60,13 +60,13 @@ export default function CanvasWorkbookView({ workbookId, workbookName = "", titl
 
   const handleExport = useCallback(async () => {
     try {
-      // Sem edição nesta sessão, exporta o que está guardado (o arquivo original ou a última versão salva).
+      // With no edits this session, exports what is stored (the original file or the last saved version).
       const bytes = latestBytesRef.current || (await getWorkbookBytes(workbookId));
       if (!bytes) {
         toastStore.add({ text: "A planilha ainda não está disponível para exportar.", tone: "warning", duration: 4000 });
         return;
       }
-      // Versões editadas já são .xlsx; a original pode ser .csv ou .ods e precisa ser convertida.
+      // Edited versions are already .xlsx; the original may be .csv or .ods and must be converted.
       downloadWorkbookBytes(toXlsxBytes(bytes, workbookName), workbookExportName(title), WORKBOOK_MIME_TYPE);
     } catch {
       toastStore.add({ text: "Não consegui exportar a planilha.", tone: "error", duration: 6000 });

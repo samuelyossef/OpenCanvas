@@ -1,5 +1,5 @@
-// Diff de linhas por LCS. Puro e sem dependências: usado na comparação de
-// versões e, mais adiante, no diff de sugestões de documento.
+// Line diff using LCS. Pure and dependency-free: used to compare
+// versions and, later, for document suggestion diffs.
 
 export const MAX_DIFF_LINES = 2000;
 
@@ -11,8 +11,8 @@ function toLines(text) {
 }
 
 /**
- * Compara dois textos linha a linha. Cada parte traz `type` ("same", "add" ou
- * "remove"), o texto e a posição em cada lado (1-based, null quando não existe).
+ * Compares two texts line by line. Each part has `type` ("same", "add" or
+ * "remove"), the text and its position on each side (1-based, null when absent).
  * Acima do limite, devolve um diff grosseiro (tudo removido e tudo adicionado).
  */
 export function diffLines(before, after, options = {}) {

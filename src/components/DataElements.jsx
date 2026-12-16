@@ -73,7 +73,7 @@ function downloadBlob(content, mime, filename) {
 }
 
 // ============================================================================
-// 1. TABELA INTERATIVA (DataTableBlockView)
+// 1. INTERACTIVE TABLE (DataTableBlockView)
 // ============================================================================
 
 /** Grade editável de células, cabeçalhos, linhas e colunas (usada no Canvas). */

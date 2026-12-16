@@ -15,22 +15,22 @@ concurrency:
 
 jobs:
   test-and-build:
-    name: Instalar, testar e compilar
+    name: Install, test and build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js LTS
+      - name: Set up Node.js LTS
         uses: actions/setup-node@v4
         with:
           node-version: lts/*
           cache: npm
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: npm ci
 
-      - name: Testes
+      - name: Tests
         run: npm test
 
       - name: Build

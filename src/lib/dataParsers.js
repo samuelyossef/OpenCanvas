@@ -1,6 +1,6 @@
-// Parsers puros (sem React) para tabelas e gráficos no chat.
-// Usados por DataElements.jsx e pelo renderizador de mensagens. Não alteram
-// src/lib/utils.js, que continua servindo o fluxo de planilhas do Canvas.
+// Pure parsers (no React) for tables and charts in the chat.
+// Used by DataElements.jsx and the message renderer. They do not change
+// src/lib/utils.js, which still serves the Canvas spreadsheet flow.
 
 export const MAX_TABLE_RENDER_ROWS = 500;
 export const MAX_CHART_POINTS = 200;
@@ -20,10 +20,10 @@ export function stripInlineMarkdown(value = "") {
 
 /**
  * Converte células como "R$ 1.234,56", "45%", "-3" ou "1234.5" em número.
- * Regra de milhar: quando há vírgula, o ponto é separador de milhar (pt-BR).
- * Sem vírgula, "1.234" (um ponto seguido de exatamente três dígitos em grupos)
+ * Thousands rule: when there is a comma, the dot is the thousands separator (pt-BR).
+ * Without a comma, "1.234" (a dot followed by exactly three digits in groups)
  * é lido como milhar; "1.5" e "3.14" continuam decimais.
- * Retorna null quando a célula não é numérica.
+ * Returns null when the cell is not numeric.
  */
 export function parseSortableNumber(val = "") {
   let clean = stripInlineMarkdown(val).replace(/[R$€£¥\s% ]/g, "");
@@ -68,7 +68,7 @@ export function parseMarkdownTableLines(lines = []) {
 }
 
 /**
- * Protege contra CSV injection: células que começam com = + - @ tab ou CR
+ * Protects against CSV injection: cells that start with = + - @ tab or CR
  * ganham apóstrofo, exceto números válidos (ex.: "-3" continua "-3").
  */
 export function tableToCsv(headers = [], rows = []) {
@@ -115,11 +115,11 @@ export function extractMarkdownTables(text = "") {
 }
 
 /**
- * Divide o conteúdo de uma mensagem em segmentos:
- *  - { type: "text", text }     texto comum (ou bloco de código que não é gráfico)
- *  - { type: "table", table }   tabela Markdown (headers, rows, alignments, markdown, csv)
- *  - { type: "chart", config }  bloco ```chart com JSON válido
- * Um bloco ```chart com JSON inválido vira texto, sem quebrar a mensagem.
+ * Splits the content of a message into segments:
+ *  - { type: "text", text }     plain text (or a code block that is not a chart)
+ *  - { type: "table", table }   Markdown table (headers, rows, alignments, markdown, csv)
+ *  - { type: "chart", config }  ```chart block with valid JSON
+ * A ```chart block with invalid JSON becomes text, without breaking the message.
  */
 export function splitChatContent(text = "") {
   const lines = String(text || "").split("\n");
@@ -138,7 +138,7 @@ export function splitChatContent(text = "") {
     const fence = line.match(/^\s*```\s*([\w-]*)\s*$/);
 
     if (fence) {
-      // Procura o fechamento; sem fechamento, o resto segue como texto.
+      // Looks for the closing fence; without one, the rest stays as text.
       let j = i + 1;
       while (j < lines.length && !/^\s*```\s*$/.test(lines[j])) j += 1;
       if (j < lines.length) {
@@ -344,8 +344,8 @@ export function buildChartConfigFromTable(table, title = "Visualização de Dado
 }
 
 /**
- * Limpa JSON "quase válido" vindo de modelo: remove comentários // fora de strings
- * (linha inteira ou no fim da linha) e vírgulas sobrando antes de } ou ].
+ * Cleans "almost valid" JSON from a model: removes // comments outside strings
+ * (whole line or end of line) and trailing commas before } or ].
  */
 export function cleanJsonLike(text = "") {
   let out = "";
@@ -388,11 +388,11 @@ export function parseChartFence(lang = "", body = "") {
 
 /**
  * Valida o JSON de um bloco ```chart. Aceita {type,title,xKey,series,data}.
- * Retorna um objeto normalizado ou null; nunca lança exceção.
+ * Returns a normalized object or null; never throws.
  */
 export function parseChartBlock(raw = "") {
   try {
-    // Modelos costumam deixar vírgula sobrando ou comentários de linha; aceita os dois.
+    // Models often leave a trailing comma or line comments; both are accepted.
     const parsed = JSON.parse(cleanJsonLike(String(raw || "")));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     if (!Array.isArray(parsed.data) || parsed.data.length === 0) return null;
@@ -434,9 +434,9 @@ const TABULAR_PREVIEW_MAX_ROWS = 100;
 const TABULAR_PREVIEW_MAX_CELL = 100;
 
 /**
- * Lê um anexo CSV/TSV/JSON/XML pequeno e devolve uma prévia tabular
- * ({ headers, rows, totalRows }) para exibir no chat. Retorna null quando o
- * arquivo não é tabular, é grande demais ou não pode ser interpretado.
+ * Reads a small CSV/TSV/JSON/XML attachment and returns a tabular preview
+ * ({ headers, rows, totalRows }) to show in the chat. Returns null when the
+ * file is not tabular, is too large, or cannot be parsed.
  */
 export async function buildTabularPreview(file) {
   try {
@@ -459,13 +459,13 @@ export async function buildTabularPreview(file) {
   }
 }
 
-/** Serializa um bloco ```chart de volta para Markdown. */
+/** Serializes a ```chart block back to Markdown. */
 export function chartToFence(config) {
   return "```chart\n" + JSON.stringify(config, null, 2) + "\n```";
 }
 
 /**
- * Troca o bloco de tabela ou gráfico de número `blockIndex` (contando só tabelas e gráficos,
+ * Replaces the table or chart block with number `blockIndex` (counting only tables and charts,
  * na ordem do texto) e devolve o texto inteiro. Os demais blocos e textos são preservados.
  */
 export function replaceChatBlock(text = "", blockIndex, next) {

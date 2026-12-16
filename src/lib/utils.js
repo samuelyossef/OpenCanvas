@@ -73,7 +73,7 @@ export function cn(...classes) {
   return classes.filter(Boolean).join(" ");
 }
 
-/** Formata o tamanho de arquivos em bytes para KB/MB legíveis */
+/** Formats file sizes in bytes as readable KB/MB */
 export function formatFileSize(bytes = 0) {
   if (!bytes) return "0 B";
   if (bytes < 1024) return `${bytes} B`;
@@ -81,7 +81,7 @@ export function formatFileSize(bytes = 0) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Classifica um arquivo anexado por categoria multimodal e estilo de badge */
+/** Classifies an attached file by multimodal category and badge style */
 export function getFileDescriptor(file) {
   const name = (file?.name || "").toLowerCase();
   const type = (file?.type || "").toLowerCase();
@@ -145,10 +145,10 @@ export function getFileDescriptor(file) {
 
 /**
  * Roteador inteligente de modelos de texto (Choosing a Model + Decisions API):
- * - Utiliza a pontuação calibrada de complexidade (0..3) do gemini-decision-1 quando disponível.
+ * - Uses the calibrated complexity score (0..3) from gemini-decision-1 when available.
  * - Ajusta thinkingLevel (LOW, MEDIUM, HIGH, XHIGH) conforme complexidade, perfil e Research.
- * - Aplica Model Pairing em edições incrementais do Canvas para reduzir latência e custo.
- * - Mantém fallbackApiModel ("gemini-3-flash-preview") para ambientes com chave restrita.
+ * - Applies Model Pairing to incremental Canvas edits to reduce latency and cost.
+ * - Keeps fallbackApiModel ("gemini-3-flash-preview") for environments with a restricted key.
  */
 export function selectGeminiTextModel(
   choice,
@@ -192,7 +192,7 @@ export function selectGeminiTextModel(
     };
   }
 
-  // Model Pairing: edições incrementais no Canvas usam modelo rápido com thinkingLevel LOW
+  // Model Pairing: incremental Canvas edits use a fast model with thinkingLevel LOW
   if (isIncrementalEdit && !research && !hasFiles) {
     return {
       apiModel: "gemini-4-hydrogen",
@@ -288,7 +288,7 @@ export function selectGeminiTextModel(
   };
 }
 
-/** Converte um objeto File do navegador para string Base64 pura (sem cabeçalho data:) */
+/** Converts a browser File object to a plain Base64 string (without the data: header) */
 export function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -302,8 +302,8 @@ export function fileToBase64(file) {
 }
 
 /**
- * Heurística que determina se uma resposta possui estrutura ou extensão
- * adequada para sugerir abertura no editor documental Canvas.
+ * Heuristic that decides whether a response has the structure or length
+ * suitable to suggest opening it in the Canvas document editor.
  */
 export function isDocumentWorthy(userPrompt, replyText, options = {}) {
   if (options.research || options.imageMode) return true;
@@ -333,7 +333,7 @@ export function extractDocumentTitle(prompt, content) {
   return "Documento sem título";
 }
 
-/** Cria a estrutura inicial padrão de uma nova conversa e seu estado de Canvas */
+/** Creates the default initial structure of a new conversation and its Canvas state */
 export function createEmptyChat(id = `chat-${Date.now()}`, title = "Nova conversa") {
   return {
     id,
@@ -353,7 +353,7 @@ export function createEmptyChat(id = `chat-${Date.now()}`, title = "Nova convers
 }
 
 /**
- * Remove blobs/imagens pesadas em Base64 antes de salvar o histórico no localStorage,
+ * Removes heavy Base64 blobs/images before saving the history to localStorage,
  * evitando estourar o limite de armazenamento do navegador.
  */
 export function sanitizeChatsForStorage(chats) {
@@ -394,7 +394,7 @@ export function sanitizeChatsForStorage(chats) {
   }));
 }
 
-/** Extrai URLs HTTP/HTTPS únicas presentes no texto para ativar a ferramenta URL Context */
+/** Extracts unique HTTP/HTTPS URLs in the text to enable the URL Context tool */
 export function extractUrlsFromText(text) {
   const matches = String(text || "").match(/https?:\/\/[^\s)>"']+/gi);
   return matches ? Array.from(new Set(matches)) : [];
@@ -402,7 +402,7 @@ export function extractUrlsFromText(text) {
 
 /**
  * Converte áudio PCM16 mono retornado pela API Gemini TTS em um Blob WAV
- * válido com cabeçalho RIFF reproduzível nativamente via HTML5 Audio.
+ * valid, with a RIFF header, playable natively via HTML5 Audio.
  */
 export function pcm16ToWavBlob(base64Pcm, sampleRate = 24000) {
   const binaryString = atob(base64Pcm);
@@ -566,7 +566,7 @@ export function parseSortableNumber(val = "") {
 }
 
 /**
- * Decide se vale chamar a Decisions API. Ela só deve rodar para tarefas
+ * Decides whether to call the Decisions API. It should only run for tasks
  * (documentos, tabelas, pesquisa, código, workspace, imagem, anexos).
  * Conversa simples, saudações e perguntas curtas vão direto ao roteamento padrão.
  */

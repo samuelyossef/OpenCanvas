@@ -114,7 +114,7 @@ export function App() {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.chats) || "null");
       if (Array.isArray(saved) && saved.length > 0) return saved;
     } catch {
-      // ignora erro de leitura do localStorage
+      // ignore localStorage read error
     }
     return [createEmptyChat("chat-default", "Nova conversa")];
   });
@@ -124,7 +124,7 @@ export function App() {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.chats) || "null");
       if (Array.isArray(saved) && saved.length > 0) return saved[0].id;
     } catch {
-      // ignora erro
+      // ignore error
     }
     return "chat-default";
   });
@@ -162,7 +162,7 @@ export function App() {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.skillsConfig) || "null");
       if (saved && typeof saved === "object") return saved;
     } catch {
-      // ignora erro
+      // ignore error
     }
     return {
       gemini_dev_expert: true,
@@ -179,7 +179,7 @@ export function App() {
         return { geminiDocs: true, ...saved };
       }
     } catch {
-      // ignora erro
+      // ignore error
     }
     return {
       geminiDocs: true,
@@ -204,7 +204,7 @@ export function App() {
         };
       }
     } catch {
-      // ignora erro
+      // ignore error
     }
     return {
       googleAccount: null,
@@ -222,7 +222,7 @@ export function App() {
       const raw = localStorage.getItem(STORAGE_KEYS.soundEnabled);
       if (raw !== null) return raw === "true";
     } catch {
-      // ignora erro
+      // ignore error
     }
     return true;
   });
@@ -271,7 +271,7 @@ export function App() {
   const latestMcpStateRef = useRef({ mcpEnabledApps, mcpConfig, agentsMd, enabledSkills });
   latestMcpStateRef.current = { mcpEnabledApps, mcpConfig, agentsMd, enabledSkills };
 
-  // Prompt base estático memoizado antes dos callbacks que o utilizam
+  // Static base prompt memoized before the callbacks that use it
   const staticAgentSystemPrompt = useMemo(
     () => `${GEMINI_CONTENT_RULES}\n\n${agentsMd}`,
     [agentsMd]
@@ -285,7 +285,7 @@ export function App() {
     try {
       localStorage.setItem(STORAGE_KEYS.soundEnabled, String(soundEnabled));
     } catch {
-      // ignora erro
+      // ignore error
     }
   }, [soundEnabled]);
 
@@ -293,7 +293,7 @@ export function App() {
     try {
       localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(sanitizeChatsForStorage(chats)));
     } catch {
-      // ignora erro de quota
+      // ignore quota error
     }
   }, [chats]);
 
@@ -301,7 +301,7 @@ export function App() {
     try {
       localStorage.setItem(STORAGE_KEYS.mcpApps, JSON.stringify(mcpEnabledApps));
     } catch {
-      // ignora erro
+      // ignore error
     }
   }, [mcpEnabledApps]);
 
@@ -309,7 +309,7 @@ export function App() {
     try {
       localStorage.setItem(STORAGE_KEYS.mcpConfig, JSON.stringify(mcpConfig));
     } catch {
-      // ignora erro
+      // ignore error
     }
   }, [mcpConfig]);
 
@@ -317,7 +317,7 @@ export function App() {
     try {
       localStorage.setItem(STORAGE_KEYS.agentsMd, agentsMd);
     } catch {
-      // ignora erro
+      // ignore error
     }
   }, [agentsMd]);
 
@@ -325,7 +325,7 @@ export function App() {
     try {
       localStorage.setItem(STORAGE_KEYS.skillsConfig, JSON.stringify(enabledSkills));
     } catch {
-      // ignora erro
+      // ignore error
     }
   }, [enabledSkills]);
 
@@ -388,7 +388,7 @@ export function App() {
           ...prev.slice(0, 29),
         ]);
         soundEngine.play("notify");
-        // Respostas concluídas com a aba aberta só entram na central, sem aviso na tela.
+        // Responses completed while the tab is open only go to the notification center, with no on-screen alert.
         const showToast = !(cat === "responses" && !hidden);
         if (showToast) {
           const toastBody = detail ? `${title} · ${detail}` : title;
@@ -399,7 +399,7 @@ export function App() {
         }
       }
 
-      // Aviso do sistema só com a aba oculta, permissão concedida e categoria ligada. Nada sai do navegador.
+      // System notice only when the tab is hidden, permission is granted, and the category is on. Nothing leaves the browser.
       if (shouldSendBrowserNotification({ prefs: notificationPrefs, category: cat, hidden, permission })) {
         try {
           const sysNotice = new Notification(title, { body: detail || undefined, tag: cat, silent: true });
@@ -612,7 +612,7 @@ export function App() {
                     };
                   }
                 } catch {
-                  // mantém perfil padrão se userinfo não responder
+                  // keep the default profile if userinfo does not respond
                 }
                 completeGoogleAccountSession({
                   ...profile,
@@ -625,7 +625,7 @@ export function App() {
             return;
           }
         } catch {
-          // fallback abaixo caso GSI não esteja carregado
+          // fallback below in case GSI is not loaded
         }
         failGoogleLogin();
       };
@@ -826,7 +826,7 @@ export function App() {
     [updateChatById]
   );
 
-  // Planilha anexada: guarda o arquivo, mostra o resumo e pergunta se o usuário quer visualizar ou editar.
+  // Spreadsheet attached: stores the file, shows the summary and asks whether the user wants to view or edit it.
   const offerWorkbookChoice = useCallback(
     async (file, chatId) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -856,7 +856,7 @@ export function App() {
     [updateChatById]
   );
 
-  // Escolha "Visualizar" (somente leitura) ou "Editar no Canvas" (editável, com exportação .xlsx).
+  // Choose "View" (read-only) or "Edit in Canvas" (editable, with .xlsx export).
   const handleChooseWorkbookMode = useCallback(
     async (message, mode) => {
       const choice = message.workbookChoice;
@@ -1109,7 +1109,7 @@ export function App() {
       }
 
 
-      // Última tentativa de imagem no Gemini: guarda o pedido para oferecer nova tentativa pelo OpenRouter.
+      // Last image attempt on Gemini: stores the request to offer a retry through OpenRouter.
       let imageAttempt = null;
       // Grava a imagem gerada no chat (usado pelas nova tentativas).
       const commitGeneratedImage = (imgResult, prompt, chatId) => {
@@ -1134,7 +1134,7 @@ export function App() {
         soundEngine.play("receive");
       };
       try {
-        // Planilha anexada: mostra o resumo e espera a escolha. Só no envio novo, não em nova tentativa.
+        // Spreadsheet attached: shows the summary and waits for the choice. Only on a new send, not on a retry.
         if (!userMsgId) {
           const workbookFile = files.find(isWorkbookFile);
           if (workbookFile) {
@@ -1142,7 +1142,7 @@ export function App() {
             return;
           }
         }
-        // A Decisions API só roda para tarefas. Conversa simples segue sem essa chamada extra.
+        // The Decisions API only runs for tasks. Simple conversation skips this extra call.
         const decisionInsights = isDecisionsEnabled() && isTaskRequest(promptText, files)
           ? await callGeminiDecisionsAPI({
               prompt: promptText,
@@ -1266,7 +1266,7 @@ export function App() {
           addNotification("Geração interrompida", "", "message", null, "responses");
         } else {
           const isImageError = err instanceof GeminiQuotaError || err instanceof GeminiBusyError;
-          // Erro de imagem no Gemini: oferece nova tentativa (503) e a alternativa pelo OpenRouter (cota), sem trocar o provedor.
+          // Gemini image error: offers a retry (503) and the OpenRouter alternative (quota), without switching the provider.
           const canRetryWithOpenRouter =
             isImageError && imageAttempt && getOpenRouterApiKey() && getFunctionPrefs("image").model;
           const openRouterAction = canRetryWithOpenRouter
@@ -1540,7 +1540,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
   }, []);
 
   // --------------------------------------------------------------------------
-  // Dados Derivados de Renderização (Memoizados para Fluidez)
+  // Render-derived data (memoized for smoothness)
   // --------------------------------------------------------------------------
   const activeMcpServers = useMemo(
     () =>

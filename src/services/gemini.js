@@ -154,7 +154,7 @@ const DECISION_QUESTIONS = {
   },
 };
 
-/** Converte as respostas de qualquer provedor no objeto que o App já consome. */
+/** Converts responses from any provider into the object the App already consumes. */
 function normalizeDecisionAnswers(answers) {
   if (!answers) return null;
   const intentConfidence = Number(answers.intent?.confidence || 0);
@@ -183,15 +183,15 @@ function normalizeDecisionAnswers(answers) {
 }
 
 /**
- * Avalia em um único forward pass paralelo (com 0 tokens de saída via gemini-decision-1):
+ * Evaluates in a single parallel forward pass (with 0 output tokens via gemini-decision-1):
  * - intent (choice): chat | document | image | workspace
- * - skill (choice): habilidade modular mais adequada sob demanda
+ * - skill (choice): the modular skill best suited on demand
  * - complexity (score 0..3): nível de profundidade analítica
  * - needs_live_web (noul): necessidade de pesquisa na web em tempo real
- * - open_in_canvas (noul): adequação para abertura como artefato no Canvas
- * - wants_structured_table (noul): se comparação ou dados estruturados se beneficiam de tabela
- * Suporta texto + anexos multimodais (imagens e PDFs) e retorna null silenciosamente
- * caso o endpoint /decisions não esteja disponível no ambiente.
+ * - open_in_canvas (noul): suitability for opening as an artifact in the Canvas
+ * - wants_structured_table (noul): whether a comparison or structured data would benefit from a table
+ * Supports text + multimodal attachments (images and PDFs) and silently returns null
+ * when the /decisions endpoint is not available in the environment.
  */
 export function callGeminiDecisionsAPI(args) {
   return traced("decisions", "Decisions (Gemini)", () => callGeminiDecisionsAPIImpl(args), {
@@ -225,12 +225,12 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
           });
         }
       } catch {
-        // segue com o contexto textual caso a leitura do arquivo falhe
+        // continues with the text context if reading the file fails
       }
     }
   }
 
-  // Com chave e modelo escolhido na aba Decisions, o OpenRouter assume; se falhar, volta às regras locais.
+  // With a key and a model chosen in the Decisions tab, OpenRouter takes over; if it fails, it falls back to the local rules.
   const decisionsPrefs = getFunctionPrefs("decisions");
   if (isOpenRouterActive(getOpenRouterApiKey()) && decisionsPrefs.model) {
     try {
@@ -244,7 +244,7 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
       });
       return normalizeDecisionAnswers(answers);
     } catch (err) {
-      // Chave inválida (401) e cancelamento interrompem: não caem para as regras locais.
+      // An invalid key (401) and cancellation stop the flow: they do not fall back to the local rules.
       if (err?.name === "AbortError" || err?.status === 401) throw err;
       return null;
     }
@@ -282,7 +282,7 @@ const QUOTA_MESSAGE =
 const openRouterQuotaMessage =
   "Limite do OpenRouter atingido (429). Aguarde um pouco ou escolha outro modelo nas Configurações.";
 
-/** Mensagem clara para erro do OpenRouter: nomeia o modelo que falhou por último e o motivo, sem JSON bruto. */
+/** Clear message for an OpenRouter error: names the model that failed last and the reason, without raw JSON. */
 export async function openRouterFailureMessage(response) {
   const model = response.headers?.get?.("x-openrouter-model") || "";
   const text = await response.text().catch(() => "");
@@ -290,7 +290,7 @@ export async function openRouterFailureMessage(response) {
   try {
     detail = JSON.parse(text)?.error?.message || "";
   } catch {
-    /* corpo não é JSON */
+    /* body is not JSON */
   }
   const onModel = model ? ` no modelo ${model}` : "";
   const reason = detail ? `: ${detail}` : ".";
@@ -300,12 +300,12 @@ export async function openRouterFailureMessage(response) {
   return `OpenRouter respondeu ${response.status}${onModel}${reason}`;
 }
 
-/** Monta uma fonte a partir de um groundingChunk. Retorna null se não houver URL. */
+/** Builds a source from a groundingChunk. Returns null if there is no URL. */
 function buildSource(chunk, index) {
   const uri = chunk?.web?.uri;
   if (!uri) return null;
   const host = hostnameOf(uri);
-  // O grounding devolve links de redirecionamento; o host deles não identifica a fonte.
+  // Grounding returns redirect links; their host does not identify the source.
   const domain = host === "vertexaisearch.cloud.google.com" ? "" : host;
   const title = (chunk.web?.title || "").trim() || domain || "Fonte";
   return { index, uri, title, domain };
@@ -322,7 +322,7 @@ function hostnameOf(uri) {
 /**
  * Insere marcadores [n] no texto nos pontos indicados por groundingSupports.
  * Os offsets são de bytes UTF-8, então o trabalho é feito sobre bytes.
- * Processa do fim para o início para que os offsets anteriores continuem válidos.
+ * Processes from end to start so earlier offsets stay valid.
  */
 export function addCitationMarkers(text, supports = []) {
   if (!text || !Array.isArray(supports) || supports.length === 0) return text;
@@ -350,12 +350,12 @@ export function addCitationMarkers(text, supports = []) {
 }
 
 /**
- * Envia mensagens multimodais para o Gemini com suporte a:
+ * Sends multimodal messages to Gemini with support for:
  * - Histórico conversacional, AGENTS.md e SKILL.md carregadas sob demanda (Progressive Disclosure)
  * - Telemetria de raciocínio (thought: true) e etapas do agente em tempo real
  * - Ferramentas nativas: Google Search, URL Context, Python Code Execution
- * - Loop de execução Function Calling para Gemini Docs MCP e Google Workspace MCP
- * - Governança Human-in-the-Loop para ações de escrita externa
+ * - Function Calling execution loop for the Gemini Docs MCP and Google Workspace MCP
+ * - Human-in-the-Loop governance for external write actions
  */
 /** Chamada de chat: o início e as tentativas são registrados no fluxo; aqui entram falhas e cancelamentos. */
 export async function callGeminiTextAPI(args) {
@@ -410,7 +410,7 @@ async function callGeminiTextAPIImpl({
     details: { provedor, modelo: apiModel, reserva: useOpenRouter ? chatPrefs.fallbacks : fallbackApiModel, anexos: attachmentMeta(files), busca: search, pesquisa: research },
   });
   let reportedEffectiveModel = null;
-  // Mostra no passo do agente o modelo que o OpenRouter realmente usou (pode diferir do escolhido após fallback).
+  // Shows in the agent step the model OpenRouter actually used (it may differ from the chosen one after a fallback).
   const applyEffectiveModel = (data) => {
     if (!useOpenRouter || !data?.model || data.model === reportedEffectiveModel) return;
     reportedEffectiveModel = data.model;
@@ -493,7 +493,7 @@ async function callGeminiTextAPIImpl({
     }
   }
 
-  // Seleção sob demanda (Progressive Disclosure) da SKILL.md mais adequada
+  // On-demand selection (progressive disclosure) of the most suitable SKILL.md
   const resolvedSkillId =
     research && enabledSkills.research_agent !== false
       ? "research_agent"
@@ -518,7 +518,7 @@ async function callGeminiTextAPIImpl({
     });
   }
 
-  // Ordem estável das ferramentas para maximizar Implicit Context Caching
+  // Stable tool order to maximize implicit context caching
   const autoWebSearch = Boolean(decisionInsights?.needsLiveWeb);
   if (activeMcpDeclarations.length > 0) {
     activeTools.push({ functionDeclarations: activeMcpDeclarations });
@@ -540,9 +540,9 @@ async function callGeminiTextAPIImpl({
     activeBadges.push("Python Sandbox");
   }
 
-  // Prefixo estático em parts[0] (regras editoriais + AGENTS.md) para cache hits de até 95%
+  // Static prefix in parts[0] (editorial rules + AGENTS.md) for cache hits of up to 95%
   const basePrompt = systemInstruction || `${GEMINI_CONTENT_RULES}\n\n${agentsMd}`;
-  // Com systemInstruction próprio (Canvas), o formato da saída continua sendo o dele.
+  // With its own systemInstruction (Canvas), the output format remains its own.
   const researchPrompt = systemInstruction
     ? "investigue múltiplas perspectivas e sintetize evidências antes de aplicar as alterações."
     : "investigue múltiplas perspectivas, sintetize evidências e entregue um relatório estruturado, completo e claro em português do Brasil.";
@@ -622,9 +622,9 @@ async function callGeminiTextAPIImpl({
   let urlContextUsed = detectedUrls.length > 0 && !useOpenRouter;
   let codeExecutionUsed = hasTabularOrStructuredData && !useOpenRouter;
 
-  // Fallback do 400: primeiro remove só o thinkingConfig; se persistir, remove também
+  // 400 fallback: first remove only thinkingConfig; if it persists, also remove
   // URL Context e Code Execution. O payload aceito é reutilizado no loop de ferramentas.
-  // Com OpenRouter, o 400 já é tratado no próprio cliente (sem reasoning); repetir aqui refaria a cadeia inteira.
+  // With OpenRouter, the 400 is already handled in the client itself (without reasoning); retrying here would redo the whole chain.
   if (!useOpenRouter && !response.ok && response.status === 400) {
     logEvent({ level: "warn", category: "chat", message: `${provedor} respondeu 400 em ${activeEndpointModel}; repetindo sem thinkingConfig`, details: { status: 400, modelo: activeEndpointModel } });
     const { thinkingConfig: _omitThinking, ...restGenConfig } = basePayload.generationConfig;
@@ -773,12 +773,12 @@ async function callGeminiTextAPIImpl({
     .map((p) => p.text)
     .join("");
 
-  // Fontes da busca (Google Search grounding). O índice de cada fonte é o mesmo
-  // usado nas citações [n] do texto, por isso ele é guardado junto com a fonte.
+  // Search sources (Google Search grounding). Each source's index is the same
+  // used in the [n] citations in the text, so it is stored together with the source.
   const groundingMetadata = candidate?.groundingMetadata;
   const chunks = groundingMetadata?.groundingChunks || [];
   const sources = chunks.map((c, idx) => buildSource(c, idx + 1)).filter(Boolean);
-  // Só cita índices que viraram fonte, para não haver [n] sem link na lista.
+  // Only cites indexes that became sources, so there is no [n] without a link in the list.
   const supports = (groundingMetadata?.groundingSupports || []).map((s) => ({
     ...s,
     groundingChunkIndices: s.groundingChunkIndices?.filter((i) => chunks[i]?.web?.uri),
@@ -857,7 +857,7 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
   const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
   if (useOpenRouter) {
     const canvasPrefs = getFunctionPrefs("canvas");
-    // O Canvas pede JSON: fallbacks sem saída estruturada são removidos antes do envio.
+    // The Canvas requests JSON: fallbacks without structured output are removed before sending.
     const chatCatalog = await fetchCatalog("chat", { signal }).catch(() => []);
     response = await openRouterGenerate(payload, canvasPrefs.model, signal, {
       fallbacks: keepCatalogCandidates(chatCatalog, canvasPrefs.fallbacks, supportsStructured),
@@ -921,18 +921,18 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
 }
 
 /**
- * Sintetiza texto em áudio falado utilizando o modelo Gemini TTS
- * (gemini-3.8-flash-tts com fallback automático para 3.8-flash-lite-tts e 2.5-flash-preview-tts)
- * e retorna uma Object URL pronta para reprodução no navegador.
+ * Synthesizes text into spoken audio using the Gemini TTS model
+ * (gemini-3.8-flash-tts with automatic fallback to 3.8-flash-lite-tts and 2.5-flash-preview-tts)
+ * and returns an Object URL ready for playback in the browser.
  */
 export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
   const cleanText = String(text || "").replace(/[#*`>_~]/g, "").trim().slice(0, 3500);
   if (!cleanText) throw new Error("Não há texto disponível para leitura.");
 
-  // OpenRouter só assume a voz quando a função tem um modelo escolhido; sem isso, segue no Gemini.
+  // OpenRouter only takes over voice when the function has a chosen model; otherwise it stays on Gemini.
   const speech = getFunctionPrefs("speech");
   if (isOpenRouterActive(getOpenRouterApiKey()) && speech.model) {
-    // Voz pelo OpenRouter: a voz só é enviada se escolhida; formato vem do modelo/preferência.
+    // Voice via OpenRouter: the voice is sent only if chosen; the format comes from the model/preference.
     const responseFormat = speech.responseFormat || "mp3";
     const catalog = await fetchCatalog("speech", { signal }).catch(() => []);
     const compatible = (id) => {
@@ -1012,7 +1012,7 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
   return URL.createObjectURL(wavBlob);
 }
 
-/** Espera antes de repetir; cancela junto com o sinal de aborto. */
+/** Waits before retrying; cancels together with the abort signal. */
 function waitForRetry(ms, signal) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
@@ -1027,7 +1027,7 @@ function waitForRetry(ms, signal) {
   });
 }
 
-/** Lança o erro da imagem: cota (429) vira GeminiQuotaError; o resto sai sem JSON bruto. */
+/** Throws the image error: quota (429) becomes a GeminiQuotaError; everything else comes out without raw JSON. */
 function throwNanoBananaError(status, errText, modelId) {
   const quotaError = geminiQuotaErrorFrom(status, errText, modelId);
   if (quotaError) throw quotaError;
@@ -1088,7 +1088,7 @@ async function callNanoBananaImageAPIImpl({
       signal,
     });
 
-  // 503 (alta demanda) repete o mesmo modelo com espera crescente. Nunca repete 429.
+  // 503 (high demand) retries the same model with increasing delays. Never retries 429.
   const postWithBusyRetry = async (modelId) => {
     for (let attempt = 0; ; attempt++) {
       const res = await postImage(modelId);
@@ -1102,7 +1102,7 @@ async function callNanoBananaImageAPIImpl({
     const errText = await response.text().catch(() => "");
     const quota = analyzeGeminiQuotaError(response.status, errText, modelMeta.id);
     const hasFallback = Boolean(modelMeta.fallbackId) && modelMeta.fallbackId !== modelMeta.id;
-    // Cota zero no plano: o reserva também não tem, então não repete.
+    // Zero quota on the plan: the fallback has none either, so it does not retry.
     if (!shouldTryFallbackModel({ quota, hasFallback })) throwNanoBananaError(response.status, errText, modelMeta.id);
 
     response = await postWithBusyRetry(modelMeta.fallbackId);
@@ -1144,9 +1144,9 @@ async function callNanoBananaImageAPIImpl({
 
 
 /**
- * Imagem pelo OpenRouter. Edição (com referências) exige um modelo que declare suporte a referências.
- * Tenta o principal e depois os fallbacks escolhidos, mas nunca passa por cima de autenticação,
- * crédito ou privacidade: esses erros aparecem com a mensagem real.
+ * Image via OpenRouter. Editing (with references) requires a model that declares reference support.
+ * Tries the primary and then the chosen fallbacks, but never goes past authentication,
+ * credits or privacy: those errors are shown with the real message.
  */
 export function generateImageWithOpenRouter(args) {
   return traced("imagem", "Imagem (OpenRouter)", () => generateImageWithOpenRouterImpl(args), { anexos: attachmentMeta(args?.files) });
@@ -1158,10 +1158,10 @@ async function generateImageWithOpenRouterImpl({ prompt, files, previousImageBas
   for (const f of files.filter((f) => String(f.type || "").startsWith("image/"))) {
     references.push(`data:${f.type};base64,${await fileToBase64(f)}`);
   }
-  // Mesma regra do Gemini: com anexos, a imagem anterior do chat não entra nas referências.
+  // Same rule as Gemini: with attachments, the chat's previous image is not included as a reference.
   if (!files.length && previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
 
-  // Só a edição precisa do catálogo de imagens; sem ele, openRouterImage recusa as referências.
+  // Only editing needs the image catalog; without it, openRouterImage rejects the references.
   const catalog = references.length ? await fetchCatalog("image", { signal }) : undefined;
   const result = await openRouterImage({
     model: imagePrefs.model,

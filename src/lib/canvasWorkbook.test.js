@@ -55,7 +55,7 @@ test("contentFromWorkbookBytes devolve o texto das abas e o CSV puro", () => {
 
 test("toXlsxBytes converte csv para um .xlsx real e mantém o xlsx intacto", () => {
   const xlsx = toXlsxBytes(new TextEncoder().encode("a,b\n1,2"), "x.csv");
-  // assinatura de arquivo zip (xlsx)
+  // zip file signature (xlsx)
   assert.equal(xlsx[0], 0x50);
   assert.equal(xlsx[1], 0x4b);
   const original = fixture("sample.xlsx");

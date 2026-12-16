@@ -166,7 +166,7 @@ test.beforeEach(() => {
   });
 });
 
-test("mantém os exports de texto, imagem, voz e Decisions consumidos pelo Gemini", () => {
+test("keeps the text, image, voice and Decisions exports consumed by Gemini", () => {
   for (const fn of [
     toOpenRouterBody,
     fromOpenRouter,
@@ -180,7 +180,7 @@ test("mantém os exports de texto, imagem, voz e Decisions consumidos pelo Gemin
   }
 });
 
-test("monta model/models sem duplicatas e com no máximo três fallbacks", () => {
+test("builds model/models without duplicates and with at most three fallbacks", () => {
   const withoutFallbacks = toOpenRouterBody(textPayload(), "principal");
   assert.equal(withoutFallbacks.model, "principal");
   assert.equal(withoutFallbacks.models, undefined);
@@ -192,7 +192,7 @@ test("monta model/models sem duplicatas e com no máximo três fallbacks", () =>
   assert.deepEqual(body.models, ["principal", "fallback-1", "fallback-2", "fallback-3"]);
 });
 
-test("provider segue o roteamento e order suprime sort no Chat Completions", () => {
+test("provider follows routing and order suppresses sort in Chat Completions", () => {
   const body = toOpenRouterBody(textPayload(), "principal", {
     fallbacks: ["fallback"],
     routing: {
@@ -221,7 +221,7 @@ test("provider segue o roteamento e order suprime sort no Chat Completions", () 
   assert.equal(body.provider.sort, undefined);
 });
 
-test("google_search vira uma única server tool Exa e permanece junto das funções MCP", () => {
+test("google_search becomes a single Exa server tool and stays alongside the MCP functions", () => {
   const body = toOpenRouterBody(
     {
       ...textPayload(),
@@ -251,7 +251,7 @@ test("google_search vira uma única server tool Exa e permanece junto das funç�
   assert.equal(body.plugins, undefined);
 });
 
-test("fromOpenRouter preserva modelo efetivo, function calls e citações no contrato Gemini", () => {
+test("fromOpenRouter preserves the effective model, function calls and citations in the Gemini contract", () => {
   const message = {
     role: "assistant",
     content: "Olá mundo",
@@ -275,7 +275,7 @@ test("fromOpenRouter preserva modelo efetivo, function calls e citações no con
   });
 });
 
-test("sem catálogo para anexo especial usa só o principal e avisa compatibilidade não confirmada", async () => {
+test("without a catalog for a special attachment, uses only the primary and warns that compatibility is unconfirmed", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.url.includes("/models?")) return jsonResponse({}, 503);
@@ -297,7 +297,7 @@ test("sem catálogo para anexo especial usa só o principal e avisa compatibilid
   assert.ok(steps.some((step) => /compatibilidade não confirmada/i.test(step.label)));
 });
 
-test("Canvas sem catálogo usa só o principal e retorna o aviso sem callback externo", async () => {
+test("Canvas without a catalog uses only the primary and returns the warning without an external callback", async () => {
   configure({
     openRouterKey: "sk-test",
     canvas: { model: "acme/canvas", fallbacks: ["acme/canvas-fallback"] },
@@ -318,7 +318,7 @@ test("Canvas sem catálogo usa só o principal e retorna o aviso sem callback ex
   assert.equal(chatCalls()[0].body.models, undefined);
 });
 
-test("filtro de imagem remove principal e fallbacks sem modalidade image antes do POST", async () => {
+test("image filter removes primary and fallbacks without image modality before the POST", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(openRouterResponse()));
 
@@ -339,7 +339,7 @@ test("filtro de imagem remove principal e fallbacks sem modalidade image antes d
   assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "image_url");
 });
 
-test("PDF exige modalidade file, document ou pdf e não vai a modelo só com imagem", async () => {
+test("PDF requires file, document or pdf modality and does not go to an image-only model", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(openRouterResponse()));
 
@@ -357,7 +357,7 @@ test("PDF exige modalidade file, document ou pdf e não vai a modelo só com ima
   assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "file");
 });
 
-test("áudio exige modalidade audio antes de enviar input_audio", async () => {
+test("audio requires audio modality before sending input_audio", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(openRouterResponse()));
 
@@ -378,7 +378,7 @@ test("áudio exige modalidade audio antes de enviar input_audio", async () => {
   });
 });
 
-test("sem nenhum modelo compatível não envia anexo a um candidato incompatível", async () => {
+test("with no compatible model, does not send an attachment to an incompatible candidate", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(openRouterResponse()));
 
@@ -393,7 +393,7 @@ test("sem nenhum modelo compatível não envia anexo a um candidato incompatíve
   assert.equal(chatCalls().length, 0);
 });
 
-test("Gemini sem chave OpenRouter mantém URLs, corpo e fallback do chat", async () => {
+test("Gemini without an OpenRouter key keeps URLs, body and chat fallback", async () => {
   configure();
   let attempt = 0;
   installFetch(() => {
@@ -417,7 +417,7 @@ test("Gemini sem chave OpenRouter mantém URLs, corpo e fallback do chat", async
   assert.equal(calls[0].body.contents.at(-1).parts[0].text, "Olá");
 });
 
-test("Gemini sem chave OpenRouter mantém fallback e schema do Canvas", async () => {
+test("Gemini without an OpenRouter key keeps the fallback and Canvas schema", async () => {
   configure();
   let attempt = 0;
   installFetch(() => {
@@ -442,7 +442,7 @@ test("Gemini sem chave OpenRouter mantém fallback e schema do Canvas", async ()
   assert.equal(calls[0].body.provider, undefined);
 });
 
-test("Chat usa prefs chat e substitui o label pelo modelo efetivo da resposta", async () => {
+test("Chat uses chat prefs and replaces the label with the response's effective model", async () => {
   configure({
     openRouterKey: "sk-test",
     chat: { model: "acme/chat", fallbacks: ["acme/chat-multimodal"] },
@@ -467,7 +467,7 @@ test("Chat usa prefs chat e substitui o label pelo modelo efetivo da resposta", 
   assert.ok(steps.slice(1).some((step) => /OpenRouter · acme\/served-model/.test(step.label)));
 });
 
-test("Canvas usa o catálogo all, filtra structured_outputs e reutiliza seu cache", async () => {
+test("Canvas uses the all catalog, filters structured_outputs and reuses its cache", async () => {
   configure({
     openRouterKey: "sk-test",
     chat: { model: "acme/chat", fallbacks: [] },
@@ -495,7 +495,7 @@ test("Canvas usa o catálogo all, filtra structured_outputs e reutiliza seu cach
   }
 });
 
-test("modelo Canvas salvo ausente do catálogo falha antes de qualquer POST", async () => {
+test("saved Canvas model missing from the catalog fails before any POST", async () => {
   configure({
     openRouterKey: "sk-test",
     canvas: { model: "acme/missing", fallbacks: ["acme/canvas-fallback"] },
@@ -512,7 +512,7 @@ test("modelo Canvas salvo ausente do catálogo falha antes de qualquer POST", as
   assert.equal(chatCalls().length, 0);
 });
 
-test("Chat com anexo e MCP filtra principal e fallbacks antes de enviar a referência", async () => {
+test("Chat with attachment and MCP filters primary and fallbacks before sending the reference", async () => {
   configure({
     openRouterKey: "sk-test",
     chat: { model: "acme/chat-text", fallbacks: ["acme/chat", "acme/chat-multimodal"] },
@@ -548,7 +548,7 @@ test("Chat com anexo e MCP filtra principal e fallbacks antes de enviar a refer�
 });
 
 for (const status of [400, 429, 503]) {
-  test(`erro ${status} codificado em HTTP 200 tenta o próximo candidato compatível`, async () => {
+  test(`error ${status} encoded in HTTP 200 tries the next compatible candidate`, async () => {
     configure({ openRouterKey: "sk-test" });
     installFetch((call) => {
       if (call.body.model === "principal") {
@@ -567,7 +567,7 @@ for (const status of [400, 429, 503]) {
     assert.equal(chatCalls()[0].body.model, "principal");
   assert.equal(chatCalls()[0].body.models, undefined);
     if (status === 400) {
-      // 400 com `models` repete o principal sozinho antes de seguir ao fallback.
+      // A 400 with `models` retries the primary alone before moving to the fallback.
       assert.equal(chatCalls().length, 3);
       assert.equal(chatCalls()[1].body.model, "principal");
       assert.equal(chatCalls()[1].body.models, undefined);
@@ -580,7 +580,7 @@ for (const status of [400, 429, 503]) {
   });
 }
 
-test("400 que some ao repetir o principal sem reasoning não passa para o fallback", async () => {
+test("a 400 that goes away when the primary is retried without reasoning does not move to the fallback", async () => {
   configure({ openRouterKey: "sk-test" });
   let first = true;
   installFetch((call) => {
@@ -601,7 +601,7 @@ test("400 que some ao repetir o principal sem reasoning não passa para o fallba
   assert.equal(chatCalls()[1].body.model, "principal");
 });
 
-test("429 em todos os candidatos devolve o último erro e não repete o principal duas vezes", async () => {
+test("429 on all candidates returns the last error and does not retry the primary twice", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }));
 
@@ -612,7 +612,7 @@ test("429 em todos os candidatos devolve o último erro e não repete o principa
   assert.equal(chatCalls().length, 2);
 });
 
-test("quando todos os erros codificados falham, o consumer recebe o último erro real", async () => {
+test("when all encoded errors fail, the consumer receives the last real error", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) =>
     jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }),
@@ -627,7 +627,7 @@ test("quando todos os erros codificados falham, o consumer recebe o último erro
   assert.deepEqual(await response.json(), { error: { code: 429, message: "limite em fallback" } });
 });
 
-test("401 codificado em HTTP 200 não tenta fallback nem vira sucesso", async () => {
+test("401 encoded in HTTP 200 does not try a fallback or become a success", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse({ error: { code: 401, message: "unauthorized" } }));
 
@@ -640,7 +640,7 @@ test("401 codificado em HTTP 200 não tenta fallback nem vira sucesso", async ()
   assert.deepEqual(await response.json(), { error: { code: 401, message: "unauthorized" } });
 });
 
-test("401 não gera nova tentativa no cliente", async () => {
+test("401 does not trigger a retry in the client", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse({ error: { message: "unauthorized" } }, 401));
 
@@ -652,7 +652,7 @@ test("401 não gera nova tentativa no cliente", async () => {
   assert.equal(chatCalls().length, 1);
 });
 
-test("cancelamento não gera nova tentativa no cliente", async () => {
+test("cancellation does not trigger a retry in the client", async () => {
   configure({ openRouterKey: "sk-test" });
   const abort = new Error("cancelado");
   abort.name = "AbortError";
@@ -667,7 +667,7 @@ test("cancelamento não gera nova tentativa no cliente", async () => {
   assert.equal(chatCalls().length, 1);
 });
 
-test("400 com reasoning repete o mesmo modelo sem reasoning nem require_parameters", async () => {
+test("400 with reasoning retries the same model without reasoning or require_parameters", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.reasoning) return jsonResponse({ error: { message: "reasoning não suportado" } }, 400);
@@ -687,7 +687,7 @@ test("400 com reasoning repete o mesmo modelo sem reasoning nem require_paramete
   assert.equal(chatCalls()[1].body.provider?.require_parameters, undefined);
 });
 
-test("429 final leva o último modelo no cabeçalho e a mensagem o nomeia", async () => {
+test("final 429 puts the last model in the header and the message names it", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }, 429));
 
@@ -698,7 +698,7 @@ test("429 final leva o último modelo no cabeçalho e a mensagem o nomeia", asyn
   assert.match(await openRouterFailureMessage(response), /429\)? ?no modelo fallback|modelo fallback/);
 });
 
-test("Retry-After curto espera antes do próximo candidato", async () => {
+test("short Retry-After waits before the next candidate", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.model === "principal") {
@@ -719,7 +719,7 @@ const DEFAULT_ROUTING_FOR_TEST = { sort: null, partition: "model", order: [], on
 
 const systemPayload = () => ({ ...textPayload(), systemInstruction: { parts: [{ text: "REGRAS DO SISTEMA" }] } });
 
-test("Gemma (:free) recebe a instrução de sistema no turno do usuário, sem papel system", async () => {
+test("Gemma (:free) receives the system instruction in the user turn, without a system role", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.messages.some((m) => m.role === "system")) {
@@ -735,7 +735,7 @@ test("Gemma (:free) recebe a instrução de sistema no turno do usuário, sem pa
   assert.match(JSON.stringify(user.content), /REGRAS DO SISTEMA/);
 });
 
-test("400 que cita instrução de sistema repete sem papel system e com o texto no usuário", async () => {
+test("a 400 citing a system instruction retries without a system role and with the text in the user turn", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.messages.some((m) => m.role === "system")) {
@@ -751,7 +751,7 @@ test("400 que cita instrução de sistema repete sem papel system e com o texto 
   assert.match(JSON.stringify(chatCalls()[1].body.messages.find((m) => m.role === "user").content), /REGRAS DO SISTEMA/);
 });
 
-test("lista [principal, f1, f2]: 429 e 503 passam pela ordem, cada tentativa aparece no trace e não há dupla tentativa", async () => {
+test("list [primary, f1, f2]: 429 and 503 go through the order, each attempt appears in the trace and there is no double attempt", async () => {
   configure({ openRouterKey: "sk-test" });
   const status = { principal: 429, f1: 503, f2: 200 };
   installFetch((call) => {
@@ -772,7 +772,7 @@ test("lista [principal, f1, f2]: 429 e 503 passam pela ordem, cada tentativa apa
   assert.match(routes[1], /Tentou f1 \(503\), passou para f2/);
 });
 
-test("com todos falhando, o app tenta cada modelo uma vez e para na lista", async () => {
+test("with all failing, the app tries each model once and stops at the end of the list", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }));
   const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1", "f2"] });
@@ -781,7 +781,7 @@ test("com todos falhando, o app tenta cada modelo uma vez e para na lista", asyn
   assert.equal(response.headers.get("x-openrouter-model"), "f2");
 });
 
-test("queda de rede no principal passa para o próximo modelo e aparece no trace", async () => {
+test("network drop on the primary moves to the next model and appears in the trace", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.model === "principal") throw new TypeError("Failed to fetch");
@@ -797,7 +797,7 @@ test("queda de rede no principal passa para o próximo modelo e aparece no trace
   assert.match(routes[0], /Tentou principal \(falha de rede ou resposta inválida\), passou para f1/);
 });
 
-test("resposta que não é JSON passa para o próximo modelo", async () => {
+test("a non-JSON response moves to the next model", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => {
     if (call.body.model === "principal") return new Response("<html>gateway</html>", { status: 200 });
@@ -808,7 +808,7 @@ test("resposta que não é JSON passa para o próximo modelo", async () => {
   assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1"]);
 });
 
-test("401 continua interrompendo e não tenta o próximo modelo", async () => {
+test("401 still stops and does not try the next model", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse({ error: { message: "unauthorized" } }, 401));
   const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1"] });

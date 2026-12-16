@@ -2,29 +2,29 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildModelFields, buildProvider, normalizeSlugs, DEFAULT_ROUTING, runWithModelFallback } from "./openrouterRouting.js";
 
-test("normalizeSlugs remove vazios e duplicados", () => {
+test("normalizeSlugs removes empties and duplicates", () => {
   assert.deepEqual(normalizeSlugs(" a, b ,a,, c "), ["a", "b", "c"]);
 });
 
-test("buildModelFields envia models só quando há fallbacks, sem repetir o principal", () => {
+test("buildModelFields sends models only when there are fallbacks, without repeating the primary", () => {
   assert.deepEqual(buildModelFields({ model: "m1", fallbacks: [] }), { model: "m1" });
   assert.deepEqual(buildModelFields({ model: "m1", fallbacks: ["m1", "m2", "m2"] }), { model: "m1", models: ["m1", "m2"] });
 });
 
-test("order tem precedência e impede sort no provider", () => {
+test("order takes precedence and blocks sort on the provider", () => {
   const p = buildProvider({ ...DEFAULT_ROUTING, sort: "price", order: ["openai", "azure"] }, { chat: true });
   assert.deepEqual(p.order, ["openai", "azure"]);
   assert.equal(p.sort, undefined);
 });
 
-test("partition none aparece só para chat com vários modelos", () => {
+test("partition none appears only for chat with several models", () => {
   const r = { ...DEFAULT_ROUTING, sort: "latency", partition: "none" };
   assert.deepEqual(buildProvider(r, { chat: true, models: ["a", "b"] }).sort, { by: "latency", partition: "none" });
   assert.equal(buildProvider(r, { chat: true, models: ["a"] }).sort, "latency");
   assert.equal(buildProvider(r, { chat: false, models: ["a", "b"] }).sort, "latency");
 });
 
-test("max_price e require_parameters ficam fora de imagem e voz", () => {
+test("max_price and require_parameters stay out of image and voice", () => {
   const r = { ...DEFAULT_ROUTING, requireParameters: true, maxPrice: { prompt: "0.5", completion: "", image: "", request: "" } };
   const chat = buildProvider(r, { chat: true });
   assert.equal(chat.require_parameters, true);
@@ -34,21 +34,21 @@ test("max_price e require_parameters ficam fora de imagem e voz", () => {
   assert.equal(other.max_price, undefined);
 });
 
-test("only e ignore são normalizados e allow_fallbacks padrão é verdadeiro", () => {
+test("only and ignore are normalized and allow_fallbacks defaults to true", () => {
   const p = buildProvider({ ...DEFAULT_ROUTING, only: "x, y,x", ignore: ["z"] }, { chat: true });
   assert.deepEqual(p.only, ["x", "y"]);
   assert.deepEqual(p.ignore, ["z"]);
   assert.equal(p.allow_fallbacks, true);
 });
 
-test("buildModelFields limita a 3 fallbacks únicos sem repetir o principal", () => {
+test("buildModelFields limits to 3 unique fallbacks without repeating the primary", () => {
   assert.deepEqual(
     buildModelFields({ model: "m", fallbacks: ["a", "b", "c", "d", "e", "a", "m"] }),
     { model: "m", models: ["m", "a", "b", "c"] },
   );
 });
 
-test("data_collection, zdr e allow_fallbacks são serializados", () => {
+test("data_collection, zdr and allow_fallbacks are serialized", () => {
   const p = buildProvider({ ...DEFAULT_ROUTING, dataCollection: "deny", zdr: true, allowFallbacks: false }, { chat: true });
   assert.equal(p.data_collection, "deny");
   assert.equal(p.zdr, true);
@@ -59,13 +59,13 @@ test("data_collection, zdr e allow_fallbacks são serializados", () => {
   assert.equal(permissive.allow_fallbacks, true);
 });
 
-test("order suprime sort também quando partition é none", () => {
+test("order also suppresses sort when partition is none", () => {
   const p = buildProvider({ ...DEFAULT_ROUTING, sort: "latency", partition: "none", order: ["openai"] }, { chat: true, models: ["a", "b"] });
   assert.deepEqual(p.order, ["openai"]);
   assert.equal(p.sort, undefined);
 });
 
-test("runWithModelFallback retorna o resultado exato do request e as tentativas", async () => {
+test("runWithModelFallback returns the exact request result and the attempts", async () => {
   const marker = { id: "resposta" };
   const outcome = await runWithModelFallback({
     modelIds: ["m1"],
@@ -76,7 +76,7 @@ test("runWithModelFallback retorna o resultado exato do request e as tentativas"
   assert.deepEqual(outcome.attempts, ["m1"]);
 });
 
-test("runWithModelFallback ignora incompatíveis antes de chamar request", async () => {
+test("runWithModelFallback skips incompatible models before calling request", async () => {
   const requested = [];
   const outcome = await runWithModelFallback({
     modelIds: ["no", "yes"],
@@ -91,7 +91,7 @@ test("runWithModelFallback ignora incompatíveis antes de chamar request", async
   assert.equal(outcome.model, "yes");
 });
 
-test("runWithModelFallback sem candidatos compatíveis lança e não chama request", async () => {
+test("runWithModelFallback with no compatible candidates throws and does not call request", async () => {
   let called = 0;
   await assert.rejects(
     () => runWithModelFallback({ modelIds: ["a"], isCompatible: () => false, request: async () => { called += 1; } }),
@@ -100,7 +100,7 @@ test("runWithModelFallback sem candidatos compatíveis lança e não chama reque
   assert.equal(called, 0);
 });
 
-test("runWithModelFallback tenta o próximo candidato em 429 e devolve o sucesso", async () => {
+test("runWithModelFallback tries the next candidate on 429 and returns the success", async () => {
   const err429 = Object.assign(new Error("rate limited"), { status: 429 });
   const requested = [];
   const outcome = await runWithModelFallback({
@@ -116,7 +116,7 @@ test("runWithModelFallback tenta o próximo candidato em 429 e devolve o sucesso
   assert.deepEqual(outcome.attempts, ["m1", "m2", "m3"]);
 });
 
-test("runWithModelFallback propaga 401 sem tentar o próximo modelo", async () => {
+test("runWithModelFallback propagates 401 without trying the next model", async () => {
   const err401 = Object.assign(new Error("unauthorized"), { status: 401 });
   const requested = [];
   await assert.rejects(
@@ -133,7 +133,7 @@ test("runWithModelFallback propaga 401 sem tentar o próximo modelo", async () =
   assert.deepEqual(requested, ["m1"]);
 });
 
-test("runWithModelFallback propaga AbortError sem tentar o próximo modelo", async () => {
+test("runWithModelFallback propagates AbortError without trying the next model", async () => {
   const abort = new Error("aborted");
   abort.name = "AbortError";
   const requested = [];
@@ -151,7 +151,7 @@ test("runWithModelFallback propaga AbortError sem tentar o próximo modelo", asy
   assert.deepEqual(requested, ["m1"]);
 });
 
-test("runWithModelFallback tenta de novo em 5xx e outros códigos retentáveis", async () => {
+test("runWithModelFallback retries on 5xx and other retryable codes", async () => {
   for (const status of [400, 402, 403, 404, 408, 409, 413, 422, 500, 502, 503]) {
     const requested = [];
     const outcome = await runWithModelFallback({
@@ -167,7 +167,7 @@ test("runWithModelFallback tenta de novo em 5xx e outros códigos retentáveis",
   }
 });
 
-test("runWithModelFallback para em erro não retentável (ex.: 418)", async () => {
+test("runWithModelFallback stops on a non-retryable error (e.g., 418)", async () => {
   const requested = [];
   const err418 = Object.assign(new Error("teapot"), { status: 418 });
   await assert.rejects(
@@ -184,7 +184,7 @@ test("runWithModelFallback para em erro não retentável (ex.: 418)", async () =
   assert.deepEqual(requested, ["m1"]);
 });
 
-test("runWithModelFallback lança o último erro quando nada funciona", async () => {
+test("runWithModelFallback throws the last error when nothing works", async () => {
   const err1 = Object.assign(new Error("e1"), { status: 429 });
   const err2 = Object.assign(new Error("e2"), { status: 500 });
   const errors = [err1, err2];
@@ -200,7 +200,7 @@ test("runWithModelFallback lança o último erro quando nada funciona", async ()
   );
 });
 
-test("runWithModelFallback sem isCompatible tenta todos os candidatos até um funcionar", async () => {
+test("runWithModelFallback without isCompatible tries all candidates until one works", async () => {
   const requested = [];
   const outcome = await runWithModelFallback({
     modelIds: ["a", "b"],

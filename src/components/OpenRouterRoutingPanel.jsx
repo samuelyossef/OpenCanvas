@@ -33,7 +33,7 @@ const LABEL = "block text-xs font-medium text-neutral-700";
 
 const SORT_LABELS = { price: "preço", throughput: "throughput", latency: "latência" };
 
-/** Resumo curto do que está ativo no roteamento avançado. */
+/** Short summary of what is active in advanced routing. */
 function summarizeRouting(routing) {
   const parts = [];
   if (routing.order.length) parts.push(`ordem: ${routing.order.join(" → ")}`);
@@ -46,7 +46,7 @@ function summarizeRouting(routing) {
   return parts.length ? parts.join(" · ") : "automático";
 }
 
-/** Filtro mínimo por aba: só mostra modelos com a saída e a rota da função. */
+/** Minimal per-tab filter: only shows models with the output and route the function needs. */
 function eligible(tab, model) {
   if (tab === "chat" || tab === "canvas")
     return isChatCompatible(model) || model.outputModalities.length === 0;
@@ -63,8 +63,8 @@ function SaveBadge({ visible }) {
 }
 
 /**
- * `refreshToken` muda ao salvar uma chave: o catálogo da aba atual é recarregado à força.
- * Os controles de modelo, fallbacks e roteamento ficam no mesmo componente.
+ * `refreshToken` changes when a key is saved: the current tab's catalog is forcibly reloaded.
+ * The model, fallback and routing controls live in the same component.
  */
 export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
   const [tab, setTab] = useState("chat");
@@ -95,7 +95,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
       .finally(() => setLoading(false));
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Salvar ou remover a chave muda o que o catálogo pode mostrar: busca de novo, sem cache.
+  // Saving or removing the key changes what the catalog can show: fetch again, without cache.
   const firstRefresh = useRef(true);
   useEffect(() => {
     if (firstRefresh.current) {
@@ -147,7 +147,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
   const voices = speechInfo.voices || speechInfo.voice?.enum || [];
   const formats = speechInfo.response_format?.enum || speechInfo.formats || ["mp3", "pcm"];
 
-  // Mantém o modelo atual selecionável mesmo quando a busca ou o corte o escondem.
+  // Keeps the current model selectable even when search or the cut-off hides it.
   const visibleResults = results.slice(0, 200);
   const options =
     fn.model && !visibleResults.some((m) => m.id === fn.model)

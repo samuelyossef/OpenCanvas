@@ -65,7 +65,7 @@ export default function CanvasSpreadsheetView({
     (snapshot) => {
       if (!onContentChange || !snapshot) return;
 
-      // Descarta snapshots de um conteúdo que já não está no viewer.
+      // Discards snapshots of content that is no longer in the viewer.
       if (contentRef.current !== baseContentRef.current) return;
 
       const tables = workbookBufferToTables(snapshot);
@@ -81,7 +81,7 @@ export default function CanvasSpreadsheetView({
     [onContentChange]
   );
 
-  // Aplicar a coluna troca o conteúdo pelo pai; o effect acima recria a planilha com ele.
+  // Applying the column replaces the content from the parent; the effect above recreates the spreadsheet with it.
   const handleApplyColumn = useCallback(
     (next) => {
       if (!onContentChange) return;

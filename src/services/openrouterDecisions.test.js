@@ -10,11 +10,11 @@ import {
 
 const PNG_BASE64 = "iVBORw0KGgo=";
 
-test("mantém um único bloco de texto como string", () => {
+test("keeps a single text block as a string", () => {
   assert.equal(toDecisionsState([{ type: "text", text: "Olá" }]), "Olá");
 });
 
-test("converte texto, imagem e PDF em partes do OpenRouter", () => {
+test("converts text, image and PDF into OpenRouter parts", () => {
   const state = toDecisionsState([
     { type: "text", text: "Resuma" },
     { type: "image", inline_data: { mime_type: "image/png", data: PNG_BASE64 } },
@@ -27,11 +27,11 @@ test("converte texto, imagem e PDF em partes do OpenRouter", () => {
   ]);
 });
 
-test("descarta anexos sem dados e mantém só o texto", () => {
+test("discards attachments without data and keeps only the text", () => {
   assert.equal(toDecisionsState([{ type: "text", text: "Oi" }, { type: "image", inline_data: {} }]), "Oi");
 });
 
-test("converte critérios noul de true_description/false_description para true/false", () => {
+test("converts noul criteria from true_description/false_description to true/false", () => {
   const questions = toDecisionsQuestions({
     precisa_web: {
       type: "noul",
@@ -48,14 +48,14 @@ test("converte critérios noul de true_description/false_description para true/f
   assert.deepEqual(questions.complexidade.criteria, ["Baixa", "Alta"]);
 });
 
-test("ordena os candidatos: principal, fallbacks, sem repetir e sem vazios", () => {
+test("orders candidates: primary, fallbacks, no repeats and no empties", () => {
   assert.deepEqual(decisionCandidates("acme/principal", ["acme/reserva", "acme/principal", ""]), [
     "acme/principal",
     "acme/reserva",
   ]);
 });
 
-test("só tenta o próximo modelo em erros retentáveis", () => {
+test("only tries the next model on retryable errors", () => {
   for (const status of [400, 402, 403, 404, 408, 409, 413, 422, 429, 500, 503]) {
     assert.equal(isRetryableDecisionStatus(status), true, `status ${status} deveria ser retentável`);
   }
