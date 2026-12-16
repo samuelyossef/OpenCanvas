@@ -67,6 +67,7 @@ import {
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
 
+import CanvasRichDocument from "./CanvasRichDocument";
 const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
 const CanvasWorkbookView = lazy(() => import("./CanvasWorkbookView"));
 
@@ -169,7 +170,10 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
           )}
 
           {canvasData?.content ? (
-            <FormattedText text={canvasData.content} />
+            <CanvasRichDocument
+              content={canvasData.content}
+              onContentChange={(content) => onUpdateCanvasData({ content }, canvasChatId)}
+            />
           ) : (
             <p className="py-12 text-center text-sm text-neutral-400">
               {isPureTextCanvas
