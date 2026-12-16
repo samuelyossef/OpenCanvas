@@ -1,3 +1,4 @@
+import { logEvent } from "../lib/activityLog.js";
 // Montagem pura dos campos de roteamento do OpenRouter. Sem imports nem acesso a window: testável no node.
 
 export const MAX_FALLBACKS = 3;
@@ -82,14 +83,16 @@ function isAbortError(err) {
  *   `request` e `attempts` lista os candidatos efetivamente chamados (incompatíveis ficam de fora).
  * - Se nenhum candidato funcionar, lança o último erro. Sem candidato utilizável, lança erro próprio.
  */
-export async function runWithModelFallback({ modelIds, request, isCompatible, signal } = {}) {
+export async function runWithModelFallback({ modelIds, request, isCompatible, signal, context = "chat" } = {}) {
   if (typeof request !== "function") {
     throw new TypeError("runWithModelFallback: `request` é obrigatório.");
   }
   const candidates = [...new Set((Array.isArray(modelIds) ? modelIds : []).filter((id) => typeof id === "string" && id))];
   const attempts = [];
   let lastError = null;
-  for (const modelId of candidates) {
+  const failures = [];
+  const nextCandidate = (index) => candidates.slice(index + 1).find((id) => !isCompatible || isCompatible(id));
+  for (const [index, modelId] of candidates.entries()) {
     if (isCompatible && !isCompatible(modelId)) continue;
     if (signal?.aborted) {
       const abort = new Error("A requisição foi cancelada.");
@@ -99,19 +102,44 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
     attempts.push(modelId);
     try {
       const result = await request(modelId);
+      if (failures.length) {
+        logEvent({
+          category: context,
+          message: `Respondeu ${modelId} depois de ${failures.length} falha(s)`,
+          details: { tentativas: failures },
+        });
+      }
       return { result, model: modelId, attempts };
     } catch (err) {
       if (isAbortError(err)) throw err;
       const status = err?.status;
-      if (status === 401) throw err;
+      const reason = status ? `(${status})` : `: ${err?.message || "erro"}`;
+      if (status === 401) {
+        logEvent({ level: "error", category: context, message: `${modelId} recusou a chave (401)`, details: { modelo: modelId, status } });
+        throw err;
+      }
       if (isRetryableStatus(status)) {
         lastError = err;
+        failures.push({ modelo: modelId, status: status ?? null });
+        const next = nextCandidate(index);
+        logEvent({
+          level: "warn",
+          category: context,
+          message: next
+            ? `Tentou ${modelId} ${reason}; passando para ${next}`
+            : `Tentou ${modelId} ${reason}; não há outro modelo na fila`,
+          details: { modelo: modelId, status: status ?? null, proximo: next ?? null },
+        });
         continue;
       }
+      logEvent({ level: "error", category: context, message: `${modelId} falhou ${reason}`, details: { modelo: modelId, status: status ?? null } });
       throw err;
     }
   }
-  if (lastError) throw lastError;
+  if (lastError) {
+    logEvent({ level: "error", category: context, message: "Nenhum modelo respondeu", details: { tentativas: failures } });
+    throw lastError;
+  }
   const err = new Error("Nenhum modelo compatível disponível para esta operação.");
   err.code = "NO_COMPATIBLE_MODEL";
   throw err;

@@ -1,6 +1,7 @@
 // OpenRouter como provedor de texto. Recebe o payload no formato Gemini e devolve a resposta
 // nesse mesmo formato, para o chat, o Canvas e o loop MCP continuarem iguais.
 import { getOpenRouterApiKey } from "../config/apiKey.js";
+import { logEvent } from "../lib/activityLog.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
 import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
 import { DEFAULT_ROUTING } from "../config/openrouterPrefs.js";
@@ -253,6 +254,7 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
   };
   try {
     const { result } = await runWithModelFallback({
+    context: "chat",
       modelIds,
       signal,
       request: async (modelId) => {
@@ -378,6 +380,7 @@ export async function openRouterImage({
 
   const provider = providerFor(routing);
   const { result, model: usedModel } = await runWithModelFallback({
+    context: "imagem",
     modelIds: [model, ...fallbacks].filter(Boolean),
     isCompatible: byId
       ? (id) => {
@@ -461,6 +464,7 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
   const modelIds = decisionCandidates(model, fallbacks);
   const provider = providerFor(routing);
   let lastError = null;
+  const tentativas = [];
 
   for (const modelId of modelIds) {
     if (signal?.aborted) {
@@ -480,18 +484,34 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
       if (!res.ok) throw await openRouterError(res);
       const json = await res.json();
       if (!json?.answers) throw new Error("OpenRouter não devolveu decisões para este pedido.");
+      if (tentativas.length) {
+        logEvent({ category: "decisions", message: `Decisions respondeu com ${json.model || modelId} depois de ${tentativas.length} falha(s)`, details: { tentativas } });
+      }
       return { model: json.model || modelId, answers: json.answers };
     } catch (err) {
       if (err?.name === "AbortError") throw err;
       const status = err?.status;
-      if (status === 401) throw err;
+      if (status === 401) {
+        logEvent({ level: "error", category: "decisions", message: `${modelId} recusou a chave (401)`, details: { modelo: modelId, status } });
+        throw err;
+      }
       if (isRetryableDecisionStatus(status)) {
         lastError = err;
+        tentativas.push({ modelo: modelId, status: status ?? null });
+        const proximo = modelIds[modelIds.indexOf(modelId) + 1];
+        logEvent({
+          level: "warn",
+          category: "decisions",
+          message: proximo ? `Tentou ${modelId} (${status ?? "erro"}); passando para ${proximo}` : `Tentou ${modelId} (${status ?? "erro"}); sem outro modelo na fila`,
+          details: { modelo: modelId, status: status ?? null, proximo: proximo ?? null },
+        });
         continue;
       }
+      logEvent({ level: "error", category: "decisions", message: `${modelId} falhou (${status ?? "erro"})`, details: { modelo: modelId, status: status ?? null } });
       throw err;
     }
   }
 
+  logEvent({ level: "error", category: "decisions", message: "Nenhum modelo de decisions respondeu", details: { tentativas } });
   throw lastError || new Error("Nenhum modelo de decisions disponível para esta operação.");
 }

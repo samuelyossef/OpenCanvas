@@ -1,4 +1,5 @@
 
+import { attachmentMeta, elapsedMs, logEvent, logFailure, nowMark, traced } from "../lib/activityLog.js";
 import React, {
   memo,
   useCallback,
@@ -191,7 +192,13 @@ function normalizeDecisionAnswers(answers) {
  * Suporta texto + anexos multimodais (imagens e PDFs) e retorna null silenciosamente
  * caso o endpoint /decisions não esteja disponível no ambiente.
  */
-export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
+export function callGeminiDecisionsAPI(args) {
+  return traced("decisions", "Decisions (Gemini)", () => callGeminiDecisionsAPIImpl(args), {
+    anexos: attachmentMeta(args?.files),
+  });
+}
+
+async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
   const cleanPrompt = String(prompt || "").trim();
   const attachmentNames = files.map((f) => f.name).filter(Boolean);
   if (!cleanPrompt && files.length === 0) return null;
@@ -257,7 +264,10 @@ export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
       }
     );
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      logEvent({ level: "warn", category: "decisions", message: `Decisions (Gemini) respondeu ${response.status}`, details: { status: response.status } });
+      return null;
+    }
     const data = await response.json();
     return normalizeDecisionAnswers(data?.answers);
   } catch {
@@ -328,7 +338,18 @@ export function addCitationMarkers(text, supports = []) {
  * - Loop de execução Function Calling para Gemini Docs MCP e Google Workspace MCP
  * - Governança Human-in-the-Loop para ações de escrita externa
  */
-export async function callGeminiTextAPI({
+/** Chamada de chat: o início e as tentativas são registrados no fluxo; aqui entram falhas e cancelamentos. */
+export async function callGeminiTextAPI(args) {
+  const startedAt = nowMark();
+  try {
+    return await callGeminiTextAPIImpl(args);
+  } catch (err) {
+    logFailure("chat", "Chat", err, startedAt);
+    throw err;
+  }
+}
+
+async function callGeminiTextAPIImpl({
   prompt,
   history = [],
   files = [],
@@ -362,6 +383,13 @@ export async function callGeminiTextAPI({
   const apiModel = useOpenRouter ? chatPrefs.model : selected.apiModel;
   const fallbackApiModel = useOpenRouter ? null : selected.fallbackApiModel;
   let resolvedLabel = useOpenRouter ? `OpenRouter · ${apiModel}` : selected.resolvedLabel;
+  const chatStartedAt = nowMark();
+  const provedor = useOpenRouter ? "OpenRouter" : "Gemini";
+  logEvent({
+    category: "chat",
+    message: `Chat iniciado · ${provedor} · ${apiModel}`,
+    details: { provedor, modelo: apiModel, reserva: useOpenRouter ? chatPrefs.fallbacks : fallbackApiModel, anexos: attachmentMeta(files), busca: search, pesquisa: research },
+  });
   let reportedEffectiveModel = null;
   // Mostra no passo do agente o modelo que o OpenRouter realmente usou (pode diferir do escolhido após fallback).
   const applyEffectiveModel = (data) => {
@@ -544,6 +572,12 @@ export async function callGeminiTextAPI({
       }
     );
     if (!res.ok && [403, 404, 429, 503].includes(res.status) && fallbackApiModel && modelName !== fallbackApiModel) {
+      logEvent({
+        level: "warn",
+        category: "chat",
+        message: `Gemini respondeu ${res.status} em ${modelName}; passando para ${fallbackApiModel}`,
+        details: { status: res.status, modelo: modelName, reserva: fallbackApiModel },
+      });
       activeEndpointModel = fallbackApiModel;
       return fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${fallbackApiModel}:generateContent`,
@@ -567,6 +601,7 @@ export async function callGeminiTextAPI({
   // Fallback do 400: primeiro remove só o thinkingConfig; se persistir, remove também
   // URL Context e Code Execution. O payload aceito é reutilizado no loop de ferramentas.
   if (!response.ok && response.status === 400) {
+    logEvent({ level: "warn", category: "chat", message: `${provedor} respondeu 400 em ${activeEndpointModel}; repetindo sem thinkingConfig`, details: { status: 400, modelo: activeEndpointModel } });
     const { thinkingConfig: _omitThinking, ...restGenConfig } = basePayload.generationConfig;
     payload = { ...basePayload, generationConfig: restGenConfig };
     response = await sendWithRetry(payload, activeEndpointModel);
@@ -581,13 +616,31 @@ export async function callGeminiTextAPI({
   }
 
   if (!response.ok) {
-    if (response.status === 429) throw new Error(useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE);
+    if (response.status === 429) {
+      const quotaError = new Error(useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE);
+      quotaError.status = 429;
+      throw quotaError;
+    }
     const errText = await response.text().catch(() => "");
-    throw new Error(`Erro na API (${response.status}): ${errText || "Falha ao gerar resposta"}`);
+    const apiError = new Error(`Erro na API (${response.status}): ${errText || "Falha ao gerar resposta"}`);
+    apiError.status = response.status;
+    throw apiError;
   }
 
   let data = await response.json();
   applyEffectiveModel(data);
+  const usage = data?.usageMetadata;
+  const modeloResposta = data?.model || activeEndpointModel;
+  logEvent({
+    category: "chat",
+    message: `Resposta recebida · ${provedor} · ${modeloResposta}`,
+    details: {
+      provedor,
+      modelo: modeloResposta,
+      duracaoMs: elapsedMs(chatStartedAt),
+      tokens: usage ? { entrada: usage.promptTokenCount, saida: usage.candidatesTokenCount, total: usage.totalTokenCount } : undefined,
+    },
+  });
   let candidate = data?.candidates?.[0];
   let parts = candidate?.content?.parts || [];
   const executedMcpCalls = [];
@@ -729,7 +782,11 @@ export async function callGeminiTextAPI({
  * Executa ações rápidas no documento do Canvas utilizando Saída Estruturada
  * (responseSchema JSON) e Model Pairing rápido (gemini-4-hydrogen / LOW).
  */
-export async function callGeminiStructuredCanvasAction({ title, content, actionInstruction, signal }) {
+export function callGeminiStructuredCanvasAction(args) {
+  return traced("canvas", "Ação do Canvas", () => callGeminiStructuredCanvasActionImpl(args));
+}
+
+async function callGeminiStructuredCanvasActionImpl({ title, content, actionInstruction, signal }) {
   const payload = {
     contents: [
       {
@@ -847,6 +904,7 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
     };
     try {
       const { result: blob } = await runWithModelFallback({
+        context: "voz",
         modelIds: [speech.model, ...speech.fallbacks],
         isCompatible: compatible,
         request: (model) =>
@@ -945,7 +1003,11 @@ function throwNanoBananaError(status, errText, modelId) {
  * Gera ou edita imagens utilizando os modelos Nano Banana (multimodal TEXT + IMAGE),
  * aceitando imagens de referência anexadas ou a imagem anterior do histórico.
  */
-export async function callNanoBananaImageAPI({
+export function callNanoBananaImageAPI(args) {
+  return traced("imagem", "Imagem (Gemini)", () => callNanoBananaImageAPIImpl(args), { anexos: attachmentMeta(args?.files) });
+}
+
+async function callNanoBananaImageAPIImpl({
   prompt,
   files = [],
   previousImageBase64 = null,
@@ -1049,7 +1111,11 @@ export async function callNanoBananaImageAPI({
  * Tenta o principal e depois os fallbacks escolhidos, mas nunca passa por cima de autenticação,
  * crédito ou privacidade: esses erros aparecem com a mensagem real.
  */
-export async function generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal }) {
+export function generateImageWithOpenRouter(args) {
+  return traced("imagem", "Imagem (OpenRouter)", () => generateImageWithOpenRouterImpl(args), { anexos: attachmentMeta(args?.files) });
+}
+
+async function generateImageWithOpenRouterImpl({ prompt, files, previousImageBase64, previousImageMimeType, signal }) {
   const imagePrefs = getFunctionPrefs("image");
   const references = [];
   for (const f of files.filter((f) => String(f.type || "").startsWith("image/"))) {
