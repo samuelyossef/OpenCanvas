@@ -81,6 +81,7 @@ import {
 } from "./lib/notificationPrefs";
 import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from "./config/modelPrefs";
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
+import { buildTabularPreview } from "./lib/dataParsers.js";
 import { hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { extractFileText } from "./lib/fileExtraction";
 import { isWorkbookFile, workbookTitleFromName } from "./lib/canvasWorkbook";
@@ -1021,10 +1022,16 @@ export function App() {
       const { mcpEnabledApps: curMcpApps, mcpConfig: curMcpCfg, agentsMd: curAgentsMd, enabledSkills: curSkills } =
         latestMcpStateRef.current;
 
-      const attachmentMeta = files.map((f) => ({
-        name: f.name,
-        label: getFileDescriptor(f).label,
-      }));
+      const attachmentMeta = await Promise.all(
+        files.map(async (f) => {
+          const preview = await buildTabularPreview(f);
+          return {
+            name: f.name,
+            label: getFileDescriptor(f).label,
+            ...(preview ? { table: preview } : {}),
+          };
+        })
+      );
 
       if (!userMsgId) {
         const userMessage = {
