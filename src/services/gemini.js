@@ -1010,39 +1010,17 @@ async function generateImageWithOpenRouter({ prompt, files, previousImageBase64,
   }
   if (previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
 
-  const catalog = await fetchCatalog("image", { signal }).catch(() => []);
-  const candidates = [imagePrefs.model, ...imagePrefs.fallbacks].filter(Boolean);
-  if (!candidates.length) throw new Error("Escolha um modelo de imagem nas Configurações.");
-  if (references.length) {
-    const primary = catalog.find((m) => m.id === imagePrefs.model);
-    if (primary && !supportsImageEdit(primary)) {
-      throw new Error(
-        `O modelo de imagem "${imagePrefs.model}" não aceita imagens de referência. Escolha um modelo de edição em Configurações > OpenRouter > Imagem.`
-      );
-    }
-  }
-  // Modelos fora do catálogo ou sem a entrada pedida nunca são enviados.
-  const usable = keepCatalogCandidates(catalog, candidates, (m) => !references.length || supportsImageEdit(m));
-  if (!usable.length) {
-    throw new Error(
-      references.length
-        ? "Nenhum modelo de imagem escolhido aceita imagens de referência. Escolha um modelo de edição em Configurações > OpenRouter > Imagem."
-        : "Os modelos de imagem escolhidos não estão mais no catálogo. Escolha outro em Configurações > OpenRouter > Imagem."
-    );
-  }
-
-  let result = null;
-  let lastError = null;
-  for (const model of usable) {
-    try {
-      result = await openRouterImage({ model, prompt, inputReferences: references, routing: getOpenRouterPrefs().routing, signal });
-      break;
-    } catch (error) {
-      lastError = error;
-      if ([401, 402, 403].includes(error.status)) throw error;
-    }
-  }
-  if (!result) throw lastError;
+  // Só a edição precisa do catálogo de imagens; sem ele, openRouterImage recusa as referências.
+  const catalog = references.length ? await fetchCatalog("image", { signal }) : undefined;
+  const result = await openRouterImage({
+    model: imagePrefs.model,
+    fallbacks: imagePrefs.fallbacks,
+    prompt,
+    inputReferences: references,
+    catalog,
+    routing: getOpenRouterPrefs().routing,
+    signal,
+  });
 
   const rawBase64 = result.dataUrl.split(",")[1] || "";
   return {
@@ -1051,5 +1029,6 @@ async function generateImageWithOpenRouter({ prompt, files, previousImageBase64,
     mimeType: result.mediaType,
     caption: `Imagem gerada com ${result.model}.`,
     modelName: result.model,
+    model: result.model,
   };
 }

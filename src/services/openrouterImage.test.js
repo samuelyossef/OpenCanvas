@@ -1,0 +1,478 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const PREFS_KEY = "espaco-branco:openrouter-prefs";
+const OR_KEY = "espaco-branco:openrouter-api-key";
+const storage = new Map();
+
+globalThis.window = {
+  localStorage: {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: (key) => storage.delete(key),
+  },
+};
+
+globalThis.FileReader = class {
+  async readAsDataURL(file) {
+    const bytes = await file.arrayBuffer();
+    this.result = `data:${file.type};base64,${Buffer.from(bytes).toString("base64")}`;
+    this.onload();
+  }
+};
+
+const { openRouterImage } = await import("./openrouter.js");
+const { callNanoBananaImageAPI } = await import("./gemini.js");
+
+let calls;
+
+function jsonResponse(value, status = 200) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function installFetch(handler) {
+  globalThis.fetch = async (url, options = {}) => {
+    const call = {
+      url: String(url),
+      options,
+      body: options.body ? JSON.parse(options.body) : null,
+    };
+    calls.push(call);
+    return handler(call);
+  };
+}
+
+function configure({ openRouterKey = "", image, routing } = {}) {
+  storage.clear();
+  storage.set("espaco-branco:gemini-api-key", "gemini-test");
+  if (openRouterKey) storage.set(OR_KEY, openRouterKey);
+  storage.set(
+    PREFS_KEY,
+    JSON.stringify({
+      functions: {
+        image: image || { model: "", fallbacks: [] },
+      },
+      routing,
+    }),
+  );
+}
+
+const imageCalls = () => calls.filter((call) => call.url.endsWith("/images"));
+const catalogCalls = () => calls.filter((call) => call.url.includes("/images/models"));
+
+// Modelo já normalizado, para injeção direta no serviço.
+const injectedImageModel = (id, { edit = false } = {}) => ({
+  id,
+  name: id,
+  description: id,
+  contextLength: 128000,
+  inputModalities: edit ? ["text", "image"] : ["text"],
+  outputModalities: ["image"],
+  supportedParameters: edit ? ["input_references"] : [],
+  pricing: {},
+  speech: null,
+});
+
+// Modelo bruto, como chega de GET /images/models.
+const rawImageModel = (id, { edit = false } = {}) => ({
+  id,
+  name: id,
+  description: id,
+  context_length: 128000,
+  architecture: {
+    input_modalities: edit ? ["text", "image"] : ["text"],
+    output_modalities: ["image"],
+  },
+  supported_parameters: edit ? ["input_references"] : [],
+  pricing: { prompt: "0", completion: "0" },
+});
+
+const b64Image = () => ({ data: [{ b64_json: "aW1hZ2Vt", media_type: "image/png" }] });
+const urlImage = (url) => ({ data: [{ url }] });
+
+const pngBytes = (text) =>
+  new Response(new TextEncoder().encode(text), {
+    status: 200,
+    headers: { "Content-Type": "image/png" },
+  });
+
+test.beforeEach(() => {
+  calls = [];
+  configure();
+  installFetch(() => {
+    throw new Error("fetch inesperado");
+  });
+});
+
+test("POST /images usa model, prompt e response_format b64_json", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(b64Image()));
+
+  const result = await openRouterImage({ model: "acme/img", prompt: "um gato minimalista" });
+
+  assert.equal(imageCalls().length, 1);
+  assert.equal(imageCalls()[0].url, "https://openrouter.ai/api/v1/images");
+  assert.equal(imageCalls()[0].options.method, "POST");
+  assert.equal(imageCalls()[0].body.model, "acme/img");
+  assert.equal(imageCalls()[0].body.prompt, "um gato minimalista");
+  assert.equal(imageCalls()[0].body.response_format, "b64_json");
+  assert.equal(imageCalls()[0].body.input_references, undefined);
+  assert.equal(imageCalls()[0].options.headers.Authorization, "Bearer sk-test");
+  assert.deepEqual(result, { dataUrl: "data:image/png;base64,aW1hZ2Vt", mediaType: "image/png", model: "acme/img" });
+});
+
+test("serializa referências como image_url e preserva o máximo de 16", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(b64Image()));
+
+  await openRouterImage({
+    model: "acme/edit",
+    prompt: "edite",
+    inputReferences: ["data:image/png;base64,AAA", "data:image/jpeg;base64,BBB"],
+    catalog: [injectedImageModel("acme/edit", { edit: true })],
+  });
+
+  assert.deepEqual(imageCalls()[0].body.input_references, [
+    { type: "image_url", image_url: { url: "data:image/png;base64,AAA" } },
+    { type: "image_url", image_url: { url: "data:image/jpeg;base64,BBB" } },
+  ]);
+
+  const dezoito = Array.from({ length: 17 }, (_, i) => `data:image/png;base64,ref${i}`);
+  await assert.rejects(
+    () => openRouterImage({ model: "acme/edit", prompt: "x", inputReferences: dezoito }),
+    /máximo de 16/i,
+  );
+  assert.equal(imageCalls().length, 1);
+});
+
+test("com referências, o runner pula o fallback incompatível e nenhuma referência vaza para ele", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "acme/edit") return jsonResponse({ error: { message: "limite" } }, 429);
+    return jsonResponse(b64Image());
+  });
+
+  const result = await openRouterImage({
+    model: "acme/edit",
+    prompt: "edite",
+    inputReferences: ["data:image/png;base64,AAA"],
+    fallbacks: ["acme/text-only", "acme/desconhecido", "acme/edit-2"],
+    catalog: [
+      injectedImageModel("acme/edit", { edit: true }),
+      injectedImageModel("acme/text-only"),
+      injectedImageModel("acme/edit-2", { edit: true }),
+    ],
+  });
+
+  assert.equal(result.model, "acme/edit-2");
+  assert.deepEqual(
+    imageCalls().map((call) => call.body.model),
+    ["acme/edit", "acme/edit-2"],
+  );
+  for (const call of imageCalls()) {
+    assert.notEqual(call.body.model, "acme/text-only");
+    assert.notEqual(call.body.model, "acme/desconhecido");
+    // Referências só vão a modelos de edição confirmados no catálogo (principal ou fallback de edição).
+    if (call.body.input_references) {
+      assert.ok(["acme/edit", "acme/edit-2"].includes(call.body.model));
+    }
+  }
+});
+
+test("modelo principal ausente do catálogo carregado falha antes de qualquer POST", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(b64Image()));
+
+  await assert.rejects(
+    () =>
+      openRouterImage({
+        model: "acme/ausente",
+        prompt: "edite",
+        inputReferences: ["data:image/png;base64,AAA"],
+        catalog: [injectedImageModel("acme/edit", { edit: true })],
+      }),
+    /acme\/ausente.*catálogo|catálogo.*acme\/ausente/i,
+  );
+  assert.equal(imageCalls().length, 0);
+});
+
+test("edição sem catálogo disponível falha de forma explícita sem enviar referências", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.url.includes("/images/models")) return jsonResponse({}, 503);
+    return jsonResponse(b64Image());
+  });
+
+  await assert.rejects(
+    () => openRouterImage({ model: "acme/edit", prompt: "edite", inputReferences: ["data:image/png;base64,AAA"] }),
+    /catálogo/i,
+  );
+  assert.equal(imageCalls().length, 0);
+});
+
+test("geração sem referências continua com os candidatos configurados e sem catálogo", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.url.includes("/images/models")) return jsonResponse({}, 503);
+    return jsonResponse(b64Image());
+  });
+
+  const result = await openRouterImage({ model: "acme/img", prompt: "gere", fallbacks: ["acme/img-2"] });
+
+  assert.equal(result.model, "acme/img");
+  assert.equal(catalogCalls().length, 0);
+  assert.equal(imageCalls().length, 1);
+  assert.equal(imageCalls()[0].body.model, "acme/img");
+});
+
+test("429 no principal tenta o próximo candidato e devolve o ID dele", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "acme/primary") return jsonResponse({ error: { message: "limite" } }, 429);
+    return jsonResponse(b64Image());
+  });
+
+  const result = await openRouterImage({ model: "acme/primary", prompt: "x", fallbacks: ["acme/next"] });
+
+  assert.equal(result.model, "acme/next");
+  assert.deepEqual(
+    imageCalls().map((call) => call.body.model),
+    ["acme/primary", "acme/next"],
+  );
+});
+
+test("status retentável (400) segue a política do runner e tenta o próximo", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "acme/primary") return jsonResponse({ error: { message: "pedido inválido" } }, 400);
+    return jsonResponse(b64Image());
+  });
+
+  const result = await openRouterImage({ model: "acme/primary", prompt: "x", fallbacks: ["acme/next"] });
+
+  assert.equal(result.model, "acme/next");
+  assert.equal(imageCalls().length, 2);
+});
+
+test("401 interrompe imediatamente, sem nova tentativa", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse({ error: { message: "unauthorized" } }, 401));
+
+  await assert.rejects(
+    () => openRouterImage({ model: "acme/primary", prompt: "x", fallbacks: ["acme/next"] }),
+    (error) => error.status === 401 && /unauthorized/i.test(error.message),
+  );
+  assert.equal(imageCalls().length, 1);
+});
+
+test("cancelamento interrompe imediatamente, sem nova tentativa", async () => {
+  configure({ openRouterKey: "sk-test" });
+  const abort = new Error("cancelado");
+  abort.name = "AbortError";
+  installFetch(() => {
+    throw abort;
+  });
+
+  await assert.rejects(
+    () => openRouterImage({ model: "acme/primary", prompt: "x", fallbacks: ["acme/next"] }),
+    (error) => error === abort,
+  );
+  assert.equal(imageCalls().length, 1);
+});
+
+test("b64_json sem media_type volta ao padrão image/png no contrato atual", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse({ data: [{ b64_json: "anBlZw==" }] }));
+
+  const result = await openRouterImage({ model: "acme/img", prompt: "x" });
+
+  assert.deepEqual(result, { dataUrl: "data:image/png;base64,anBlZw==", mediaType: "image/png", model: "acme/img" });
+});
+
+test("resposta por URL é baixada pelo fetchImpl injetado, sem encaminhar a chave", async () => {
+  configure({ openRouterKey: "sk-test" });
+  const viaFetchImpl = [];
+  const fetchImpl = async (url, options = {}) => {
+    viaFetchImpl.push(String(url));
+    if (String(url).endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
+    return pngBytes("bytes-da-imagem");
+  };
+  installFetch(() => {
+    throw new Error("fetch global não deve ser usado quando fetchImpl é injetado");
+  });
+
+  const result = await openRouterImage({ model: "acme/img", prompt: "x", fetchImpl });
+
+  assert.deepEqual(viaFetchImpl, ["https://openrouter.ai/api/v1/images", "https://cdn.exemplo/img.png"]);
+  assert.equal(result.dataUrl, `data:image/png;base64,${Buffer.from("bytes-da-imagem").toString("base64")}`);
+  assert.equal(result.mediaType, "image/png");
+  assert.equal(result.model, "acme/img");
+});
+
+test("download da mídia não encaminha Authorization ao host externo", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.url.endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
+    assert.equal(call.options.headers?.Authorization, undefined);
+    return pngBytes("bytes");
+  });
+
+  const result = await openRouterImage({ model: "acme/img", prompt: "x" });
+
+  assert.ok(result.dataUrl.startsWith("data:image/png;base64,"));
+});
+
+test("falha HTTP no download produz erro explícito, não sucesso vazio", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.url.endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
+    return jsonResponse({ error: "gone" }, 404);
+  });
+
+  await assert.rejects(
+    () => openRouterImage({ model: "acme/img", prompt: "x" }),
+    /baixar/i,
+  );
+});
+
+test("bytes vazios no download produzem erro explícito", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.url.endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
+    return new Response(new ArrayBuffer(0), { status: 200, headers: { "Content-Type": "image/png" } });
+  });
+
+  await assert.rejects(
+    () => openRouterImage({ model: "acme/img", prompt: "x" }),
+    /vazia|baixada/i,
+  );
+});
+
+test("leitura inválida dos bytes produz erro explícito de conversão", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.url.endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => "image/png" },
+      arrayBuffer: async () => {
+        throw new Error("corrompido");
+      },
+    };
+  });
+
+  await assert.rejects(
+    () => openRouterImage({ model: "acme/img", prompt: "x" }),
+    /ler os bytes|imagem gerada/i,
+  );
+});
+
+test("sem chave OpenRouter ou sem modelo de imagem, o caminho Gemini permanece e nenhum POST /images ocorre", async () => {
+  const geminiImage = () =>
+    jsonResponse({
+      candidates: [
+        {
+          content: {
+            parts: [{ inlineData: { mimeType: "image/png", data: "aW1hZ2Vt" } }, { text: "pronto" }],
+          },
+        },
+      ],
+    });
+
+  // 9a — sem chave OpenRouter
+  configure();
+  installFetch(() => geminiImage());
+  let result = await callNanoBananaImageAPI({ prompt: "um gato" });
+
+  assert.ok(result.imageUrl.startsWith("data:image/png;base64,"));
+  assert.equal(result.rawBase64, "aW1hZ2Vt");
+  assert.equal(result.mimeType, "image/png");
+  assert.ok(calls.every((call) => call.url.includes("generativelanguage.googleapis.com")));
+  assert.ok(!calls.some((call) => call.url.includes("openrouter.ai")));
+
+  // 9b — com chave, mas sem modelo de imagem configurado
+  configure({ openRouterKey: "sk-test", image: { model: "", fallbacks: [] } });
+  installFetch(() => geminiImage());
+  await callNanoBananaImageAPI({ prompt: "um gato" });
+
+  assert.ok(!calls.some((call) => call.url.includes("openrouter.ai")));
+});
+
+test("provider preserva order/only/ignore/allow_fallbacks/data_collection/zdr/sort e nunca require_parameters ou max_price", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(b64Image()));
+
+  const routing = {
+    order: ["openai"],
+    only: ["openai"],
+    ignore: ["azure"],
+    allowFallbacks: false,
+    dataCollection: "deny",
+    zdr: true,
+    sort: "price",
+    partition: "none",
+    requireParameters: true,
+    maxPrice: { prompt: "0.5", completion: "1", image: "2", request: "3" },
+  };
+  await openRouterImage({ model: "acme/img", prompt: "x", routing });
+
+  assert.deepEqual(imageCalls()[0].body.provider, {
+    allow_fallbacks: false,
+    order: ["openai"],
+    only: ["openai"],
+    ignore: ["azure"],
+    data_collection: "deny",
+    zdr: true,
+  });
+  assert.equal(imageCalls()[0].body.provider.require_parameters, undefined);
+  assert.equal(imageCalls()[0].body.provider.max_price, undefined);
+
+  await openRouterImage({ model: "acme/img", prompt: "x", routing: { sort: "price" } });
+  assert.equal(imageCalls()[1].body.provider.sort, "price");
+});
+
+test("callNanoBananaImageAPI usa prefs de imagem, filtra pelo catálogo dedicado e faz fallback", async () => {
+  configure({
+    openRouterKey: "sk-test",
+    image: { model: "acme/edit", fallbacks: ["acme/text-only", "acme/edit-2"] },
+  });
+  installFetch((call) => {
+    if (call.url.includes("/images/models")) {
+      return jsonResponse({
+        data: [
+          rawImageModel("acme/edit", { edit: true }),
+          rawImageModel("acme/text-only"),
+          rawImageModel("acme/edit-2", { edit: true }),
+        ],
+      });
+    }
+    if (call.body.model === "acme/edit") return jsonResponse({ error: { message: "limite" } }, 429);
+    return jsonResponse(b64Image());
+  });
+  const file = {
+    name: "base.png",
+    size: 8,
+    type: "image/png",
+    arrayBuffer: async () => new TextEncoder().encode("fixture").buffer,
+  };
+
+  const result = await callNanoBananaImageAPI({ prompt: "edite a base", files: [file] });
+
+  assert.deepEqual(catalogCalls().map((call) => call.url), ["https://openrouter.ai/api/v1/images/models"]);
+  assert.deepEqual(
+    imageCalls().map((call) => call.body.model),
+    ["acme/edit", "acme/edit-2"],
+  );
+  assert.deepEqual(imageCalls()[0].body.input_references, [
+    { type: "image_url", image_url: { url: "data:image/png;base64,Zml4dHVyZQ==" } },
+  ]);
+  assert.equal(result.model, "acme/edit-2");
+  assert.equal(result.modelName, "acme/edit-2");
+  assert.ok(result.imageUrl.startsWith("data:image/png;base64,"));
+  assert.equal(result.mimeType, "image/png");
+  assert.ok(result.caption.includes("acme/edit-2"));
+});
