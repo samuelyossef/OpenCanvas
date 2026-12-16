@@ -48,7 +48,7 @@ function installFetch(handler) {
 function configure({ openRouterKey = "", image, routing } = {}) {
   storage.clear();
   storage.set("espaco-branco:gemini-api-key", "gemini-test");
-  if (openRouterKey) storage.set(OR_KEY, openRouterKey);
+  if (openRouterKey) { storage.set(OR_KEY, openRouterKey); storage.set("espaco-branco:active-provider", "openrouter"); }
   storage.set(
     PREFS_KEY,
     JSON.stringify({

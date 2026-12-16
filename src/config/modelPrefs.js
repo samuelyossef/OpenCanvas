@@ -3,6 +3,7 @@ const KEYS = {
   defaultChatModel: "espaco-branco:default-chat-model",
   defaultImageModel: "espaco-branco:default-image-model",
   decisionsEnabled: "espaco-branco:decisions-enabled",
+  activeProvider: "espaco-branco:active-provider",
 };
 
 function read(key, fallback) {
@@ -41,4 +42,19 @@ export function isDecisionsEnabled() {
 }
 export function setDecisionsEnabled(on) {
   write(KEYS.decisionsEnabled, on ? "true" : "false");
+}
+
+/** Provedor ativo: só um por vez. Gemini é o padrão. */
+export const PROVIDERS = ["gemini", "openrouter"];
+export function getActiveProvider() {
+  const v = read(KEYS.activeProvider, "gemini");
+  return PROVIDERS.includes(v) ? v : "gemini";
+}
+export function setActiveProvider(id) {
+  write(KEYS.activeProvider, PROVIDERS.includes(id) ? id : "gemini");
+}
+
+/** OpenRouter só vale quando é o provedor ativo e há chave salva. */
+export function isOpenRouterActive(hasKey) {
+  return getActiveProvider() === "openrouter" && Boolean(hasKey);
 }

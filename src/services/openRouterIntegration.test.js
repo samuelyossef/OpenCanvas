@@ -15,7 +15,7 @@ function createLocalStorage(initial = {}) {
 const KEY_STORAGE = "espaco-branco:openrouter-api-key";
 const FAKE_KEY = "sk-or-teste-000";
 
-globalThis.window = { localStorage: createLocalStorage({ [KEY_STORAGE]: FAKE_KEY }) };
+globalThis.window = { localStorage: createLocalStorage({ [KEY_STORAGE]: FAKE_KEY, "espaco-branco:active-provider": "openrouter" }) };
 
 const openrouter = await import("./openrouter.js");
 const { runWithModelFallback, keepCatalogCandidates, DEFAULT_ROUTING } = await import("./openrouterRouting.js");
