@@ -56,7 +56,7 @@ const OK_CHAT = jsonResponse(200, {
   choices: [{ message: { role: "assistant", content: "pronto" } }],
 });
 
-test("chat envia principal e fallbacks em models, sem repetir o principal", async () => {
+test("chat envia um modelo por pedido, sem campo models, e não repete o principal", async () => {
   scriptFetch([OK_CHAT]);
   const res = await openrouter.openRouterGenerate(CHAT_PAYLOAD, "modelo/principal", undefined, {
     fallbacks: ["modelo/principal", "modelo/b", "modelo/c", "modelo/d", "modelo/e"],
@@ -65,7 +65,7 @@ test("chat envia principal e fallbacks em models, sem repetir o principal", asyn
   assert.equal(res.ok, true);
   const body = calls[0].body;
   assert.equal(body.model, "modelo/principal");
-  assert.deepEqual(body.models, ["modelo/principal", "modelo/b", "modelo/c", "modelo/d"]);
+  assert.equal(body.models, undefined);
   assert.equal(calls[0].init.headers.Authorization, `Bearer ${FAKE_KEY}`);
   assert.equal(calls[0].url, "https://openrouter.ai/api/v1/chat/completions");
 });
