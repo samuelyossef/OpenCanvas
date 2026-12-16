@@ -1,9 +1,10 @@
 // OpenRouter como provedor de texto. Recebe o payload no formato Gemini e devolve a resposta
 // nesse mesmo formato, para o chat, o Canvas e o loop MCP continuarem iguais.
 import { getOpenRouterApiKey } from "../config/apiKey.js";
-import { buildModelFields, buildProvider } from "./openrouterRouting.js";
+import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
 import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
 import { DEFAULT_ROUTING } from "../config/openrouterPrefs.js";
+import { fetchCatalog } from "./openrouterCatalog.js";
 
 // Limites da busca na web (openrouter:web_search): até 3 buscas e 5 resultados por pedido.
 export const WEB_SEARCH_TOOL = {
@@ -142,19 +143,126 @@ export function fromOpenRouter(json) {
 }
 
 /** Mesmo contrato de um fetch do generateContent: devolve um Response no formato Gemini. */
+function requirementsFor(payload, overrides = {}) {
+  const parts = (payload.contents || []).flatMap((content) => content.parts || []);
+  const mimeTypes = parts.map((part) => String(part.inlineData?.mimeType || "").toLowerCase());
+  const inputModalities = new Set(overrides.inputModalities || []);
+  const parameters = new Set(overrides.supportedParameters || overrides.parameters || []);
+  return {
+    image: Boolean(overrides.image || inputModalities.has("image") || mimeTypes.some((mime) => mime.startsWith("image/"))),
+    document: Boolean(
+      overrides.document ||
+        overrides.pdf ||
+        ["document", "file", "pdf"].some((name) => inputModalities.has(name)) ||
+        mimeTypes.includes("application/pdf")
+    ),
+    audio: Boolean(overrides.audio || inputModalities.has("audio") || mimeTypes.some((mime) => mime.startsWith("audio/"))),
+    tools: Boolean(
+      overrides.tools || parameters.has("tools") || (payload.tools || []).some((tool) => tool.functionDeclarations?.length)
+    ),
+    structured: Boolean(
+      overrides.structured ||
+        overrides.structuredOutputs ||
+        overrides.structured_outputs ||
+        parameters.has("structured_outputs") ||
+        payload.generationConfig?.responseSchema
+    ),
+  };
+}
+
+function modelSupports(model, requirements) {
+  if (!model) return false;
+  const inputs = new Set((model.inputModalities || []).map((name) => String(name).toLowerCase()));
+  const outputs = new Set((model.outputModalities || []).map((name) => String(name).toLowerCase()));
+  const parameters = new Set((model.supportedParameters || []).map((name) => String(name).toLowerCase()));
+  if (!outputs.has("text")) return false;
+  if (requirements.image && !inputs.has("image")) return false;
+  if (requirements.document && !["document", "file", "pdf"].some((name) => inputs.has(name))) return false;
+  if (requirements.audio && !inputs.has("audio")) return false;
+  if (requirements.tools && !parameters.has("tools")) return false;
+  if (requirements.structured && !parameters.has("structured_outputs")) return false;
+  return true;
+}
+
+async function resolveCompatibleModels(payload, model, opts, signal) {
+  const fields = buildModelFields({ model, fallbacks: opts.fallbacks || [] });
+  const candidates = fields.models || [model];
+  const requirements = requirementsFor(payload, opts.requirements);
+  const hasSpecialRequirements = Object.values(requirements).some(Boolean);
+  if (!hasSpecialRequirements && !Array.isArray(opts.catalog)) return candidates;
+
+  let catalog = opts.catalog;
+  if (!Array.isArray(catalog)) {
+    try {
+      catalog = await fetchCatalog("all", { apiKey: getOpenRouterApiKey(), signal });
+    } catch (error) {
+      if (error?.name === "AbortError") throw error;
+      opts.onAgentStep?.({
+        type: "route",
+        label: "Aviso: compatibilidade não confirmada porque o catálogo não está disponível; fallbacks não verificados foram ignorados.",
+      });
+      return [model];
+    }
+  }
+
+  const byId = new Map(catalog.map((item) => [item.id, item]));
+  if (requirements.structured && !byId.has(model)) {
+    throw new Error(`O modelo de Canvas "${model}" não está presente no catálogo do OpenRouter. Escolha um modelo disponível.`);
+  }
+  const compatible = candidates.filter((id) => modelSupports(byId.get(id), requirements));
+  if (!compatible.length) {
+    const error = new Error("Nenhum modelo compatível disponível para os anexos e ferramentas desta operação.");
+    error.code = "NO_COMPATIBLE_MODEL";
+    throw error;
+  }
+  return compatible;
+}
+
+/** Mesmo contrato de um fetch do generateContent: devolve um Response no formato Gemini. */
 export async function openRouterGenerate(payload, model, signal, opts = {}) {
-  const res = await fetch(URL_CHAT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
-    body: JSON.stringify(toOpenRouterBody(payload, model, opts)),
-    signal,
-  });
-  if (!res.ok) return res;
-  const json = await res.json();
-  // O OpenRouter também devolve erros com HTTP 200.
-  const error = json.error || json.choices?.[0]?.error;
-  if (error) return Response.json({ error }, { status: error.code >= 400 && error.code < 600 ? error.code : 502 });
-  return Response.json(fromOpenRouter(json));
+  const modelIds = await resolveCompatibleModels(payload, model, opts, signal);
+  let firstRequest = true;
+  try {
+    const { result } = await runWithModelFallback({
+      modelIds,
+      signal,
+      request: async (modelId) => {
+        const body = toOpenRouterBody(payload, modelId, {
+          ...opts,
+          fallbacks: firstRequest ? modelIds.slice(1) : [],
+        });
+        firstRequest = false;
+        const res = await fetch(URL_CHAT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
+          body: JSON.stringify(body),
+          signal,
+        });
+        if (!res.ok) {
+          const error = new Error(`OpenRouter respondeu ${res.status}.`);
+          error.status = res.status;
+          error.response = res;
+          throw error;
+        }
+        const json = await res.json();
+        // O OpenRouter também devolve erros com HTTP 200.
+        const responseError = json.error || json.choices?.[0]?.error;
+        if (responseError) {
+          const code = Number(responseError?.code);
+          const status = Number.isInteger(code) && code >= 400 && code < 600 ? code : 502;
+          const error = new Error(`OpenRouter (${status}): ${responseError?.message || "Erro na geração"}`);
+          error.status = status;
+          error.response = Response.json({ error: responseError }, { status });
+          throw error;
+        }
+        return Response.json(fromOpenRouter(json));
+      },
+    });
+    return result;
+  } catch (error) {
+    if (error.response) return error.response;
+    throw error;
+  }
 }
 
 /** Erro do OpenRouter com a mensagem real (autenticação, crédito, privacidade, incompatibilidade). */
