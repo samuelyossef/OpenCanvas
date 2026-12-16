@@ -29,3 +29,26 @@ test("workbookExportName sai sempre em .xlsx e sem caracteres proibidos", () => 
   assert.equal(workbookExportName("a/b:c"), "a-b-c.xlsx");
   assert.equal(workbookExportName(""), "planilha.xlsx");
 });
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+import { contentFromWorkbookBytes, summarizeWorkbook } from "./canvasWorkbook.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const fixture = (name) => new Uint8Array(readFileSync(join(here, "__fixtures__", name)));
+
+test("summarizeWorkbook lista abas e contagens de um .xlsx real", () => {
+  const { sheets, text } = summarizeWorkbook(fixture("sample.xlsx"));
+  assert.ok(sheets.length >= 1);
+  assert.ok(sheets.every((s) => s.name && s.rows >= 0 && s.cols >= 0));
+  assert.match(text, /visualizar a planilha ou editar no Canvas/);
+});
+
+test("contentFromWorkbookBytes devolve o texto das abas e o CSV puro", () => {
+  const text = contentFromWorkbookBytes(fixture("sample.xlsx"), "sample.xlsx");
+  assert.match(text, /## Planilha:/);
+  const csv = contentFromWorkbookBytes(new TextEncoder().encode("a,b\n1,2"), "x.csv");
+  assert.equal(csv, "a,b\n1,2");
+});
