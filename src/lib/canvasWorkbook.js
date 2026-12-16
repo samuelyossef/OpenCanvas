@@ -66,6 +66,16 @@ export function summarizeWorkbook(bytes) {
   return { sheets, text };
 }
 
+/**
+ * Bytes em .xlsx para exportar. Arquivo que já é .xlsx sai como está; .csv, .tsv e .ods são
+ * convertidos, para que o download com extensão .xlsx abra de fato como planilha.
+ */
+export function toXlsxBytes(bytes, name = "") {
+  if (getExtension(name) === "xlsx") return bytes;
+  const workbook = XLSX.read(bytes, { type: "array" });
+  return new Uint8Array(XLSX.write(workbook, { type: "array", bookType: "xlsx" }));
+}
+
 /** Texto de apoio do Canvas (abas em CSV). Usado para copiar e para as ações do Canvas. */
 export function contentFromWorkbookBytes(bytes, name = "") {
   if (/\.(csv|tsv)$/i.test(name)) return new TextDecoder().decode(bytes);
