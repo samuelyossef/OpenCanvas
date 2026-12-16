@@ -83,7 +83,7 @@ import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from ".
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { buildTabularPreview } from "./lib/dataParsers.js";
 import { shouldGenerateImage } from "./lib/intentRouting.js";
-import { hasCanvasTables } from "./lib/canvasSpreadsheet";
+import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { extractFileText } from "./lib/fileExtraction";
 import {
   WORKBOOK_MIME_TYPE,
@@ -1580,7 +1580,8 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
   const hasSpreadsheetTables = useMemo(
     () =>
       activeChat?.canvasData?.mode !== "image" &&
-      hasCanvasTables(activeChat?.canvasData?.content || ""),
+      hasCanvasTables(activeChat?.canvasData?.content || "") &&
+      !hasCanvasChart(activeChat?.canvasData?.content || ""),
     [activeChat?.canvasData?.mode, activeChat?.canvasData?.content]
   );
 
