@@ -65,6 +65,7 @@ import {
 import { cn, parseMarkdownTableLines, parseSortableNumber, stripInlineMarkdown, tableToCsv, tableToMarkdown } from "../lib/utils";
 import { DataChartBlockView } from "./DataElements.jsx";
 import { parseChartFence } from "../lib/dataParsers.js";
+import { DataTableBlockView as ChatDataTableBlockView } from "./DataElements.jsx";
 
 // 6. COMPONENTES DE UI (FORMATADOR, COMPOSER, MENSAGENS, CANVAS E PÁGINAS)
 // ============================================================================
@@ -559,7 +560,7 @@ export const FormattedText = memo(function FormattedText({ text }) {
           ) {
             const parsedTable = parseMarkdownTableLines(lines);
             return (
-              <DataTableBlockView
+              <ChatDataTableBlockView
                 key={key}
                 headers={parsedTable.headers}
                 rows={parsedTable.rows}

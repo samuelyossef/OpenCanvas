@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDown,
@@ -84,6 +85,15 @@ export const DataTableBlockView = memo(function DataTableBlockView({
   const [copiedFmt, setCopiedFmt] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [showInlineChart, setShowInlineChart] = useState(defaultShowChart);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
 
   const inlineChartConfig = useMemo(
     () => buildChartConfigFromTable({ headers, rows }, "Visualização Gráfica da Tabela"),
@@ -292,6 +302,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
         {renderTableGrid(false)}
       </div>
 
+      {typeof document !== "undefined" && createPortal(
       <AnimatePresence>
         {expanded && (
           <motion.div
@@ -300,7 +311,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={() => setExpanded(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -338,7 +349,9 @@ export const DataTableBlockView = memo(function DataTableBlockView({
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
     </>
   );
 });
@@ -347,7 +360,12 @@ export const DataTableBlockView = memo(function DataTableBlockView({
 // 2. GRÁFICO INTERATIVO (DataChartBlockView)
 // ============================================================================
 
-export const DataChartBlockView = memo(function DataChartBlockView({ config }) {
+export const DataChartBlockView = memo(function DataChartBlockView({
+  config,
+  inOverlay = false,
+  controlledType,
+  onChartTypeChange,
+}) {
   const normalized = useMemo(() => {
     const rawData = Array.isArray(config?.data) ? config.data.slice(0, MAX_CHART_POINTS) : [];
     if (rawData.length === 0) return null;
@@ -377,15 +395,27 @@ export const DataChartBlockView = memo(function DataChartBlockView({ config }) {
     };
   }, [config]);
 
-  const [chartType, setChartType] = useState(normalized?.defaultType || "bar");
+  const [internalType, setInternalType] = useState(normalized?.defaultType || "bar");
+  const chartType = controlledType ?? internalType;
+  const setChartType = onChartTypeChange ?? setInternalType;
   const [selectedPieSeries, setSelectedPieSeries] = useState(normalized?.series?.[0] || "");
   const [hoverIdx, setHoverIdx] = useState(null);
+  const [expanded, setExpanded] = useState(false);
   const svgRef = useRef(null);
   const chartInstanceId = useRef(`chart-${Math.random().toString(36).slice(2, 8)}`).current;
 
   useEffect(() => {
-    if (normalized?.defaultType) setChartType(normalized.defaultType);
+    if (normalized?.defaultType) setInternalType(normalized.defaultType);
   }, [normalized?.defaultType]);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
 
   useEffect(() => {
     if (normalized?.series?.length && !normalized.series.includes(selectedPieSeries)) {
@@ -506,6 +536,17 @@ export const DataChartBlockView = memo(function DataChartBlockView({ config }) {
             <Download className="size-3" />
             <span>CSV</span>
           </button>
+          {!inOverlay && (
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              title="Expandir gráfico"
+              aria-label="Expandir gráfico"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-medium text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900"
+            >
+              <Maximize2 className="size-3" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -813,6 +854,53 @@ export const DataChartBlockView = memo(function DataChartBlockView({ config }) {
             })}
           </svg>
         </div>
+      )}
+
+      {!inOverlay && typeof document !== "undefined" && createPortal(
+        <AnimatePresence>
+          {expanded && (
+            <motion.div
+              key="chart-overlay"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setExpanded(false)}
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                transition={SPRING}
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[92vh] w-full max-w-5xl overflow-auto rounded-3xl border border-neutral-200 bg-white p-5 shadow-2xl"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-neutral-900">
+                    <BarChart3 className="size-4" />
+                    <span>{title} (tela cheia)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(false)}
+                    aria-label="Fechar gráfico expandido"
+                    className="grid size-7 cursor-pointer place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+                <DataChartBlockView
+                  config={config}
+                  inOverlay
+                  controlledType={chartType}
+                  onChartTypeChange={setChartType}
+                />
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
       )}
     </div>
   );
