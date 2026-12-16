@@ -762,9 +762,10 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
   const cleanText = String(text || "").replace(/[#*`>_~]/g, "").trim().slice(0, 3500);
   if (!cleanText) throw new Error("Não há texto disponível para leitura.");
 
-  if (getOpenRouterApiKey()) {
+  // OpenRouter só assume a voz quando a função tem um modelo escolhido; sem isso, segue no Gemini.
+  const speech = getFunctionPrefs("speech");
+  if (getOpenRouterApiKey() && speech.model) {
     // Voz pelo OpenRouter: a voz só é enviada se escolhida; formato vem do modelo/preferência.
-    const speech = getFunctionPrefs("speech");
     const blob = await openRouterSpeech({
       model: speech.model,
       input: cleanText,
@@ -836,7 +837,10 @@ export async function callNanoBananaImageAPI({
   imageModel = "gemini-nano-banana-3",
   signal,
 }) {
-  if (getOpenRouterApiKey()) return generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal });
+  const imagePrefs = getFunctionPrefs("image");
+  if (getOpenRouterApiKey() && imagePrefs.model) {
+    return generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal });
+  }
   const parts = [];
 
   if (files.length > 0) {
