@@ -289,12 +289,33 @@ test("sem catálogo para anexo especial usa só o principal e avisa compatibilid
   });
 
   assert.equal(response.status, 200);
-  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/models?output_modalities=text");
+  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/models?output_modalities=all");
   assert.equal(calls[0].options.headers.Authorization, "Bearer sk-test");
   assert.equal(chatCalls().length, 1);
   assert.equal(chatCalls()[0].body.model, "principal");
   assert.equal(chatCalls()[0].body.models, undefined);
   assert.ok(steps.some((step) => /compatibilidade não confirmada/i.test(step.label)));
+});
+
+test("Canvas sem catálogo usa só o principal e retorna o aviso sem callback externo", async () => {
+  configure({
+    openRouterKey: "sk-test",
+    canvas: { model: "acme/canvas", fallbacks: ["acme/canvas-fallback"] },
+  });
+  installFetch((call) => {
+    if (call.url.includes("/models?")) return jsonResponse({}, 503);
+    return jsonResponse(openRouterResponse('{"title":"T","content":"C","summaryOfChanges":"S"}', "acme/canvas"));
+  });
+
+  const result = await callGeminiStructuredCanvasAction({ title: "A", content: "B", actionInstruction: "Revise" });
+
+  assert.equal(result.title, "T");
+  assert.ok(result.compatibilityWarning, "o contrato retornado deve expor o aviso");
+  assert.match(result.compatibilityWarning, /compatibilidade não confirmada/i);
+  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/models?output_modalities=all");
+  assert.equal(chatCalls().length, 1);
+  assert.equal(chatCalls()[0].body.model, "acme/canvas");
+  assert.equal(chatCalls()[0].body.models, undefined);
 });
 
 test("filtro de imagem remove principal e fallbacks sem modalidade image antes do POST", async () => {
@@ -443,7 +464,7 @@ test("Chat usa prefs chat e substitui o label pelo modelo efetivo da resposta", 
   assert.ok(steps.slice(1).some((step) => /OpenRouter · acme\/served-model/.test(step.label)));
 });
 
-test("Canvas usa prefs canvas e envia apenas modelos com texto e structured_outputs", async () => {
+test("Canvas usa o catálogo all, filtra structured_outputs e reutiliza seu cache", async () => {
   configure({
     openRouterKey: "sk-test",
     chat: { model: "acme/chat", fallbacks: [] },
@@ -454,14 +475,20 @@ test("Canvas usa prefs canvas e envia apenas modelos com texto e structured_outp
     return jsonResponse(openRouterResponse('{"title":"T","content":"C","summaryOfChanges":"S"}', "acme/canvas-effective"));
   });
 
-  const result = await callGeminiStructuredCanvasAction({ title: "A", content: "B", actionInstruction: "Revise" });
+  const first = await callGeminiStructuredCanvasAction({ title: "A", content: "B", actionInstruction: "Revise" });
+  const second = await callGeminiStructuredCanvasAction({ title: "A", content: "B", actionInstruction: "Revise" });
 
-  assert.deepEqual(result, { title: "T", content: "C", summaryOfChanges: "S" });
-  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/models?output_modalities=text");
-  assert.equal(chatCalls().length, 1);
-  assert.equal(chatCalls()[0].body.model, "acme/canvas");
-  assert.deepEqual(chatCalls()[0].body.models, ["acme/canvas", "acme/canvas-fallback"]);
-  assert.equal(chatCalls()[0].body.response_format.type, "json_schema");
+  assert.deepEqual(first, { title: "T", content: "C", summaryOfChanges: "S" });
+  assert.deepEqual(second, first);
+  const discoveries = calls.filter((call) => call.url.includes("/models?"));
+  assert.equal(discoveries.length, 1, "o segundo pedido deve reutilizar o cache all");
+  assert.equal(discoveries[0].url, "https://openrouter.ai/api/v1/models?output_modalities=all");
+  assert.equal(chatCalls().length, 2);
+  for (const call of chatCalls()) {
+    assert.equal(call.body.model, "acme/canvas");
+    assert.deepEqual(call.body.models, ["acme/canvas", "acme/canvas-fallback"]);
+    assert.equal(call.body.response_format.type, "json_schema");
+  }
 });
 
 test("modelo Canvas salvo ausente do catálogo falha antes de qualquer POST", async () => {
@@ -513,6 +540,58 @@ test("Chat com anexo e MCP filtra principal e fallbacks antes de enviar a refer�
       Array.isArray(message.content) && message.content.some((part) => part.type === "image_url"),
     ),
   );
+});
+
+for (const status of [400, 429, 503]) {
+  test(`erro ${status} codificado em HTTP 200 tenta o próximo candidato compatível`, async () => {
+    configure({ openRouterKey: "sk-test" });
+    installFetch((call) => {
+      if (call.body.model === "principal") {
+        return jsonResponse({ error: { code: status, message: `falha ${status}` } });
+      }
+      return jsonResponse(openRouterResponse("recuperado", "fallback"));
+    });
+
+    const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+      fallbacks: ["fallback"],
+    });
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.candidates[0].content.parts[0].text, "recuperado");
+    assert.equal(chatCalls().length, 2);
+    assert.deepEqual(chatCalls()[0].body.models, ["principal", "fallback"]);
+    assert.equal(chatCalls()[1].body.model, "fallback");
+    assert.equal(chatCalls()[1].body.models, undefined);
+  });
+}
+
+test("quando todos os erros codificados falham, o consumer recebe o último erro real", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) =>
+    jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }),
+  );
+
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["fallback"],
+  });
+
+  assert.equal(response.status, 429);
+  assert.equal(chatCalls().length, 2);
+  assert.deepEqual(await response.json(), { error: { code: 429, message: "limite em fallback" } });
+});
+
+test("401 codificado em HTTP 200 não tenta fallback nem vira sucesso", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse({ error: { code: 401, message: "unauthorized" } }));
+
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["fallback"],
+  });
+
+  assert.equal(response.status, 401);
+  assert.equal(chatCalls().length, 1);
+  assert.deepEqual(await response.json(), { error: { code: 401, message: "unauthorized" } });
 });
 
 test("401 não gera nova tentativa no cliente", async () => {

@@ -746,12 +746,16 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
   const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
 
   let response;
+  let compatibilityWarning = "";
   const useOpenRouter = Boolean(getOpenRouterApiKey());
   if (useOpenRouter) {
     const canvasPrefs = getFunctionPrefs("canvas");
     response = await openRouterGenerate(payload, canvasPrefs.model, signal, {
       fallbacks: canvasPrefs.fallbacks,
       routing: getOpenRouterPrefs().routing,
+      onAgentStep: (step) => {
+        if (/compatibilidade não confirmada/i.test(step?.label || "")) compatibilityWarning = step.label;
+      },
     });
   } else {
     let activeUrl = primaryUrl;
@@ -783,15 +787,19 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
     }
   }
 
+  const warningSuffix = compatibilityWarning ? `\n${compatibilityWarning}` : "";
   if (!response.ok) {
-    if (response.status === 429) throw new Error(useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE);
+    if (response.status === 429) {
+      throw new Error(`${useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE}${warningSuffix}`);
+    }
     const errText = await response.text().catch(() => "");
-    throw new Error(`Erro ao transformar documento (${response.status}): ${errText}`);
+    throw new Error(`Erro ao transformar documento (${response.status}): ${errText}${warningSuffix}`);
   }
 
   const data = await response.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.find((p) => p.text && !p.thought)?.text || "{}";
-  return JSON.parse(rawText);
+  const result = JSON.parse(rawText);
+  return compatibilityWarning ? { ...result, compatibilityWarning } : result;
 }
 
 /**

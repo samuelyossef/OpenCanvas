@@ -83,6 +83,48 @@ Revisão do diff entre `a01dabe` e o commit desta task, sem subagente, conforme 
 - `git diff --check` não apontou erros de whitespace.
 - Ledger e briefs criados por outros trabalhos permanecem fora do stage/commit.
 
+## Rodada de correções 1 — revisão independente
+
+A revisão do commit `1a28cd5` encontrou três questões importantes, todas corrigidas nesta rodada:
+
+1. a compatibilidade consultava o catálogo `chat` (`output_modalities=text`), em vez do catálogo completo exigido para requisitos multimodais/estruturados;
+2. a indisponibilidade do catálogo no Canvas podia ficar silenciosa;
+3. erros do OpenRouter codificados em HTTP 200 eram convertidos em resposta de sucesso e não acionavam o fallback do cliente.
+
+### RED observado na rodada
+
+Os testes de regressão foram adicionados antes das alterações de produção:
+
+- a expectativa do catálogo completo (`/models?output_modalities=all`) falhou porque a implementação ainda consultava `/models?output_modalities=text`;
+- o contrato do Canvas falhou porque não expunha `compatibilityWarning` quando o catálogo não estava disponível;
+- os casos de erro codificado `400`, `429` e `503` em HTTP 200 falharam porque havia apenas uma chamada e o serviço devolvia um erro como resposta em vez de tentar o candidato seguinte;
+- o erro final e o `401` codificado também falharam porque não carregavam status nem preservavam o corpo real do erro.
+
+### GREEN e verificação da rodada
+
+| Comando | Resultado observado |
+| --- | --- |
+| `node --test src/services/openrouterText.test.js` | **24/24 passaram**, 0 falhas, 0 cancelados/skipped. |
+| `npm test` | **117/117 passaram**, 0 falhas, 0 cancelados/skipped. |
+| `npm run build` | **Sucesso**, 2430 módulos transformados, build Vite concluído em 16,54 s. |
+
+O build emitiu somente o aviso não bloqueante já conhecido do Vite sobre chunks maiores que 500 kB; não houve erro de compilação.
+
+### Implementação da rodada
+
+- A resolução de compatibilidade agora busca `fetchCatalog("all", { apiKey, signal })`, preservando o cache por tipo.
+- O Canvas captura o aviso de compatibilidade não confirmada e o expõe no retorno como `compatibilityWarning`; o aviso também acompanha erros HTTP.
+- Erros OpenRouter codificados em HTTP 200 viram exceções com `status` e `response`. O runner existente decide a política: `400/429/503` avançam para o fallback, `401` interrompe, e o último erro real é devolvido ao consumer.
+- Nenhum caminho Gemini sem chave OpenRouter foi alterado.
+
+### Arquivos alterados na rodada
+
+- `src/services/openrouter.js`
+- `src/services/gemini.js`
+- `src/services/openrouterText.test.js`
+
+O ledger e os artefatos de planejamento não fazem parte do commit desta correção.
+
 ## Preocupações
 
 - Nenhuma preocupação funcional pendente nos requisitos desta task.

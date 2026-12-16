@@ -190,7 +190,7 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
   let catalog = opts.catalog;
   if (!Array.isArray(catalog)) {
     try {
-      catalog = await fetchCatalog("chat", { apiKey: getOpenRouterApiKey(), signal });
+      catalog = await fetchCatalog("all", { apiKey: getOpenRouterApiKey(), signal });
     } catch (error) {
       if (error?.name === "AbortError") throw error;
       opts.onAgentStep?.({
@@ -244,10 +244,12 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
         // O OpenRouter também devolve erros com HTTP 200.
         const responseError = json.error || json.choices?.[0]?.error;
         if (responseError) {
-          return Response.json(
-            { error: responseError },
-            { status: responseError.code >= 400 && responseError.code < 600 ? responseError.code : 502 }
-          );
+          const code = Number(responseError?.code);
+          const status = Number.isInteger(code) && code >= 400 && code < 600 ? code : 502;
+          const error = new Error(`OpenRouter (${status}): ${responseError?.message || "Erro na geração"}`);
+          error.status = status;
+          error.response = Response.json({ error: responseError }, { status });
+          throw error;
         }
         return Response.json(fromOpenRouter(json));
       },
