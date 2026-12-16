@@ -850,8 +850,7 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
     },
   };
 
-  const primaryUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent`;
-  const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
+  const urlForCanvasModel = (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   let response;
   let compatibilityWarning = "";
@@ -868,32 +867,41 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
       },
     });
   } else {
-    let activeUrl = primaryUrl;
-    response = await fetch(activeUrl, {
-      method: "POST",
-      headers: geminiHeaders(),
-      body: JSON.stringify(payload),
-      signal,
+    // Mesmo critério do chat: sem resposta (rede ou tempo esgotado) ou 403/404/429/503 vão ao reserva.
+    const postCanvas = (model) =>
+      fetchWithAttemptTimeout(
+        fetch,
+        urlForCanvasModel(model),
+        { method: "POST", headers: geminiHeaders(), body: JSON.stringify(payload) },
+        { signal }
+      );
+    const { response: first, model: usedCanvasModel } = await sendWithReserve({
+      send: postCanvas,
+      model: "gemini-4-hydrogen",
+      reserve: "gemini-3-flash-preview",
+      reserveStatuses: [403, 404, 429, 503],
+      onFallback: ({ modelo, reserva, status, motivo }) => {
+        logEvent({
+          level: "warn",
+          category: "canvas",
+          message: status
+            ? `Canvas: Gemini respondeu ${status} em ${modelo}; passando para ${reserva}`
+            : `Canvas: Gemini não respondeu em ${modelo} (${motivo}); passando para ${reserva}`,
+          details: status ? { status, modelo, reserva } : { motivo, modelo, reserva },
+        });
+      },
     });
-
-    if (!response.ok && [403, 404, 429, 503].includes(response.status)) {
-      activeUrl = fallbackUrl;
-      response = await fetch(activeUrl, {
-        method: "POST",
-        headers: geminiHeaders(),
-        body: JSON.stringify(payload),
-        signal,
-      });
-    }
+    response = first;
+    let activeUrl = urlForCanvasModel(usedCanvasModel);
 
     if (!response.ok && response.status === 400) {
       const { thinkingConfig: _omitThinking, ...restGenConfig } = payload.generationConfig;
-      response = await fetch(activeUrl, {
-        method: "POST",
-        headers: geminiHeaders(),
-        body: JSON.stringify({ ...payload, generationConfig: restGenConfig }),
-        signal,
-      });
+      response = await fetchWithAttemptTimeout(
+        fetch,
+        activeUrl,
+        { method: "POST", headers: geminiHeaders(), body: JSON.stringify({ ...payload, generationConfig: restGenConfig }) },
+        { signal }
+      );
     }
   }
 
