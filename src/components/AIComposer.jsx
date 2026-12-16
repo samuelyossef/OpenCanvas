@@ -66,8 +66,8 @@ import { VoiceBars } from "./ui";
 import { CHAT_MODELS, DICTATION, NANO_BANANA_MODELS, PROMPTS, SPRING } from "../config/constants";
 import { cn, extractUrlsFromText, formatFileSize, getFileDescriptor } from "../lib/utils";
 import { getOpenRouterApiKey } from "../config/apiKey";
-import { getFunctionPrefs, setFunctionPrefs } from "../config/openrouterPrefs";
-import { chatComposerOptions, fetchCatalog } from "../services/openrouterCatalog";
+import { getFunctionPrefs } from "../config/openrouterPrefs";
+import { isOpenRouterActive } from "../config/modelPrefs";
 
 export const AIComposer = memo(function AIComposer({
   prompts = PROMPTS,
@@ -92,25 +92,20 @@ export const AIComposer = memo(function AIComposer({
   const [focus, setFocus] = useState(false);
   const [listening, setListening] = useState(false);
   const [promptIdx, setPromptIdx] = useState(0);
-  // Com chave do OpenRouter, o seletor lista o catálogo de Chat e a escolha vai para o modelo principal
-  // de Chat (é esse que o envio usa). Sem chave, segue a lista do Gemini.
-  const openRouterActive = !models && Boolean(getOpenRouterApiKey());
-  const [orModels, setOrModels] = useState([]);
-  const listModels = models || (openRouterActive ? orModels : CHAT_MODELS);
+  // Com OpenRouter como provedor ativo, o seletor mostra só o modelo principal de Chat, configurado em
+  // Modelos e roteadores. Com Gemini como provedor ativo, segue a lista do Gemini, como antes.
+  const openRouterActive = !models && isOpenRouterActive(getOpenRouterApiKey());
+  const orPrimary = openRouterActive ? getFunctionPrefs("chat")?.model || "" : "";
+  const listModels =
+    models ||
+    (openRouterActive
+      ? orPrimary
+        ? [{ id: orPrimary, name: orPrimary, note: "OpenRouter · modelo principal de Chat" }]
+        : []
+      : CHAT_MODELS);
   const [model, setModel] = useState(() =>
-    openRouterActive ? getFunctionPrefs("chat").model || "" : listModels[0]?.id || "Auto"
+    openRouterActive ? orPrimary : listModels[0]?.id || "Auto"
   );
-
-  useEffect(() => {
-    if (!openRouterActive) return undefined;
-    let alive = true;
-    fetchCatalog("chat")
-      .then((list) => alive && setOrModels(chatComposerOptions(list)))
-      .catch(() => alive && setOrModels([]));
-    return () => {
-      alive = false;
-    };
-  }, [openRouterActive]);
   const [imageModel, setImageModel] = useState(NANO_BANANA_MODELS[0].id);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
@@ -520,7 +515,6 @@ export const AIComposer = memo(function AIComposer({
                               if (imageMode) setImageModel(m.id);
                               else {
                                 setModel(m.id);
-                                if (openRouterActive) setFunctionPrefs("chat", { model: m.id });
                               }
                               setMenu(false);
                               inputRef.current?.focus();
