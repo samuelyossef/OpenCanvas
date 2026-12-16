@@ -1,11 +1,11 @@
-// Planilhas enviadas como anexo abrem no Canvas com o arquivo original (abas, mesclagens, formatos).
-// Sem dependências: usado pela interface e pelos testes.
+// Spreadsheets sent as attachments open in the Canvas with the original file (sheets, merged cells, formats).
+// No dependencies: used by the interface and the tests.
 import * as XLSX from "xlsx";
 
 import { extractSpreadsheet } from "./fileExtraction.js";
 import { getExtension } from "./fileFormats.js";
 
-/** Extensões que abrem como planilha no Canvas. .csv e .tsv entram como uma aba só. */
+/** Extensions that open as a spreadsheet in the Canvas. .csv and .tsv come in as a single sheet. */
 export const WORKBOOK_EXTENSIONS = ["xlsx", "ods", "csv", "tsv"];
 
 export const WORKBOOK_MIME_TYPE =
@@ -15,13 +15,13 @@ export function isWorkbookFile(file) {
   return WORKBOOK_EXTENSIONS.includes(getExtension(file?.name));
 }
 
-/** Título do documento no Canvas: o nome do arquivo sem a extensão. */
+/** Document title in the Canvas: the file name without the extension. */
 export function workbookTitleFromName(name = "") {
   const clean = String(name).replace(/\.[^.]*$/, "").trim();
   return clean || "Planilha";
 }
 
-/** Nome sugerido ao exportar: sempre .xlsx, mesmo quando a origem foi .csv ou .ods. */
+/** Suggested name on export: always .xlsx, even when the source was .csv or .ods. */
 export function workbookExportName(title = "") {
   const base = String(title || "planilha")
     .replace(/[\\/:*?"<>|]/g, "-")
@@ -30,8 +30,8 @@ export function workbookExportName(title = "") {
 }
 
 /**
- * Resumo do arquivo para a escolha "Visualizar" ou "Editar no Canvas": abas, tamanho e contagens.
- * Roda no navegador. Lança erro quando o arquivo não pode ser lido como planilha.
+ * File summary for the "View" or "Edit in Canvas" choice: sheets, size and counts.
+ * Runs in the browser. Throws an error when the file cannot be read as a spreadsheet.
  */
 export function summarizeWorkbook(bytes) {
   const workbook = XLSX.read(bytes, { type: "array", cellFormula: true });
@@ -67,8 +67,8 @@ export function summarizeWorkbook(bytes) {
 }
 
 /**
- * Bytes em .xlsx para exportar. Arquivo que já é .xlsx sai como está; .csv, .tsv e .ods são
- * convertidos, para que o download com extensão .xlsx abra de fato como planilha.
+ * Bytes in .xlsx to export. A file that is already .xlsx is output as is; .csv, .tsv and .ods are
+ * converted, so the .xlsx download actually opens as a spreadsheet.
  */
 export function toXlsxBytes(bytes, name = "") {
   if (getExtension(name) === "xlsx") return bytes;
@@ -76,7 +76,7 @@ export function toXlsxBytes(bytes, name = "") {
   return new Uint8Array(XLSX.write(workbook, { type: "array", bookType: "xlsx" }));
 }
 
-/** Texto de apoio do Canvas (abas em CSV). Usado para copiar e para as ações do Canvas. */
+/** Canvas support text (sheets as CSV). Used for copying and for the Canvas actions. */
 export function contentFromWorkbookBytes(bytes, name = "") {
   if (/\.(csv|tsv)$/i.test(name)) return new TextDecoder().decode(bytes);
   return extractSpreadsheet(bytes);

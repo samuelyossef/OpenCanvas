@@ -67,7 +67,7 @@ import { cn } from "./utils";
 // 3. SISTEMA DE NOTIFICAÇÕES EMPILHADAS & ÁUDIO SINTETIZADO
 // ============================================================================
 
-/** Motor de feedback sonoro sutil via Web Audio API sem dependências externas */
+/** Subtle sound feedback engine via the Web Audio API, with no external dependencies */
 export const soundEngine = {
   enabled: true,
   ctx: null,
@@ -123,7 +123,7 @@ export const soundEngine = {
   },
 };
 
-/** Store minimalista para notificações toast empilháveis */
+/** Minimal store for stackable toast notifications */
 export const toastStore = {
   items: [],
   listeners: new Set(),

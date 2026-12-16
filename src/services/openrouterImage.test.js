@@ -76,7 +76,7 @@ const injectedImageModel = (id, { edit = false } = {}) => ({
   speech: null,
 });
 
-// Modelo bruto, como chega de GET /images/models.
+// Raw model, as returned by GET /images/models.
 const rawImageModel = (id, { edit = false } = {}) => ({
   id,
   name: id,

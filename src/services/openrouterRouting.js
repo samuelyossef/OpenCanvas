@@ -95,7 +95,7 @@ function isAbortError(err) {
  * - 400/402/403/404/408/409/413/422/429 e 5xx tentam o próximo candidato.
  * - Any other error (or an error without `status`) ends the chain with that error.
  * - Devolve `{ result, model, attempts }`, onde `result` é exatamente o valor devolvido por
- *   `request` e `attempts` lista os candidatos efetivamente chamados (incompatíveis ficam de fora).
+ *   `request` and `attempts` list the candidates actually called (incompatible ones are left out).
  * - If no candidate works, throws the last error. With no usable candidate, throws its own error.
  */
 export async function runWithModelFallback({ modelIds, request, isCompatible, signal, onAttempt } = {}) {

@@ -16,7 +16,7 @@ export class GeminiQuotaError extends Error {
   }
 }
 
-/** Erro 503 (alta demanda, temporário) da imagem. */
+/** Image 503 error (high demand, temporary). */
 export class GeminiBusyError extends Error {
   constructor() {
     super(

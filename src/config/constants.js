@@ -127,7 +127,7 @@ export const GEMINI_CONTENT_RULES = `Você é um assistente editorial inteligent
 - Quando o usuário anexar dados tabulares (CSV, TSV, JSON, XML ou planilha), trate-os como tabela e inclua também um bloco chart com JSON válido, usando as colunas exatamente como aparecem no arquivo: {"type":"bar","title":"Título do Gráfico","xKey":"categoria","series":["valor1","valor2"],"data":[{"categoria":"A","valor1":10,"valor2":20}]}. Escolha "pie" para partes de um total e "line" ou "area" para séries no tempo.
 - Quando o usuário pedir gráficos ou visualizações de dados, também inclua o bloco chart, mesmo sem anexo.`;
 
-/** Opções de seleção de modelo de texto no chat (alinhado a Choosing a Model) */
+/** Text model selection options in chat (aligned with Choosing a Model) */
 export const CHAT_MODELS = [
   {
     id: "Auto",

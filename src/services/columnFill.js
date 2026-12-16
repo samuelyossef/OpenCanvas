@@ -4,7 +4,7 @@
 
 export const DEFAULT_CONFIDENCE_THRESHOLD = 0.5;
 
-/** Separa a regra "Coluna: Opção A/Opção B/..." em nome da coluna e opções. */
+/** Splits the rule "Column: Option A/Option B/..." into the column name and options. */
 export function parseRule(rule = "") {
   const text = String(rule).trim();
   const colon = text.indexOf(":");

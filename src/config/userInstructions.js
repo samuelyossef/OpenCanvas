@@ -1,5 +1,5 @@
 // User custom instructions: permanent rules (e.g., "Always call me Sam at the start of every reply").
-// Ficam só no localStorage do navegador e entram como instrução de sistema nas chamadas de modelo.
+// Stored only in the browser's localStorage and sent as a system instruction in model calls.
 export const USER_INSTRUCTIONS_MAX_LENGTH = 2000;
 
 const KEYS = {

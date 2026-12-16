@@ -1,11 +1,11 @@
-// Extração local de texto dos anexos. Tudo roda no navegador: nenhum conteúdo do arquivo sai daqui
-// para um serviço de extração. (PDF e imagens seguem como arquivo multimodal, tratados no serviço de IA.)
+// Local text extraction for attachments. Everything runs in the browser: no file content leaves here
+// to an extraction service. (PDFs and images are still sent as multimodal files, handled by the AI service.)
 import * as XLSX from "xlsx";
 import { strFromU8, unzipSync } from "fflate";
 import { getExtension, OFFICE_FORMATS } from "./fileFormats.js";
 import { attachmentMeta, traced } from "./activityLog.js";
 
-// Nomes de diretórios e fluxos do contêiner OLE2 que aparecem como texto em todo .doc.
+// Directory and stream names of the OLE2 container that appear as text in every .doc.
 const OLE_STREAM_NAMES = new Set([
   "Root Entry",
   "WordDocument",
@@ -26,14 +26,14 @@ const cache = new WeakMap();
 
 /**
  * Extrai o texto de um anexo.
- * Resolve com { text, notice }. `notice` traz avisos (como a extração aproximada de .doc).
- * Rejeita com Error quando o arquivo está corrompido ou não tem texto.
+ * Resolves with { text, notice }. `notice` carries warnings (such as the approximate .doc extraction).
+ * Rejects with an Error when the file is corrupt or has no text.
  */
 export function extractFileText(file) {
   if (!cache.has(file)) {
     const pending = traced("anexo", "Leitura do anexo", () => extractUncached(file), attachmentMeta([file])[0]);
     cache.set(file, pending);
-    // Não guarda falhas: uma nova tentativa com o mesmo objeto pode funcionar.
+    // Does not cache failures: a new attempt with the same object may work.
     pending.catch(() => cache.delete(file));
   }
   return cache.get(file);
@@ -74,7 +74,7 @@ function extractOffice(kind, bytes) {
   }
 }
 
-/** Cada aba vira um bloco CSV com título. Vale para .xlsx e .ods. */
+/** Each sheet becomes a CSV block with a title. Applies to .xlsx and .ods. */
 export function extractSpreadsheet(bytes) {
   const workbook = XLSX.read(bytes, { type: "array" });
   return workbook.SheetNames.map((name) => {
@@ -89,7 +89,7 @@ export function extractDocx(bytes) {
   const xml = entries["word/document.xml"];
   if (!xml) throw new Error("documento Word sem word/document.xml");
   const paragraphs = strFromU8(xml).match(/<w:p[\s>][\s\S]*?<\/w:p>/g) || [];
-  // Um único passo: só o conteúdo de <w:t> é decodificado, e as tags nunca são apagadas depois.
+  // A single pass: only the content of <w:t> is decoded, and the tags are never removed afterwards.
   const TOKEN = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br\/>|<[^>]+>/g;
   return paragraphs
     .map((p) =>
@@ -105,7 +105,7 @@ export function extractDocx(bytes) {
     .join("\n");
 }
 
-/** Lê o texto de cada slide, em ordem numérica. Notas do apresentador não entram. */
+/** Reads the text of each slide, in numeric order. Speaker notes are not included. */
 export function extractPptx(bytes) {
   const entries = unzipSync(bytes, { filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) });
   const slides = Object.keys(entries)
@@ -125,8 +125,8 @@ export function extractPptx(bytes) {
 }
 
 /**
- * .doc binário (Word 97-2003): sem biblioteca leve confiável, recupera trechos de texto
- * legíveis em ASCII e em UTF-16LE. Formatação e tabelas não são preservadas.
+ * Binary .doc (Word 97-2003): with no reliable lightweight library, recovers readable text runs
+ * in ASCII and UTF-16LE. Formatting and tables are not preserved.
  */
 export function extractLegacyDoc(bytes) {
   const isOle = bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
@@ -138,7 +138,7 @@ export function extractLegacyDoc(bytes) {
 
   // Passo 1: texto de 8 bits (cp1252 é aproximado como ASCII+Latin-1).
   collectRuns(bytes, 1, (offset) => bytes[offset], isAsciiText, 16, found);
-  // Passo 2: texto em UTF-16LE, que é o formato mais comum no Word moderno.
+  // Step 2: UTF-16LE text, the most common format in modern Word.
   collectRuns(bytes, 2, (offset) => bytes[offset] | (bytes[offset + 1] << 8), isWideText, 8, found);
 
   return found

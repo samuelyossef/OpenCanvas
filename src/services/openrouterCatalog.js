@@ -101,7 +101,7 @@ function bearerHeaders(apiKey) {
 
 /**
  * Fetches a catalog. In-memory cache per session, with loading metadata
- * (`loadedAt` ISO) visíveis no array devolvido. A chave, se fornecida, só viaja
+ * (`loadedAt` ISO) visible in the returned array. The key, if provided, only travels
  * no header Authorization — nunca na URL nem no cache.
  */
 export async function fetchCatalog(kind, { signal, force = false, apiKey } = {}) {

@@ -226,7 +226,7 @@ function routeLabel({ modelId, status, nextCandidate }) {
   return `Tentou ${modelId} (${why}), ${next}`;
 }
 
-/** Retry-After do OpenRouter, em segundos, limitado a 3 s: pausa curta antes do próximo candidato. */
+/** OpenRouter Retry-After, in seconds, capped at 3 s: a short pause before the next candidate. */
 const MAX_RETRY_AFTER_MS = 3000;
 const DEFAULT_429_PAUSE_MS = 1000;
 function retryAfterMsFrom(res) {
@@ -542,7 +542,7 @@ export async function openRouterSpeech({ model, input, voice, responseFormat = "
 
 /**
  * Decisions em POST /api/v1/decisions. A rota aceita um `model`, então os fallbacks são
- * tentados aqui, na ordem. 401 e cancelamento interrompem; falha de todos devolve o último erro.
+ * attempted here, in order. 401 and cancellation stop the chain; if all fail, the last error is returned.
  */
 export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing, signal }) {
   if (!model) throw new Error("Escolha um modelo de decisions nas Configurações.");

@@ -199,8 +199,8 @@ export const CodeBlockView = memo(function CodeBlockView({ language, code }) {
 
 /**
  * Interactive viewer for tables extracted as Markdown:
- * - Filtro/busca instantânea por palavra-chave
- * - Ordenação por coluna (numérica ou textual, crescente/decrescente)
+ * - Instant keyword filter/search
+ * - Sort by column (numeric or text, ascending/descending)
  * - Copiar CSV, copiar Markdown, baixar .csv e expandir em modal
  */
 export const DataTableBlockView = memo(function DataTableBlockView({ headers = [], rows = [], alignments = [] }) {

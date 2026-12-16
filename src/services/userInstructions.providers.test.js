@@ -35,7 +35,7 @@ function installFakeFetch(calls) {
         choices: [{ message: { role: "assistant", content: '{"title":"t","content":"c","summaryOfChanges":"s"}' }, finish_reason: "stop" }],
       });
     }
-    // Catálogo do OpenRouter: o modelo do Canvas precisa existir e aceitar saída estruturada.
+    // OpenRouter catalog: the Canvas model must exist and accept structured output.
     if (String(url).includes("/models")) {
       return json({
         data: [

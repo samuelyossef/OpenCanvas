@@ -64,7 +64,7 @@ function SaveBadge({ visible }) {
 
 /**
  * `refreshToken` changes when a key is saved: the current tab's catalog is forcibly reloaded.
- * Os controles de modelo, fallbacks e roteamento ficam no mesmo componente.
+ * The model, fallback and routing controls live in the same component.
  */
 export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
   const [tab, setTab] = useState("chat");
