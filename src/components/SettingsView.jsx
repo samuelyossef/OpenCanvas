@@ -63,6 +63,7 @@ import {
 
 import { GoogleLogoIcon } from "./icons";
 import { ModelsRoutersPanel } from "./ModelsRoutersPanel";
+import { UserInstructionsPanel } from "./UserInstructionsPanel";
 import { cn } from "../lib/utils";
 import { AGENT_SKILLS, GOOGLE_MCP_SERVERS } from "../mcp/googleMcp";
 
@@ -165,6 +166,20 @@ export const SettingsView = memo(function SettingsView({
             >
               <Layers className="size-3.5" />
               <span>Modelos e roteadores</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeSection("instructions")}
+              className={cn(
+                "flex shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-medium transition-colors",
+                settingsSection === "instructions"
+                  ? "bg-neutral-900 text-white"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+              )}
+            >
+              <PenLine className="size-3.5" />
+              <span>Instruções</span>
             </button>
 
             <button
@@ -334,6 +349,8 @@ export const SettingsView = memo(function SettingsView({
                 </button>
               </div>
             </>
+          ) : settingsSection === "instructions" ? (
+            <UserInstructionsPanel />
           ) : settingsSection === "models-routers" ? (
             <ModelsRoutersPanel />
           ) : settingsSection === "google-mcp" ? (

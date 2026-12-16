@@ -66,6 +66,7 @@ import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants.js
 import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
 import { isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
+import { withUserInstructions } from "../config/userInstructions.js";
 import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
 import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions.js";
 import {
@@ -512,7 +513,7 @@ export async function callGeminiTextAPI({
   const basePayload = {
     contents,
     systemInstruction: {
-      parts: systemParts,
+      parts: withUserInstructions(systemParts),
     },
     generationConfig: {
       thinkingConfig: {
@@ -733,11 +734,11 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
       },
     ],
     systemInstruction: {
-      parts: [
+      parts: withUserInstructions([
         {
           text: "Você é um editor sênior. Aplique a transformação solicitada preservando a clareza e retorne estritamente no schema JSON definido.",
         },
-      ],
+      ]),
     },
     generationConfig: {
       responseMimeType: "application/json",
