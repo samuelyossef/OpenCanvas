@@ -6,7 +6,7 @@ import React, {
 } from "react";
 import { versionsForStorage, addVersion, findVersion, totalChars } from "../lib/canvasVersions";
 import { diffLines, summarizeDiff } from "../lib/textDiff";
-import { toast } from "react-hot-toast";
+import { toastStore } from "../lib/notifications";
 
 const MAX_VISUAL_DIFF_LINES = 20;
 
@@ -91,7 +91,7 @@ export default function CanvasComparePanel({ chatId }) {
       // Get versions for this chat
       const versions = chat.canvasData ? [chat.canvasData] : [];
       if (versions.length < 2) {
-        toast("Precisa de pelo menos duas versões para comparar");
+        toastStore.add({ text: "Precisa de pelo menos duas versões para comparar", tone: "neutral", duration: 4000 });
         return;
       }
 
@@ -99,7 +99,7 @@ export default function CanvasComparePanel({ chatId }) {
       const recentVersion = findVersion(versions, versions[versions.length - 1].id);
       const olderVersion = findVersion(versions, recentVersion?.id || "");
       if (!olderVersion) {
-        toast("Não há versão anterior para comparar");
+        toastStore.add({ text: "Não há versão anterior para comparar", tone: "neutral", duration: 4000 });
         return;
       }
 
@@ -161,7 +161,7 @@ export default function CanvasComparePanel({ chatId }) {
         localStorage.setItem("chats", JSON.stringify(newChats));
 
         // Notify user
-        toast("Versão restaurada com sucesso");
+        toastStore.add({ text: "Versão restaurada com sucesso", tone: "success", duration: 3800 });
       } catch (err) {
         setError(err.message);
       } finally {
