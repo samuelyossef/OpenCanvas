@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/lib/canvasSpreadsheet.test.js src/services/openrouterRouting.test.js"
+    "test": "node --test \"src/**/*.test.js\""
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

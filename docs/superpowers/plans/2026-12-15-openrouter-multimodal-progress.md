@@ -21,3 +21,18 @@ Existing work discovered: OpenRouter preferences/catalog/routing/UI, text/image/
 | Task 5 own text | `401` behavior | Spec says `401` interrupts; local rules fallback applies only after other recoverable failures. Ruling: propagate `401`, return null after all compatible candidates fail for other reasons. Cost if wrong: invalid credentials silently hidden. |
 | Task 6 own text | model selection | Existing component allows selecting Canvas models without structured outputs with warning. Spec requires only compatible models when executing. Ruling: keep visibility with warning but filter execution candidates by current requirements. Cost if wrong: structured JSON failures. |
 | All tasks | commit steps | No Git repository. Ruling: no commits or Git initialization; store test evidence and reviews in this ledger. Cost if wrong: violates explicit user/project instruction. |
+
+## Execution updates
+
+Ruling: the user explicitly requested commits to `https://github.com/samuelyossef/openconvas.git`, superseding the earlier no-Git constraint. Git was initialized without overwriting local files; remote `main` is tracked as `origin/main`. Future tasks may be committed after independent review.
+Concurrency: another process committed `5ba826c` during setup; my cleanup commit is `4704a9d`, pushed and verified on remote. Uncommitted Task 1 changes were not included in that push.
+Task 1: implementer reported DONE_WITH_CONCERNS due to concurrent file edits and normalized speech shape. Concerns are observations/integration notes, not a request to stop; independent review dispatched. No implementer-created Git commit exists.
+Task 1: controller revalidation after concurrency — `npm test` → **71/71 passing**; `git diff --check` on Task 1 files passed (only CRLF warnings).
+Task 1: unrelated current edits in `ModelsRoutersPanel.jsx` and `gemini.js` are excluded from the Task 1 review package and must not be committed as Task 1 work.
+Concurrency update: another process pushed `2493446`, `b90d49b`, `d21a4dd` and `4055d9e` on `main`, covering UI, Gemini fallbacks and a first Decisions integration. These commits are preserved; later tasks will audit them instead of reimplementing blindly.
+Task 1 review: spec compliant, quality Approved, no Critical findings. `openrouterPrefs.test.js` was not an omitted new file: it already existed unchanged in base `5ba826c`; reviewer read it and ran its 12 tests separately. Complete package regenerated with this note.
+Task 1: Ruling: transport errors without HTTP `status` remain non-retryable — the approved brief explicitly enumerates retryable statuses and says otherwise stop; changing it would alter the contract, not fix a defect. Cost if wrong: a transient network failure will not consume later model fallbacks.
+Task 1: ⚠️ provider flags resolved against current call sites: text Chat/Canvas use `chat: true`; image, speech and Decisions use `providerFor` with `chat: false`. Future integrations must preserve this.
+Task 1: ⚠️ suite evidence refreshed: focused prefs/catalog/routing run passed 53/53 and `npm run build` passed. A concurrent `canvasVersions.test.js` initially failed while its implementation was being written; the export appeared immediately afterward without controller edits. Full-suite revalidation is required before the task commit.
+Task 1: minor (deferred): shallow `resetRouting` shares `DEFAULT_ROUTING.maxPrice`; add tests for forced `loadedAt` refresh and duplicate `modelIds`; triage in final review.
+Task 1: final controller verification — `npm test` → **93/93 passing** after the concurrent Canvas implementation settled; `npm run build` → **passed**, chunk-size warnings only.

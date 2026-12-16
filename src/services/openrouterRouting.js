@@ -1,5 +1,7 @@
 // Montagem pura dos campos de roteamento do OpenRouter. Sem imports nem acesso a window: testável no node.
 
+export const MAX_FALLBACKS = 3;
+
 export const DEFAULT_ROUTING = {
   sort: null, // null | "price" | "throughput" | "latency"
   partition: "model", // "model" | "none" (apenas Chat/Canvas com vários modelos)
@@ -19,10 +21,10 @@ export function normalizeSlugs(value) {
   return [...new Set(list.map((s) => String(s).trim()).filter(Boolean))];
 }
 
-/** Lista de modelos únicos para o campo `models`: principal primeiro, depois fallbacks. */
+/** Lista de modelos únicos para o campo `models`: principal primeiro, depois fallbacks (máx. 3). */
 export function buildModelFields(prefs) {
   const model = prefs.model;
-  const fallbacks = [...new Set((prefs.fallbacks || []).filter((id) => id && id !== model))];
+  const fallbacks = [...new Set((prefs.fallbacks || []).filter((id) => id && id !== model))].slice(0, MAX_FALLBACKS);
   return fallbacks.length ? { model, models: [model, ...fallbacks] } : { model };
 }
 
@@ -57,4 +59,60 @@ export function buildProvider(routing, { chat = false, models = [] } = {}) {
     if (Object.keys(maxPrice).length) provider.max_price = maxPrice;
   }
   return provider;
+}
+
+// Status HTTP que autorizam tentar o próximo candidato (limites, conflitos e erros de servidor).
+const RETRYABLE_STATUS = new Set([400, 402, 403, 404, 408, 409, 413, 422, 429]);
+
+export function isRetryableStatus(status) {
+  if (!Number.isFinite(status)) return false;
+  return RETRYABLE_STATUS.has(status) || (status >= 500 && status < 600);
+}
+
+function isAbortError(err) {
+  return err?.name === "AbortError" || err?.code === 20 || err?.code === "ABORT_ERR";
+}
+
+/**
+ * Executa `request(modelId)` na ordem dos candidatos, pulando os incompatíveis.
+ * - AbortError e HTTP 401 interrompem imediatamente (nunca tentam o próximo).
+ * - 400/402/403/404/408/409/413/422/429 e 5xx tentam o próximo candidato.
+ * - Qualquer outro erro (ou erro sem `status`) encerra a cadeia com esse erro.
+ * - Devolve `{ result, model, attempts }`, onde `result` é exatamente o valor devolvido por
+ *   `request` e `attempts` lista os candidatos efetivamente chamados (incompatíveis ficam de fora).
+ * - Se nenhum candidato funcionar, lança o último erro. Sem candidato utilizável, lança erro próprio.
+ */
+export async function runWithModelFallback({ modelIds, request, isCompatible, signal } = {}) {
+  if (typeof request !== "function") {
+    throw new TypeError("runWithModelFallback: `request` é obrigatório.");
+  }
+  const candidates = [...new Set((Array.isArray(modelIds) ? modelIds : []).filter((id) => typeof id === "string" && id))];
+  const attempts = [];
+  let lastError = null;
+  for (const modelId of candidates) {
+    if (isCompatible && !isCompatible(modelId)) continue;
+    if (signal?.aborted) {
+      const abort = new Error("A requisição foi cancelada.");
+      abort.name = "AbortError";
+      throw abort;
+    }
+    attempts.push(modelId);
+    try {
+      const result = await request(modelId);
+      return { result, model: modelId, attempts };
+    } catch (err) {
+      if (isAbortError(err)) throw err;
+      const status = err?.status;
+      if (status === 401) throw err;
+      if (isRetryableStatus(status)) {
+        lastError = err;
+        continue;
+      }
+      throw err;
+    }
+  }
+  if (lastError) throw lastError;
+  const err = new Error("Nenhum modelo compatível disponível para esta operação.");
+  err.code = "NO_COMPATIBLE_MODEL";
+  throw err;
 }
