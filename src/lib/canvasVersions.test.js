@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { MAX_VERSIONS, addVersion, findVersion, totalChars, versionsForStorage } from "./canvasVersions.js";
+import { MAX_VERSIONS, addVersion, findVersion, restoreFromVersion, totalChars, versionsForStorage } from "./canvasVersions.js";
 
 const v = (content, title = "") => ({ content, title });
 
@@ -75,4 +75,17 @@ test("versionsForStorage devolve lista vazia para entrada inválida", () => {
   assert.deepEqual(versionsForStorage(null), []);
   assert.deepEqual(versionsForStorage("x"), []);
   assert.deepEqual(versionsForStorage([{ content: "" }]), []);
+});
+
+test("restoreFromVersion devolve título e conteúdo da versão", () => {
+  assert.deepEqual(restoreFromVersion(v("texto", "Doc")), { content: "texto", title: "Doc" });
+});
+
+test("restoreFromVersion não mexe no título quando a versão não tem", () => {
+  assert.deepEqual(restoreFromVersion(v("texto", "  ")), { content: "texto" });
+});
+
+test("restoreFromVersion devolve null para versão inválida", () => {
+  assert.equal(restoreFromVersion(null), null);
+  assert.equal(restoreFromVersion({ title: "x" }), null);
 });
