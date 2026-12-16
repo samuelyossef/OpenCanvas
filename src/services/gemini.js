@@ -67,7 +67,14 @@ import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs";
 import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter";
 import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions";
-import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog";
+import {
+  fetchCatalog,
+  supportsImageEdit,
+  supportsResponseFormat,
+  supportsStructured,
+  supportsVoice,
+} from "./openrouterCatalog";
+import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp";
 
@@ -217,7 +224,8 @@ export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
       });
       return normalizeDecisionAnswers(answers);
     } catch (err) {
-      if (err?.name === "AbortError") throw err;
+      // Chave inválida (401) e cancelamento interrompem: não caem para as regras locais.
+      if (err?.name === "AbortError" || err?.status === 401) throw err;
       return null;
     }
   }
@@ -734,8 +742,10 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
   const useOpenRouter = Boolean(getOpenRouterApiKey());
   if (useOpenRouter) {
     const canvasPrefs = getFunctionPrefs("canvas");
+    // O Canvas pede JSON: fallbacks sem saída estruturada são removidos antes do envio.
+    const chatCatalog = await fetchCatalog("chat", { signal }).catch(() => []);
     response = await openRouterGenerate(payload, canvasPrefs.model, signal, {
-      fallbacks: canvasPrefs.fallbacks,
+      fallbacks: keepCatalogCandidates(chatCatalog, canvasPrefs.fallbacks, supportsStructured),
       routing: getOpenRouterPrefs().routing,
     });
   } else {
@@ -792,15 +802,35 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
   const speech = getFunctionPrefs("speech");
   if (getOpenRouterApiKey() && speech.model) {
     // Voz pelo OpenRouter: a voz só é enviada se escolhida; formato vem do modelo/preferência.
-    const blob = await openRouterSpeech({
-      model: speech.model,
-      input: cleanText,
-      voice: speech.voice || undefined,
-      responseFormat: speech.responseFormat || "mp3",
-      routing: getOpenRouterPrefs().routing,
-      signal,
-    });
-    return URL.createObjectURL(blob);
+    const responseFormat = speech.responseFormat || "mp3";
+    const catalog = await fetchCatalog("speech", { signal }).catch(() => []);
+    const compatible = (id) => {
+      if (!catalog.length) return true;
+      const model = catalog.find((m) => m.id === id);
+      return Boolean(model) && supportsVoice(model, speech.voice) && supportsResponseFormat(model, responseFormat);
+    };
+    try {
+      const { result: blob } = await runWithModelFallback({
+        modelIds: [speech.model, ...speech.fallbacks],
+        isCompatible: compatible,
+        request: (model) =>
+          openRouterSpeech({
+            model,
+            input: cleanText,
+            voice: speech.voice || undefined,
+            responseFormat,
+            routing: getOpenRouterPrefs().routing,
+            signal,
+          }),
+        signal,
+      });
+      return URL.createObjectURL(blob);
+    } catch (err) {
+      if (err?.code === "NO_COMPATIBLE_MODEL") {
+        throw new Error("Nenhum modelo de voz escolhido aceita esta voz ou formato. Ajuste em Configurações > OpenRouter > Voz.");
+      }
+      throw err;
+    }
   }
 
   const buildPayload = (ttsModel) => ({
@@ -964,19 +994,28 @@ async function generateImageWithOpenRouter({ prompt, files, previousImageBase64,
 
   const catalog = await fetchCatalog("image", { signal }).catch(() => []);
   const candidates = [imagePrefs.model, ...imagePrefs.fallbacks].filter(Boolean);
+  if (!candidates.length) throw new Error("Escolha um modelo de imagem nas Configurações.");
   if (references.length) {
     const primary = catalog.find((m) => m.id === imagePrefs.model);
     if (primary && !supportsImageEdit(primary)) {
       throw new Error(
-        `O modelo de imagem "${imagePrefs.model}" não aceita imagens de referência. Escolha um modelo de edição em Configurações > Imagem.`
+        `O modelo de imagem "${imagePrefs.model}" não aceita imagens de referência. Escolha um modelo de edição em Configurações > OpenRouter > Imagem.`
       );
     }
   }
-  if (!candidates.length) throw new Error("Escolha um modelo de imagem nas Configurações.");
+  // Modelos fora do catálogo ou sem a entrada pedida nunca são enviados.
+  const usable = keepCatalogCandidates(catalog, candidates, (m) => !references.length || supportsImageEdit(m));
+  if (!usable.length) {
+    throw new Error(
+      references.length
+        ? "Nenhum modelo de imagem escolhido aceita imagens de referência. Escolha um modelo de edição em Configurações > OpenRouter > Imagem."
+        : "Os modelos de imagem escolhidos não estão mais no catálogo. Escolha outro em Configurações > OpenRouter > Imagem."
+    );
+  }
 
   let result = null;
   let lastError = null;
-  for (const model of candidates) {
+  for (const model of usable) {
     try {
       result = await openRouterImage({ model, prompt, inputReferences: references, routing: getOpenRouterPrefs().routing, signal });
       break;
