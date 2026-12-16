@@ -212,9 +212,9 @@ export function ModelsRoutersPanel() {
         <section className={CARD}>
           <h3 className="text-sm font-semibold text-neutral-900">OpenRouter por função</h3>
           <p className="mt-1 text-xs text-neutral-500">
-            Um modelo principal e fallbacks para cada função, usados quando há chave do OpenRouter.
-            Sem chave, o app continua no Gemini. As abas mostram um ponto verde quando a função já
-            tem modelo escolhido.
+            Um modelo principal e fallbacks para cada função, usados quando há chave do OpenRouter e
+            um modelo escolhido. Sem chave ou sem modelo, a função continua no Gemini. As abas
+            mostram um ponto verde quando a função já tem modelo escolhido.
           </p>
           <OpenRouterRoutingPanel />
         </section>
