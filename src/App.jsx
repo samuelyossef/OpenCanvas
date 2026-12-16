@@ -70,6 +70,15 @@ import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, useToasts } from "./lib/notifications";
+import {
+  NOT_APPLICABLE_NOTIFICATIONS,
+  NOTIFICATION_CATEGORIES,
+  defaultCategoryFor,
+  loadNotificationPrefs,
+  saveNotificationPrefs,
+  shouldSendBrowserNotification,
+  shouldShowInApp,
+} from "./lib/notificationPrefs";
 import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from "./config/modelPrefs";
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { hasCanvasTables } from "./lib/canvasSpreadsheet";
@@ -205,6 +214,11 @@ export function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notificationFilter, setNotificationFilter] = useState("all");
+  const [notificationPrefs, setNotificationPrefs] = useState(() => loadNotificationPrefs(window.localStorage));
+  const [notificationPrefsOpen, setNotificationPrefsOpen] = useState(false);
+  const [browserNotifPermission, setBrowserNotifPermission] = useState(() =>
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
+  );
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isCanvasGenerating, setIsCanvasGenerating] = useState(false);
@@ -329,28 +343,73 @@ export function App() {
   // --------------------------------------------------------------------------
   // Notificações, Cópia, Áudio TTS e Login Google Workspace MCP
   // --------------------------------------------------------------------------
-  const addNotification = useCallback((title, detail = "", type = "message", actionTarget = null) => {
-    const now = new Date();
-    const time = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    setNotifications((prev) => [
-      {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title,
-        detail,
-        time,
-        type,
-        unread: true,
-        actionTarget,
-      },
-      ...prev.slice(0, 29),
-    ]);
-    soundEngine.play("notify");
-    const toastBody = detail ? `${title} · ${detail}` : title;
-    if (type === "success") toast.success(toastBody);
-    else if (type === "warning") toast.warning(toastBody);
-    else if (type === "error") toast.error(toastBody);
-    else toast.message(toastBody);
-  }, [toast]);
+  useEffect(() => {
+    saveNotificationPrefs(window.localStorage, notificationPrefs);
+  }, [notificationPrefs]);
+
+  const addNotification = useCallback(
+    (title, detail = "", type = "message", actionTarget = null, category = null) => {
+      const cat = category || defaultCategoryFor(type);
+      const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+      const permission =
+        typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported";
+
+      if (shouldShowInApp(notificationPrefs, cat)) {
+        const now = new Date();
+        const time = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        setNotifications((prev) => [
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            title,
+            detail,
+            time,
+            type,
+            category: cat,
+            unread: true,
+            actionTarget,
+          },
+          ...prev.slice(0, 29),
+        ]);
+        soundEngine.play("notify");
+        // Respostas concluídas com a aba aberta só entram na central, sem aviso na tela.
+        const showToast = !(cat === "responses" && !hidden);
+        if (showToast) {
+          const toastBody = detail ? `${title} · ${detail}` : title;
+          if (type === "success") toast.success(toastBody);
+          else if (type === "warning") toast.warning(toastBody);
+          else if (type === "error") toast.error(toastBody);
+          else toast.message(toastBody);
+        }
+      }
+
+      // Aviso do sistema só com a aba oculta, permissão concedida e categoria ligada. Nada sai do navegador.
+      if (shouldSendBrowserNotification({ prefs: notificationPrefs, category: cat, hidden, permission })) {
+        try {
+          const sysNotice = new Notification(title, { body: detail || undefined, tag: cat, silent: true });
+          sysNotice.onclick = () => {
+            window.focus();
+            sysNotice.close();
+          };
+        } catch {
+          // alguns navegadores bloqueiam Notification fora de contexto seguro
+        }
+      }
+    },
+    [toast, notificationPrefs]
+  );
+
+  const toggleNotificationPref = useCallback((group, id) => {
+    setNotificationPrefs((prev) => ({ ...prev, [group]: { ...prev[group], [id]: !prev[group][id] } }));
+  }, []);
+
+  const requestBrowserNotifications = useCallback(async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    try {
+      setBrowserNotifPermission(await Notification.requestPermission());
+    } catch {
+      // permissão indisponível neste contexto
+    }
+  }, []);
 
   const unreadNotificationsCount = useMemo(
     () => notifications.filter((n) => n.unread).length,
@@ -395,6 +454,7 @@ export function App() {
   const requestToolApproval = useCallback(
     ({ toolName, args }) =>
       new Promise((resolve) => {
+        addNotification("Pedido de permissão", `${toolName} aguarda sua aprovação`, "warning", null, "permissions");
         setPendingToolApproval({
           toolName,
           args,
@@ -404,7 +464,7 @@ export function App() {
           },
         });
       }),
-    []
+    [addNotification]
   );
 
   const handleCopyText = useCallback(
@@ -1062,9 +1122,10 @@ export function App() {
           messages: [...(prev.messages || []), assistantMsg],
         }));
         soundEngine.play("receive");
+        addNotification("Resposta concluída", result.resolvedLabel || "", "success", null, "responses");
       } catch (err) {
         if (err?.name === "AbortError") {
-          addNotification("Geração interrompida", "", "message");
+          addNotification("Geração interrompida", "", "message", null, "responses");
         } else {
           addNotification("Erro na geração", err?.message || "Falha na comunicação com a API", "error");
         }
@@ -1239,6 +1300,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
           ],
         }));
         soundEngine.play("receive");
+        addNotification("Canvas atualizado", "Documento atualizado pelo chat do Canvas", "success", "canvas", "responses");
       } catch (err) {
         if (err?.name !== "AbortError") {
           addNotification("Erro no chat do Canvas", err?.message || "Falha ao atualizar", "error");
@@ -1535,6 +1597,21 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                           )}
                           <button
                             type="button"
+                            onClick={() => setNotificationPrefsOpen((v) => !v)}
+                            title="Preferências de notificação"
+                            aria-label="Preferências de notificação"
+                            aria-pressed={notificationPrefsOpen}
+                            className={cn(
+                              "grid size-6 cursor-pointer place-items-center rounded-full transition-colors",
+                              notificationPrefsOpen
+                                ? "bg-neutral-900 text-white"
+                                : "text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800"
+                            )}
+                          >
+                            <Settings className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() =>
                               addNotification(
                                 "Atividade registrada",
@@ -1549,7 +1626,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                         </div>
                       </div>
 
-                      {notifications.length > 0 && (
+                      {notifications.length > 0 && !notificationPrefsOpen && (
                         <div className="flex gap-1 border-b border-neutral-100 bg-neutral-50/60 px-3 py-1.5 text-[11px]">
                           {[
                             { id: "all", label: "Todas" },
@@ -1573,7 +1650,80 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                         </div>
                       )}
 
-                      {filteredNotifications.length === 0 ? (
+                      {notificationPrefsOpen ? (
+                        <div className="max-h-80 overflow-y-auto px-4 py-3">
+                          <p className="text-xs font-semibold text-neutral-900">Quais avisos receber</p>
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-neutral-500">
+                            “Central” mostra na lista e na tela. “Navegador” usa o aviso do sistema, só quando a aba está em segundo plano.
+                          </p>
+
+                          <div className="mt-2.5 rounded-2xl bg-neutral-50 px-3 py-2 text-[11px] text-neutral-600">
+                            {browserNotifPermission === "unsupported" ? (
+                              <span>Este navegador não tem avisos do sistema.</span>
+                            ) : browserNotifPermission === "granted" ? (
+                              <span className="text-emerald-700">Avisos do navegador permitidos.</span>
+                            ) : browserNotifPermission === "denied" ? (
+                              <span>Bloqueados no navegador. Libere em Configurações do site.</span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={requestBrowserNotifications}
+                                className="cursor-pointer font-medium text-neutral-900 underline underline-offset-2"
+                              >
+                                Permitir avisos do navegador
+                              </button>
+                            )}
+                          </div>
+
+                          <ul className="mt-3 space-y-2.5">
+                            {NOTIFICATION_CATEGORIES.map((cat) => {
+                              const inAppOn = notificationPrefs.inApp[cat.id];
+                              const browserOn = notificationPrefs.browser[cat.id];
+                              const browserReady = browserNotifPermission === "granted";
+                              return (
+                                <li key={cat.id} className="rounded-2xl border border-neutral-100 p-3">
+                                  <p className="text-xs font-semibold text-neutral-900">{cat.label}</p>
+                                  <p className="mt-0.5 text-[11px] leading-relaxed text-neutral-500">{cat.description}</p>
+                                  <div className="mt-2 flex gap-1.5 text-[11px] font-medium">
+                                    <button
+                                      type="button"
+                                      aria-pressed={inAppOn}
+                                      onClick={() => toggleNotificationPref("inApp", cat.id)}
+                                      className={cn(
+                                        "cursor-pointer rounded-full px-2.5 py-1 transition-colors",
+                                        inAppOn ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-500 hover:bg-neutral-200"
+                                      )}
+                                    >
+                                      Central {inAppOn ? "ligada" : "desligada"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-pressed={browserOn}
+                                      disabled={!browserReady}
+                                      title={browserReady ? undefined : "Permita os avisos do navegador primeiro"}
+                                      onClick={() => toggleNotificationPref("browser", cat.id)}
+                                      className={cn(
+                                        "rounded-full px-2.5 py-1 transition-colors",
+                                        !browserReady
+                                          ? "cursor-not-allowed bg-neutral-50 text-neutral-300"
+                                          : browserOn
+                                          ? "cursor-pointer bg-emerald-600 text-white"
+                                          : "cursor-pointer bg-neutral-100 text-neutral-500 hover:bg-neutral-200"
+                                      )}
+                                    >
+                                      Navegador {browserOn && browserReady ? "ligado" : "desligado"}
+                                    </button>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+
+                          <p className="mt-3 text-[10.5px] leading-relaxed text-neutral-400">
+                            Sem origem neste app, por isso não aparecem aqui: {NOT_APPLICABLE_NOTIFICATIONS.join("; ")}.
+                          </p>
+                        </div>
+                      ) : filteredNotifications.length === 0 ? (
                         <div className="flex flex-col items-center justify-center px-4 py-8 text-center">
                           <div className="mb-2 grid size-9 place-items-center rounded-2xl bg-neutral-100 text-neutral-400">
                             <Bell className="size-4" />
