@@ -1,5 +1,5 @@
 // Instruções personalizadas chegam como instrução de sistema nos dois provedores.
-// fetch é substituído por um simulador: o teste inspeciona o corpo da requisição, sem rede.
+// fetch is replaced by a simulator: the test inspects the request body, with no network.
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -35,7 +35,7 @@ function installFakeFetch(calls) {
         choices: [{ message: { role: "assistant", content: '{"title":"t","content":"c","summaryOfChanges":"s"}' }, finish_reason: "stop" }],
       });
     }
-    // Catálogo do OpenRouter: o modelo do Canvas precisa existir e aceitar saída estruturada.
+    // OpenRouter catalog: the Canvas model must exist and accept structured output.
     if (String(url).includes("/models")) {
       return json({
         data: [
@@ -62,7 +62,7 @@ async function loadWith(storage) {
   return gemini;
 }
 
-test("Gemini: canvas (ação rápida) recebe a instrução do usuário no systemInstruction", async () => {
+test("Gemini: canvas (quick action) receives the user instruction in systemInstruction", async () => {
   const calls = [];
   installFakeFetch(calls);
   const { callGeminiStructuredCanvasAction } = await loadWith({
@@ -76,7 +76,7 @@ test("Gemini: canvas (ação rápida) recebe a instrução do usuário no system
   assert.ok(systemTextOf(call.body).includes("editor sênior"), "regra do app preservada");
 });
 
-test("Gemini: texto desligado não entra no corpo", async () => {
+test("Gemini: text turned off does not enter the body", async () => {
   const calls = [];
   installFakeFetch(calls);
   const { callGeminiStructuredCanvasAction } = await loadWith({
@@ -89,7 +89,7 @@ test("Gemini: texto desligado não entra no corpo", async () => {
   assert.equal(systemTextOf(call.body).includes(RULE), false);
 });
 
-test("Gemini: sem instruções salvas, o corpo é o de sempre", async () => {
+test("Gemini: with no saved instructions, the body stays the same", async () => {
   const calls = [];
   installFakeFetch(calls);
   const { callGeminiStructuredCanvasAction } = await loadWith({ [GEMINI_KEY]: "chave-de-teste" });
@@ -98,7 +98,7 @@ test("Gemini: sem instruções salvas, o corpo é o de sempre", async () => {
   assert.equal(call.body.systemInstruction.parts.length, 1);
 });
 
-test("OpenRouter: a instrução vira mensagem de sistema no Chat Completions", async () => {
+test("OpenRouter: the instruction becomes a system message in Chat Completions", async () => {
   const calls = [];
   installFakeFetch(calls);
   const { callGeminiStructuredCanvasAction } = await loadWith({
@@ -115,7 +115,7 @@ test("OpenRouter: a instrução vira mensagem de sistema no Chat Completions", a
   assert.ok(system.content.includes("editor sênior"));
 });
 
-test("OpenRouter: desligado não envia a instrução", async () => {
+test("OpenRouter: off does not send the instruction", async () => {
   const calls = [];
   installFakeFetch(calls);
   const { callGeminiStructuredCanvasAction } = await loadWith({

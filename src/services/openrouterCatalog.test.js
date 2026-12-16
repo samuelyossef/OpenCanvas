@@ -110,7 +110,7 @@ test.beforeEach(() => {
   calls.length = 0;
 });
 
-test("catálogo 'all' pede output_modalities=all e mantém os endpoints dedicados", async () => {
+test("'all' catalog requests output_modalities=all and keeps the dedicated endpoints", async () => {
   await fetchCatalog("all", { force: true });
   await fetchCatalog("image", { force: true });
   await fetchCatalog("speech", { force: true });
@@ -123,7 +123,7 @@ test("catálogo 'all' pede output_modalities=all e mantém os endpoints dedicado
   assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/models?output_modalities=text"));
 });
 
-test("cache em memória reutiliza resultado; force recarrega", async () => {
+test("in-memory cache reuses the result; force reloads", async () => {
   const first = await fetchCatalog("all", { force: true });
   const second = await fetchCatalog("all");
   assert.equal(first, second);
@@ -134,23 +134,23 @@ test("cache em memória reutiliza resultado; force recarrega", async () => {
   assert.equal(calls.length, fetchesAfterFirst + 1);
 });
 
-test("cache expõe metadados de carregamento (loadedAt) sem localStorage", async () => {
+test("cache exposes loading metadata (loadedAt) without localStorage", async () => {
   const list = await fetchCatalog("speech", { force: true });
   assert.equal(typeof list.loadedAt, "string");
   assert.ok(!Number.isNaN(Date.parse(list.loadedAt)));
 });
 
-test("kind desconhecido lança erro", async () => {
+test("unknown kind throws an error", async () => {
   await assert.rejects(() => fetchCatalog("inexistente"), /desconhecido/i);
 });
 
-test("resposta não-ok lança erro com o status", async () => {
+test("non-ok response throws an error with the status", async () => {
   globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
   await assert.rejects(() => fetchCatalog("all", { force: true }), /503/);
   globalThis.fetch = fetchMock;
 });
 
-test("Authorization: Bearer só quando a chave é fornecida; chave nunca na URL", async () => {
+test("Authorization: Bearer only when the key is provided; the key is never in the URL", async () => {
   await fetchCatalog("all", { force: true, apiKey: "sk-secreta-123" });
   const withKey = calls.at(-1);
   assert.equal(withKey.options.headers?.Authorization, "Bearer sk-secreta-123");
@@ -166,7 +166,7 @@ test("Authorization: Bearer só quando a chave é fornecida; chave nunca na URL"
   assert.equal(calls.at(-1).options.headers?.Authorization, undefined);
 });
 
-test("fetchAllCatalogs busca all, image e speech em paralelo", async () => {
+test("fetchAllCatalogs fetches all, image and speech in parallel", async () => {
   calls.length = 0;
   const result = await fetchAllCatalogs({ force: true });
   assert.ok(Array.isArray(result.all) && Array.isArray(result.image) && Array.isArray(result.speech));
@@ -177,7 +177,7 @@ test("fetchAllCatalogs busca all, image e speech em paralelo", async () => {
   assert.ok(urls.some((u) => u.includes("/audio/speech/models")));
 });
 
-test("normalizeModel aceita modalidades como string e como objeto", () => {
+test("normalizeModel accepts modalities as a string and as an object", () => {
   const fromStrings = normalizeModel({
     id: "x/strings",
     input_modalities: ["text"],
@@ -195,7 +195,7 @@ test("normalizeModel aceita modalidades como string e como objeto", () => {
   assert.deepEqual(fromObjects.outputModalities, ["speech"]);
 });
 
-test("normalizeModel normaliza supported_parameters tipados (objetos) para strings", () => {
+test("normalizeModel normalizes typed supported_parameters (objects) to strings", () => {
   const model = normalizeModel({
     id: "x/typed",
     supported_parameters: [{ type: "structured_outputs" }, { name: "tools" }, { id: "seed" }, "plain", { desconhecido: 1 }, 42],
@@ -203,38 +203,38 @@ test("normalizeModel normaliza supported_parameters tipados (objetos) para strin
   assert.deepEqual(model.supportedParameters, ["structured_outputs", "tools", "seed", "plain"]);
 });
 
-test("normalizeModel extrai voz e formato de resposta do descritor speech", () => {
+test("normalizeModel extracts voice and response format from the speech descriptor", () => {
   const model = normalizeModel(SPEECH_MODEL);
   assert.deepEqual(model.speech.voiceValues, ["alloy", "nova"]);
   assert.deepEqual(model.speech.responseFormatValues, ["mp3", "wav"]);
   assert.deepEqual(model.outputModalities, ["speech"]);
 });
 
-test("normalizeModel sem descritores de voz devolve speech null", () => {
+test("normalizeModel without voice descriptors returns speech null", () => {
   const model = normalizeModel(CHAT_MODEL);
   assert.equal(model.speech, null);
 });
 
-test("normalizeModel tolera entrada malformada sem lançar", () => {
+test("normalizeModel tolerates malformed input without throwing", () => {
   const model = normalizeModel(null);
   assert.equal(model.id, "");
   assert.deepEqual(model.outputModalities, []);
   assert.deepEqual(model.supportedParameters, []);
 });
 
-test("isChatCompatible exige saída de texto", () => {
+test("isChatCompatible requires text output", () => {
   const list = [normalizeModel(CHAT_MODEL), normalizeModel(SPEECH_MODEL)];
   assert.equal(isChatCompatible(list[0]), true);
   assert.equal(isChatCompatible(list[1]), false);
 });
 
-test("supportsStructured reconhece parâmetros escritos ou tipados", () => {
+test("supportsStructured recognizes written or typed parameters", () => {
   assert.equal(supportsStructured(normalizeModel(CHAT_MODEL)), true);
   assert.equal(supportsStructured(normalizeModel(SPEECH_MODEL)), true);
   assert.equal(supportsStructured(normalizeModel(IMAGE_MODEL)), false);
 });
 
-test("supportsImageEdit aceita referências de entrada declaradas (string ou objeto) ou entrada de imagem", () => {
+test("supportsImageEdit accepts declared input references (string or object) or image input", () => {
   const byTypedParam = normalizeModel({
     id: "x/edit-1",
     input_modalities: ["text"],
@@ -260,7 +260,7 @@ test("supportsImageEdit aceita referências de entrada declaradas (string ou obj
   assert.equal(supportsImageEdit(textOnly), false);
 });
 
-test("supportsVoice filtra por voz declarada; sem voz específica aceita qualquer modelo de fala", () => {
+test("supportsVoice filters by declared voice; with no specific voice, accepts any speech model", () => {
   const voice = normalizeModel(SPEECH_MODEL);
   assert.equal(supportsVoice(voice, "alloy"), true);
   assert.equal(supportsVoice(voice, "fenrir"), false);
@@ -268,7 +268,7 @@ test("supportsVoice filtra por voz declarada; sem voz específica aceita qualque
   assert.equal(supportsVoice(normalizeModel(CHAT_MODEL), "alloy"), false);
 });
 
-test("supportsResponseFormat filtra por formato declarado; sem formato aceita qualquer modelo de fala", () => {
+test("supportsResponseFormat filters by declared format; with no format, accepts any speech model", () => {
   const voice = normalizeModel(SPEECH_MODEL);
   assert.equal(supportsResponseFormat(voice, "mp3"), true);
   assert.equal(supportsResponseFormat(voice, "flac"), false);
@@ -276,7 +276,7 @@ test("supportsResponseFormat filtra por formato declarado; sem formato aceita qu
   assert.equal(supportsResponseFormat(normalizeModel(CHAT_MODEL), "mp3"), false);
 });
 
-test("searchModels filtra por nome, id e descrição", () => {
+test("searchModels filters by name, id and description", () => {
   const list = [normalizeModel(CHAT_MODEL), normalizeModel(IMAGE_MODEL)];
   assert.deepEqual(searchModels(list, "chat").map((m) => m.id), ["acme/chat-1"]);
   assert.deepEqual(searchModels(list, "imagens").map((m) => m.id), ["acme/image-1"]);
@@ -291,7 +291,7 @@ test("formats the context window in tokens", () => {
   assert.equal(formatContextWindow(0), "");
 });
 
-test("seletor de Chat lista só modelos de texto, com a janela de contexto como nota", () => {
+test("Chat selector lists only text models, with the context window as a note", () => {
   const options = chatComposerOptions([
     { id: "a/text", name: "Texto", outputModalities: ["text"], contextLength: 128000 },
     { id: "b/image", name: "Imagem", outputModalities: ["image"], contextLength: null },

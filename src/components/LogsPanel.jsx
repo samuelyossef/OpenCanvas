@@ -117,7 +117,7 @@ export function LogsPanel() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      /* navegador sem permissão para a área de transferência */
+      /* browser has no permission for the clipboard */
     }
   };
 

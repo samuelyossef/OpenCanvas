@@ -9,9 +9,9 @@ import {
 const MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1";
 
 /**
- * Testa a chave com uma chamada leve (listar modelos).
- * Retorna { status: "valid" | "invalid" | "network" | "error", message }.
- * A chave vai só no header e nunca é registrada no console ou na tela.
+ * Tests the key with a lightweight call (listing models).
+ * Returns { status: "valid" | "invalid" | "network" | "error", message }.
+ * The key is sent only in the header and is never logged to the console or shown on screen.
  */
 async function validateGeminiApiKey(key) {
   if (!key) return { status: "invalid", message: "Cole uma chave antes de validar." };

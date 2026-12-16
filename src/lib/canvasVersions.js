@@ -1,8 +1,8 @@
 // Histórico de versões do Canvas. Puro e testável no node: quem chama decide
-// quando criar o snapshot e como persistir.
+// when to create the snapshot and how to persist it.
 
 export const MAX_VERSIONS = 6;
-// Orçamento de caracteres para os conteúdos das versões de uma conversa.
+// Character budget for the contents of a conversation's versions.
 export const MAX_TOTAL_CHARS = 400_000;
 
 function isValidVersion(version) {
@@ -17,7 +17,7 @@ export function totalChars(versions = []) {
 }
 
 /**
- * Adiciona um snapshot ao fim da lista, ignorando repetição do mais recente e
+ * Adds a snapshot to the end of the list, ignoring a repeat of the most recent one and
  * podando os antigos por quantidade e por orçamento de caracteres.
  */
 export function addVersion(versions = [], entry, options = {}) {
@@ -48,8 +48,8 @@ export function findVersion(versions = [], id) {
 }
 
 /**
- * Versão enxuta para o localStorage: só os campos conhecidos e sem conteúdo
- * vazio, mantendo os snapshots mais recentes dentro do limite.
+ * Slim version for localStorage: only known fields and no empty content,
+ * keeping the most recent snapshots within the limit.
  */
 export function versionsForStorage(versions = [], options = {}) {
   const max = Math.max(1, Number(options.max) || MAX_VERSIONS);
@@ -67,8 +67,8 @@ export function versionsForStorage(versions = [], options = {}) {
 }
 
 /**
- * Patch para restaurar uma versão no canvas. Devolve null se a versão não for
- * válida. Quem chama aplica o patch pelo estado do app, não pelo localStorage.
+ * Patch to restore a version in the canvas. Returns null if the version is not
+ * valid. The caller applies the patch through app state, not through localStorage.
  */
 export function restoreFromVersion(version) {
   if (!isValidVersion(version)) return null;

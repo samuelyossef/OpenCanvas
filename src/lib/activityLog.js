@@ -1,7 +1,7 @@
 /**
- * Registro de eventos do app para diagnóstico (chamadas de modelo, fallbacks, anexos, Canvas).
+ * App event log for diagnostics (model calls, fallbacks, attachments, Canvas).
  *
- * Fica só no navegador: memória + localStorage, com no máximo LOG_LIMIT eventos (os mais antigos saem primeiro).
+ * Stays in the browser only: memory + localStorage, with at most LOG_LIMIT events (the oldest leave first).
  *
  * Privacidade, por construção:
  * - nunca recebe nem guarda chaves de API, cabeçalhos Authorization nem texto de mensagens;
@@ -25,7 +25,7 @@ const MAX_ITEMS = 20;
 
 // Campos cujo valor é sempre um segredo.
 const SECRET_KEY = /api[-_ ]?key|apikey|authorization|secret|password|senha|cookie|bearer|chave|auth[-_]?token|access[-_]?token|refresh[-_]?token|^token$/i;
-// Campos que carregam conteúdo do usuário, do modelo ou dados binários.
+// Fields that carry user content, model content, or binary data.
 const CONTENT_KEYS = new Set([
   "content", "contents", "parts", "text", "prompt", "messages", "history", "body", "input",
   "input_references", "inputReferences", "systemInstruction", "system", "instruction", "instructions",
@@ -57,7 +57,7 @@ function getStorage() {
   }
 }
 
-/** Troca o armazenamento (usado pelos testes). Passe null para ficar só na memória. */
+/** Swaps the storage (used by the tests). Pass null to stay in memory only. */
 export function setLogStorage(storage) {
   storageOverride = storage;
   events = null;
@@ -70,7 +70,7 @@ export function maskString(value) {
   return text.length > MAX_STRING ? `${text.slice(0, MAX_STRING)}…` : text;
 }
 
-/** Copia um valor para o registro: mascara segredos, omite conteúdo e limita tamanho e profundidade. */
+/** Copies a value into the log: masks secrets, omits content, and limits size and depth. */
 export function sanitizeValue(value, depth = 0) {
   if (value === null || value === undefined) return value;
   if (typeof value === "string") return maskString(value);
@@ -136,12 +136,12 @@ function saveEvents() {
   try {
     storage.setItem(LOG_STORAGE_KEY, JSON.stringify(events));
   } catch {
-    // Cota cheia: descarta a metade mais antiga e tenta uma vez.
+    // Quota full: drops the older half and tries once.
     try {
       events = events.slice(Math.floor(events.length / 2));
       storage.setItem(LOG_STORAGE_KEY, JSON.stringify(events));
     } catch {
-      /* sem armazenamento disponível: segue só na memória */
+      /* no storage available: keeps going in memory only */
     }
   }
 }
@@ -151,7 +151,7 @@ function notify() {
     try {
       listener();
     } catch {
-      /* um ouvinte com erro não pode quebrar o app */
+      /* a listener that throws must not break the app */
     }
   }
 }
@@ -169,18 +169,18 @@ export function isLogEnabled() {
   return value;
 }
 
-/** Liga ou desliga o registro. Desligar não apaga o que já foi gravado. */
+/** Turns logging on or off. Turning it off does not erase what was already recorded. */
 export function setLogEnabled(enabled) {
   enabledCache = Boolean(enabled);
   try {
     getStorage()?.setItem(LOG_ENABLED_KEY, enabledCache ? "1" : "0");
   } catch {
-    /* sem armazenamento: vale só nesta sessão */
+    /* no storage: applies to this session only */
   }
   notify();
 }
 
-/** Registra um evento. Nunca lança erro: falha de log não pode derrubar uma chamada de modelo. */
+/** Records an event. Never throws: a logging failure must not break a model call. */
 export function logEvent({ level = "info", category = "app", message = "", details } = {}) {
   if (!isLogEnabled()) return null;
   try {
@@ -207,7 +207,7 @@ export function logEvent({ level = "info", category = "app", message = "", detai
   }
 }
 
-/** Eventos do mais recente para o mais antigo. */
+/** Events from newest to oldest. */
 export function getLogEvents() {
   return [...loadEvents()].reverse();
 }
@@ -218,13 +218,13 @@ export function clearLogEvents() {
   notify();
 }
 
-/** Assina mudanças no registro (para a tela atualizar ao vivo). Devolve a função para cancelar. */
+/** Subscribes to log changes (so the screen updates live). Returns the function to unsubscribe. */
 export function subscribeLogs(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-/** Filtra por nível, categoria e texto (mensagem e detalhes). `all` ou vazio não filtra. */
+/** Filters by level, category, and text (message and details). `all` or empty does not filter. */
 export function filterLogEvents(list, { level = "all", category = "all", query = "" } = {}) {
   const needle = String(query || "").trim().toLowerCase();
   return list.filter((event) => {
@@ -253,7 +253,7 @@ export function formatLogsAsJson(list) {
   );
 }
 
-/** Nome de arquivo com data e hora, por exemplo espaco-branco-logs-20261216-101500.json. */
+/** File name with date and time, for example espaco-branco-logs-20261216-101500.json. */
 export function logFileName(extension) {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
@@ -261,7 +261,7 @@ export function logFileName(extension) {
   return `espaco-branco-logs-${stamp}.${extension}`;
 }
 
-/** Registra uma falha (ou cancelamento) de uma operação, com tempo decorrido e status HTTP quando houver. */
+/** Records a failure (or cancellation) of an operation, with elapsed time and HTTP status when available. */
 export function logFailure(category, label, err, startedAt, details = {}) {
   const cancelled = err?.name === "AbortError";
   logEvent({
@@ -272,7 +272,7 @@ export function logFailure(category, label, err, startedAt, details = {}) {
   });
 }
 
-/** Envolve uma operação: registra início, conclusão (com duração) ou falha. */
+/** Wraps an operation: records its start, completion (with duration), or failure. */
 export async function traced(category, label, run, details = {}) {
   const startedAt = nowMark();
   logEvent({ category, message: `${label} iniciado`, details });

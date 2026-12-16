@@ -1,9 +1,9 @@
-// Helpers puros da Decisions API do OpenRouter. Sem imports de navegador: rodam no node.
+// Pure helpers for the OpenRouter Decisions API. No browser imports: they run in Node.
 import { MAX_FALLBACKS } from "./openrouterRouting.js";
 
 /**
- * Converte os blocos montados para a Decisions API do Gemini (`input`) em `state` do OpenRouter.
- * Um único bloco de texto vira string; texto com anexos vira lista de partes.
+ * Converts the blocks built for the Gemini Decisions API (`input`) into OpenRouter `state`.
+ * A single text block becomes a string; text with attachments becomes a list of parts.
  */
 export function toDecisionsState(inputBlocks) {
   const blocks = Array.isArray(inputBlocks) ? inputBlocks : [];
@@ -45,12 +45,12 @@ export function toDecisionsQuestions(questions) {
   );
 }
 
-/** Modelos na ordem de tentativa: principal primeiro, fallbacks depois, sem repetir e no máximo 1 + MAX_FALLBACKS. */
+/** Models in attempt order: primary first, then fallbacks, no repeats, at most 1 + MAX_FALLBACKS. */
 export function decisionCandidates(model, fallbacks = []) {
   return [...new Set([model, ...fallbacks].filter(Boolean))].slice(0, 1 + MAX_FALLBACKS);
 }
 
-// Status HTTP que autorizam tentar o próximo modelo (limites, conflitos e erros de servidor).
+// HTTP statuses that allow trying the next model (rate limits, conflicts, and server errors).
 const RETRYABLE_STATUS = new Set([400, 402, 403, 404, 408, 409, 413, 422, 429]);
 
 export function isRetryableDecisionStatus(status) {

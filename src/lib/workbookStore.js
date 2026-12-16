@@ -1,5 +1,5 @@
-// Guarda, só neste navegador, os bytes de uma planilha aberta no Canvas (IndexedDB).
-// O localStorage não serve: um .xlsx de alguns MB estoura a cota dele.
+// Stores, only in this browser, the bytes of a spreadsheet opened in the Canvas (IndexedDB).
+// localStorage is not suitable: a .xlsx of a few MB exceeds its quota.
 
 const DB_NAME = "espaco-branco-workbooks";
 const STORE_NAME = "workbooks";
@@ -32,17 +32,17 @@ async function runRequest(mode, buildRequest) {
   });
 }
 
-/** Grava (ou substitui) os bytes da planilha com este id. */
+/** Writes (or replaces) the spreadsheet bytes with this id. */
 export function saveWorkbookBytes(id, bytes) {
   return runRequest("readwrite", (store) => store.put(bytes, id));
 }
 
-/** Lê os bytes da planilha. Resolve com undefined quando não existe. */
+/** Reads the spreadsheet bytes. Resolves with undefined when it does not exist. */
 export function getWorkbookBytes(id) {
   return runRequest("readonly", (store) => store.get(id));
 }
 
-/** Baixa os bytes como arquivo. Usado pelo botão de exportar. */
+/** Downloads the bytes as a file. Used by the export button. */
 export function downloadWorkbookBytes(bytes, fileName, mimeType) {
   const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
   const link = document.createElement("a");

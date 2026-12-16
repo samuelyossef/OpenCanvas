@@ -1,10 +1,10 @@
-// Decide quando um pedido vira geração de imagem (Nano Banana) ou resposta no chat.
+// Decides when a request becomes image generation (Nano Banana) or a chat reply.
 // Gráficos, tabelas e visualizações de números são elementos do chat (DataChartBlockView
-// e DataTableBlockView), nunca imagem. Imagem só quando o usuário pede imagem, ilustração,
+// and DataTableBlockView), never an image. An image only when the user asks for an image, illustration,
 // foto ou arte, ou aciona o botão Imagem.
 
-// Pedidos de dados visuais: gráfico (de pizza, barras, linha etc. entram por "gráfico"), tabela,
-// diagrama de dados, planilha. "pizza" e "barras" sozinhos não contam: "desenhe uma pizza" é imagem.
+// Visual data requests: chart (pie, bar, line, etc. come in via "gráfico"), table,
+// data diagram, spreadsheet. "pizza" and "barras" alone do not count: "desenhe uma pizza" is an image.
 const DATA_VISUAL_REQUEST =
   /\b(gr[aá]fico|gr[aá]ficos|grafico|graficos|chart|charts|tabela|tabelas|diagrama de dados|visualiza[cç][aã]o de (dados|n[uú]meros)|planilha|em (barras|pizza|linhas?|[aá]rea)|(barras|pizza) com (dados|valores|n[uú]meros))\b/i;
 
@@ -12,26 +12,26 @@ const DATA_VISUAL_REQUEST =
 const EXPLICIT_IMAGE_REQUEST =
   /\b(imagem|imagens|ilustra[cç][aã]o|ilustra\w*|foto|fotos|fotografia|arte|pintura|retrato|logo|quadro)\b/i;
 
-// Verbos de criação de imagem já usados pelo app. "desenhe" sozinho não basta: "desenhe um gráfico" é gráfico.
+// Image-creation verbs already used by the app. "desenhe" alone is not enough: "desenhe um gráfico" is a chart.
 const LOCAL_IMAGE_VERBS =
   /\b(gere uma imagem|crie uma imagem|desenhe|ilustre|fa[cç]a uma foto|gera uma imagem|(crie|crio|gere|fa[cç]a|faz) uma ilustra[cç][aã]o)\b/i;
 
-/** Pedido sobre dados que se responde com gráfico ou tabela do chat. */
+/** Request about data answered with a chart or table in the chat. */
 export function isDataVisualRequest(text = "") {
   return DATA_VISUAL_REQUEST.test(String(text || ""));
 }
 
-/** Pedido que claramente quer uma imagem, mesmo que também cite dados. */
+/** Request that clearly wants an image, even if it also mentions data. */
 export function isExplicitImageRequest(text = "") {
   return EXPLICIT_IMAGE_REQUEST.test(String(text || ""));
 }
 
 /**
- * Regra final de roteamento para imagem.
+ * Final routing rule for images.
  * - Botão Imagem sempre gera imagem.
- * - Pedido de gráfico/tabela sem palavras de imagem fica no chat, mesmo que a
+ * - A chart/table request without image words stays in the chat, even if the
  *   Decisions API ou um verbo como "desenhe" sugira imagem.
- * - Caso contrário, segue a Decisions (intent image com confiança) ou as regras locais.
+ * - Otherwise, follows Decisions (intent image with confidence) or the local rules.
  */
 export function shouldGenerateImage({
   promptText = "",

@@ -1,5 +1,5 @@
-// Instruções personalizadas do usuário: regras permanentes (ex.: "Sempre me chame de Sam no início de cada resposta").
-// Ficam só no localStorage do navegador e entram como instrução de sistema nas chamadas de modelo.
+// User custom instructions: permanent rules (e.g., "Always call me Sam at the start of every reply").
+// Stored only in the browser's localStorage and sent as a system instruction in model calls.
 export const USER_INSTRUCTIONS_MAX_LENGTH = 2000;
 
 const KEYS = {
@@ -41,8 +41,8 @@ export function setUserInstructionsEnabled(on) {
 }
 
 /**
- * Parte de sistema com as instruções do usuário, ou null quando estão desligadas ou vazias.
- * Vem depois das regras do app: o texto não pode sobrepor segurança nem o formato de saída exigido.
+ * System part with the user's instructions, or null when they are off or empty.
+ * Comes after the app rules: the text cannot override safety or the required output format.
  */
 export function buildUserInstructionsPart(
   text = getUserInstructions(),
@@ -59,7 +59,7 @@ export function buildUserInstructionsPart(
   };
 }
 
-/** Acrescenta as instruções do usuário ao final de uma lista de partes de sistema. */
+/** Appends the user's instructions to the end of a list of system parts. */
 export function withUserInstructions(systemParts, part = buildUserInstructionsPart()) {
   return part ? [...systemParts, part] : [...systemParts];
 }

@@ -1,5 +1,5 @@
 // OpenRouter como provedor de texto. Recebe o payload no formato Gemini e devolve a resposta
-// nesse mesmo formato, para o chat, o Canvas e o loop MCP continuarem iguais.
+// in this same format, so chat, Canvas and the MCP loop keep working unchanged.
 import { getOpenRouterApiKey } from "../config/apiKey.js";
 import { logEvent } from "../lib/activityLog.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
@@ -17,7 +17,7 @@ export const WEB_SEARCH_TOOL = {
 const URL_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 const URL_DECISIONS = "https://openrouter.ai/api/v1/decisions";
 
-/** O Gemini usa tipos em maiúsculas ("OBJECT"); o JSON Schema usa minúsculas. */
+/** Gemini uses uppercase types ("OBJECT"); JSON Schema uses lowercase. */
 function toJsonSchema(schema) {
   if (!schema || typeof schema !== "object") return schema;
   const out = { ...schema };
@@ -55,7 +55,7 @@ function toMessages({ systemInstruction, contents = [] }) {
       messages.push({ role: "assistant", ...raw });
       pendingIds = (raw.tool_calls || []).map((c) => c.id);
     } else if (parts.some((p) => p.functionResponse)) {
-      // As respostas seguem a mesma ordem das chamadas.
+      // Responses follow the same order as the calls.
       parts.forEach((p, i) =>
         messages.push({
           role: "tool",
@@ -73,8 +73,8 @@ function toMessages({ systemInstruction, contents = [] }) {
 }
 
 /**
- * Corpo de Chat Completions. `opts.fallbacks` e `opts.routing` vêm das preferências da função.
- * Sem fallbacks, a requisição usa só `model`; com fallbacks, envia `models` com IDs únicos.
+ * Chat Completions body. `opts.fallbacks` and `opts.routing` come from the function's preferences.
+ * Without fallbacks, the request uses only `model`; with fallbacks, it sends `models` with unique IDs.
  */
 export function toOpenRouterBody(payload, model, opts = {}) {
   const { generationConfig: config = {}, tools = [] } = payload;
@@ -92,7 +92,7 @@ export function toOpenRouterBody(payload, model, opts = {}) {
       function: { name: f.name, description: f.description, parameters: toJsonSchema(f.parameters) },
     }));
   }
-  // Busca na web pelo caminho atual do OpenRouter, com custo separado do modelo.
+  // Web search through the current OpenRouter path, billed separately from the model.
   if (tools.some((t) => t.google_search)) {
     body.tools = [...(body.tools || []), WEB_SEARCH_TOOL];
   }
@@ -119,7 +119,7 @@ export function fromOpenRouter(json) {
     try {
       args = JSON.parse(call.function.arguments || "{}");
     } catch {
-      // argumentos malformados: a ferramenta responde com erro próprio
+      // malformed arguments: the tool responds with its own error
     }
     parts.push({ functionCall: { name: call.function.name, args } });
   }
@@ -220,14 +220,14 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
   return compatible;
 }
 
-/** Linha do chat para cada falha elegível: qual modelo falhou, por quê e para onde o app foi. */
+/** Chat line for each eligible failure: which model failed, why, and where the app went next. */
 function routeLabel({ modelId, status, nextCandidate }) {
   const why = Number.isFinite(status) ? String(status) : "falha de rede ou resposta inválida";
   const next = nextCandidate ? `passou para ${nextCandidate}` : "não há mais modelos na lista";
   return `Tentou ${modelId} (${why}), ${next}`;
 }
 
-/** Retry-After do OpenRouter, em segundos, limitado a 3 s: pausa curta antes do próximo candidato. */
+/** OpenRouter Retry-After, in seconds, capped at 3 s: a short pause before the next candidate. */
 const MAX_RETRY_AFTER_MS = 3000;
 const DEFAULT_429_PAUSE_MS = 1000;
 function retryAfterMsFrom(res) {
@@ -252,12 +252,12 @@ export function mergeSystemIntoUser(body) {
   return { ...body, messages };
 }
 
-/** Modelos que recusam instrução de sistema, identificados pelo ID. */
+/** Models that reject system instructions, identified by ID. */
 export function rejectsSystemRole(modelId) {
   return /gemma/i.test(String(modelId || ""));
 }
 
-/** Corpo sem os campos que um 400 costuma recusar: reasoning e require_parameters/max_price. */
+/** Body without the fields a 400 often rejects: reasoning and require_parameters/max_price. */
 function leanChatBody(body) {
   const { reasoning: _reasoning, ...rest } = body;
   if (rest.provider) {
@@ -268,7 +268,7 @@ function leanChatBody(body) {
 }
 
 /** Mesmo contrato de um fetch do generateContent: devolve um Response no formato Gemini. */
-/** Registra no log a mesma tentativa que o chat mostra (evento de onAttempt do runner de fallback). */
+/** Logs the same attempt the chat shows (onAttempt event of the fallback runner). */
 function logFallbackAttempt(category, { modelId, status, nextCandidate }) {
   const motivo = status ? `(${status})` : "(sem resposta)";
   logEvent({
@@ -283,11 +283,11 @@ function logFallbackAttempt(category, { modelId, status, nextCandidate }) {
 
 export async function openRouterGenerate(payload, model, signal, opts = {}) {
   const modelIds = await resolveCompatibleModels(payload, model, opts, signal);
-  // Uma requisição por modelo, na ordem da lista: sem `models`, para não haver dupla tentativa
-  // (o provedor não repete os fallbacks que o app já tenta).
-  // Depois de um 400, os pedidos seguintes saem sem os campos que o provedor recusou.
+  // One request per model, in list order: without `models`, so there is no double attempt
+  // (the provider does not repeat the fallbacks the app already tries).
+  // After a 400, the following requests go out without the fields the provider rejected.
   let lean = false;
-  // Depois de um 400 que cita instrução/sistema, a instrução vai no turno do usuário.
+  // After a 400 that cites instructions/system, the instruction goes in the user turn.
   let mergeSystem = false;
   const sendChat = async (modelId, fallbacks, useLean) => {
     const fullBody = toOpenRouterBody(payload, modelId, { ...opts, fallbacks });
@@ -310,7 +310,7 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
       try {
         detail = JSON.parse(text)?.error?.message || "";
       } catch {
-        /* corpo não é JSON */
+        /* body is not JSON */
       }
       const error = new Error(detail ? `OpenRouter (${res.status}): ${detail}` : `OpenRouter respondeu ${res.status}.`);
       error.status = res.status;
@@ -320,7 +320,7 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
       throw error;
     }
     const json = await res.json();
-    // O OpenRouter também devolve erros com HTTP 200.
+    // OpenRouter also returns errors with HTTP 200.
     const responseError = json.error || json.choices?.[0]?.error;
     if (responseError) {
       const code = Number(responseError?.code);
@@ -348,7 +348,7 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
         } catch (error) {
           if (error?.status !== 400) throw error;
           // 400 pode vir da forma do corpo (models, reasoning, require_parameters). Repete o mesmo
-          // modelo uma vez sem esses campos; se ainda falhar, o runner avança para o próximo.
+          // model once without those fields; if it still fails, the runner moves to the next one.
           lean = true;
           if (/instruc|system|developer|sistema/i.test(error.message || "")) mergeSystem = true;
           return sendChat(modelId, [], true);
@@ -358,7 +358,7 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
     return result;
   } catch (error) {
     if (error.response) {
-      // O modelo que falhou por último vai no cabeçalho, para a mensagem dizer qual foi.
+      // The model that failed last goes in the header, so the message can say which one it was.
       const text = await error.response.text().catch(() => "");
       const headers = { "Content-Type": "application/json" };
       if (error.modelId) headers["x-openrouter-model"] = error.modelId;
@@ -368,14 +368,14 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
   }
 }
 
-/** Erro do OpenRouter com a mensagem real (autenticação, crédito, privacidade, incompatibilidade). */
+/** OpenRouter error with the real message (authentication, credits, privacy, incompatibility). */
 async function openRouterError(res) {
   let message = `OpenRouter respondeu ${res.status}.`;
   try {
     const json = await res.json();
     if (json?.error?.message) message = `OpenRouter (${res.status}): ${json.error.message}`;
   } catch {
-    /* corpo não é JSON */
+    /* body is not JSON */
   }
   const error = new Error(message);
   error.status = res.status;
@@ -394,8 +394,8 @@ function providerFor(routing) {
 }
 
 /**
- * Imagem em POST /api/v1/images. Sem referências é geração; com referências é edição, e o modelo
- * precisa declarar suporte a input_references. Nunca cai silenciosamente para um modelo só-texto.
+ * Image via POST /api/v1/images. Without references it is generation; with references it is editing, and the model
+ * must declare input_references support. It never silently falls back to a text-only model.
  */
 const IMAGE_URL = "https://openrouter.ai/api/v1/images";
 const IMAGE_CATALOG_ERROR =
@@ -408,7 +408,7 @@ function bytesToBase64(bytes) {
   return btoa(binary);
 }
 
-/** Baixa a imagem devolvida por URL, sem a chave OpenRouter, e a converte em data URL. */
+/** Downloads the image returned by URL, without the OpenRouter key, and converts it to a data URL. */
 async function downloadImage(url, { fetchImpl, signal, fallbackMediaType }) {
   let res;
   try {
@@ -431,9 +431,9 @@ async function downloadImage(url, { fetchImpl, signal, fallbackMediaType }) {
 }
 
 /**
- * Imagem em POST /api/v1/images (geração ou edição). Com referências, só entram modelos que o
- * catálogo confirma com entrada de imagem; sem catálogo, a edição falha antes de qualquer envio.
- * Fallbacks passam pelo runner de modelos. Devolve { dataUrl, mediaType, model } com o modelo usado.
+ * Image via POST /api/v1/images (generation or editing). With references, only models that the
+ * catalog confirms accept image input; without a catalog, editing fails before anything is sent.
+ * Fallbacks go through the model runner. Returns { dataUrl, mediaType, model } with the model used.
  */
 export async function openRouterImage({
   model,
@@ -504,7 +504,7 @@ export async function openRouterImage({
   return { ...result, model: usedModel };
 }
 
-/** Empacota PCM 16-bit mono em WAV para o navegador tocar. */
+/** Wraps 16-bit mono PCM in WAV so the browser can play it. */
 export function pcmToWav(pcm, sampleRate = 24000) {
   const header = new DataView(new ArrayBuffer(44));
   const write = (offset, text) => [...text].forEach((c, i) => header.setUint8(offset + i, c.charCodeAt(0)));
@@ -548,7 +548,7 @@ export async function openRouterSpeech({ model, input, voice, responseFormat = "
 
 /**
  * Decisions em POST /api/v1/decisions. A rota aceita um `model`, então os fallbacks são
- * tentados aqui, na ordem. 401 e cancelamento interrompem; falha de todos devolve o último erro.
+ * attempted here, in order. 401 and cancellation stop the chain; if all fail, the last error is returned.
  */
 export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing, signal }) {
   if (!model) throw new Error("Escolha um modelo de decisions nas Configurações.");

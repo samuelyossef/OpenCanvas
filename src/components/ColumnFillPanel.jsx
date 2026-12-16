@@ -7,8 +7,8 @@ import { addColumn, createPlan, evaluateCell, findTable } from "../services/colu
 import { openRouterDecisions } from "../services/openrouter";
 
 /**
- * Painel para preencher uma coluna nova do Canvas (tabela Markdown) com a Decisions API do OpenRouter.
- * A avaliação roda linha a linha; o Canvas só muda quando a pessoa clica em "Aplicar ao Canvas".
+ * Panel to fill a new Canvas column (Markdown table) using the OpenRouter Decisions API.
+ * Evaluation runs row by row; the Canvas only changes when the user clicks "Apply to Canvas".
  */
 export default function ColumnFillPanel({ content, onApply, onClose }) {
   const table = useMemo(() => findTable(content), [content]);

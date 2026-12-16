@@ -23,12 +23,12 @@ const PROVIDER_TABS = [
 ];
 
 /**
- * Página de Configurações com modelos e roteamento, em duas abas: Gemini e OpenRouter.
- * Cada aba tem a sua chave e as suas opções. Os campos são editáveis e salvam na hora.
+ * Settings page with models and routing, in two tabs: Gemini and OpenRouter.
+ * Each tab has its own key and options. Fields are editable and save immediately.
  */
 export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
   const [provider, setProvider] = useState(initialProvider);
-  // Só um provedor fica ativo: é ele que o chat, o Canvas e as demais funções usam.
+  // Only one provider is active: it is the one that chat, Canvas and the other functions use.
   const [activeProvider, setActiveProviderState] = useState(getActiveProvider());
   const chooseActive = (id) => {
     setActiveProvider(id);
@@ -37,11 +37,11 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
   const [chatModel, setChatModel] = useState(getDefaultChatModel());
   const [imageModel, setImageModel] = useState(getDefaultImageModel());
   const [decisions, setDecisions] = useState(isDecisionsEnabled());
-  // As chaves vivem no localStorage; este contador avisa o catálogo do OpenRouter ao salvar.
+  // Keys live in localStorage; this counter tells the OpenRouter catalog to reload on save.
   const [keyVersion, setKeyVersion] = useState(0);
   const refreshKeys = () => setKeyVersion((version) => version + 1);
 
-  // "Auto" já existe no catálogo; reescrever o nome evita uma opção duplicada.
+  // "Auto" already exists in the catalog; rewriting the name avoids a duplicate option.
   const chatOptions = CHAT_MODELS.map((m) =>
     m.id === "Auto" ? { ...m, name: "Auto · escolhe a cada pedido" } : m
   );
