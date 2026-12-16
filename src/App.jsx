@@ -69,7 +69,7 @@ import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, STORAGE_KEYS } from "./config/constants";
-import { ToastContainer, ToastToneIcon, soundEngine, useToasts } from "./lib/notifications";
+import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import {
   NOT_APPLICABLE_NOTIFICATIONS,
   NOTIFICATION_CATEGORIES,
@@ -82,6 +82,9 @@ import {
 import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from "./config/modelPrefs";
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { hasCanvasTables } from "./lib/canvasSpreadsheet";
+import { extractFileText } from "./lib/fileExtraction";
+import { isWorkbookFile, workbookTitleFromName } from "./lib/canvasWorkbook";
+import { saveWorkbookBytes } from "./lib/workbookStore";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_SERVERS } from "./mcp/googleMcp";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
@@ -813,6 +816,39 @@ export function App() {
     [updateChatById]
   );
 
+  // Planilha anexada abre no Canvas com o arquivo original (abas, mesclagens, formatos).
+  const openWorkbookFromUpload = useCallback(
+    async (file, chatId) => {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const workbookId = `wb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        await saveWorkbookBytes(workbookId, bytes);
+        // Texto de apoio (abas em CSV) para copiar, exportar em texto e para as ações do Canvas.
+        const { text } = await extractFileText(file);
+        updateChatById(chatId, {
+          canvasData: {
+            title: workbookTitleFromName(file.name),
+            content: text,
+            mode: "workbook",
+            workbookId,
+            workbookName: file.name,
+            isResearchArtifact: false,
+            sources: [],
+          },
+        });
+        setCanvasTab("preview");
+        setCanvasOpen(true);
+      } catch {
+        toastStore.add({
+          text: `Não consegui abrir "${file.name}" no Canvas. O texto segue para a conversa.`,
+          tone: "error",
+          duration: 6000,
+        });
+      }
+    },
+    [updateChatById]
+  );
+
   const handleRunCanvasQuickAction = useCallback(
     async (actionItem) => {
       const currentChat = latestChatRef.current;
@@ -1007,6 +1043,12 @@ export function App() {
               : prev.title,
           messages: [...(prev.messages || []), userMessage],
         }));
+      }
+
+      // Só no envio novo: nova tentativa não reabre a planilha e não apaga edições do Canvas.
+      if (!userMsgId) {
+        const workbookFile = files.find(isWorkbookFile);
+        if (workbookFile) await openWorkbookFromUpload(workbookFile, targetChatId);
       }
 
       // Última tentativa de imagem no Gemini: guarda o pedido para oferecer nova tentativa pelo OpenRouter.
@@ -1209,7 +1251,7 @@ export function App() {
         abortControllerRef.current = null;
       }
     },
-    [updateChatById, requestToolApproval, addNotification]
+    [updateChatById, requestToolApproval, addNotification, openWorkbookFromUpload]
   );
 
   const handleSendMainMessage = useCallback(
@@ -1480,8 +1522,12 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
   const spreadsheetEditable =
     canvasTab === "editor" && canvasEditorView === "sheet";
 
+  const isWorkbookCanvas =
+    activeChat?.canvasData?.mode === "workbook" && Boolean(activeChat?.canvasData?.workbookId);
+
   const isSpreadsheetCanvas =
-    hasSpreadsheetTables && (canvasTab === "preview" || spreadsheetEditable);
+    isWorkbookCanvas ||
+    (hasSpreadsheetTables && (canvasTab === "preview" || spreadsheetEditable));
 
   const canvasWordCount = useMemo(() => {
     const raw = activeChat?.canvasData?.content?.trim();
@@ -2015,6 +2061,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     <Eye className="size-3.5" />
                     Preview
                   </button>
+                  {!isWorkbookCanvas && (
                   <button
                     type="button"
                     onClick={() => setCanvasTab("editor")}
@@ -2028,6 +2075,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     <PenLine className="size-3.5" />
                     Editor
                   </button>
+                  )}
                 </div>
 
                 {canvasTab === "editor" && hasSpreadsheetTables && (

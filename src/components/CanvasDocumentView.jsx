@@ -68,6 +68,7 @@ import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
 
 const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
+const CanvasWorkbookView = lazy(() => import("./CanvasWorkbookView"));
 
 export const CanvasDocumentView = memo(function CanvasDocumentView({
   canvasChatId,
@@ -91,6 +92,25 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
         {canvasData.title && (
           <p className="mt-3 text-center text-xs text-neutral-500">{canvasData.title}</p>
         )}
+      </div>
+    );
+  }
+
+  if (canvasData?.mode === "workbook" && canvasData?.workbookId) {
+    return (
+      <div className="h-full min-h-0 w-full">
+        <Suspense
+          fallback={
+            <div className="grid h-full place-items-center text-sm text-neutral-400">
+              Carregando planilha…
+            </div>
+          }
+        >
+          <CanvasWorkbookView
+            workbookId={canvasData.workbookId}
+            title={canvasData.title || "Planilha"}
+          />
+        </Suspense>
       </div>
     );
   }
