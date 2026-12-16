@@ -101,7 +101,7 @@ const DECISION_QUESTIONS = {
     criteria: {
       chat: "General conversation, Q&A, explanation, or troubleshooting.",
       document: "Writing or editing a poem, article, essay, report, email, or creative text.",
-      image: "Generating, drawing, illustrating, or visually editing an image.",
+      image: "Generating, drawing, illustrating, or visually editing a picture, illustration, photo or artwork. Charts, tables, and data visualizations are NOT images: they belong to chat.",
       workspace: "Interacting with Google Drive, Gmail, Calendar, Docs, or Sheets.",
     },
   },
