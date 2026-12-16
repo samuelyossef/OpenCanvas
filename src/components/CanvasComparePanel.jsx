@@ -7,6 +7,7 @@ import React, {
 import { versionsForStorage, addVersion, findVersion, totalChars } from "../lib/canvasVersions";
 import { diffLines, summarizeDiff } from "../lib/textDiff";
 import { toastStore } from "../lib/notifications";
+import { STORAGE_KEYS } from "../config/constants";
 
 const MAX_VISUAL_DIFF_LINES = 20;
 
@@ -22,7 +23,7 @@ export default function CanvasComparePanel({ chatId }) {
     if (!chatId) return;
 
     // Load chats from localStorage
-    const storedChats = JSON.parse(localStorage.getItem("chats") || "[]");
+    const storedChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.chats) || "[]");
     setChats(storedChats);
   }, [chatId]);
 
@@ -41,40 +42,38 @@ export default function CanvasComparePanel({ chatId }) {
       };
 
       // Update chats with new snapshot
-      setChats((prev) => {
-        const newChats = [...prev];
-        const chatIndex = newChats.findIndex((c) => c.id === chatId);
-        if (chatIndex === -1) {
-          // New chat
-          newChats.push({
-            id: chatId,
-            title: "Untitled",
-            canvasData: snapshot,
-            messages: [],
-            archived: false,
-            updatedAt: Date.now(),
-          });
-        } else {
-          // Update existing chat
-          newChats[chatIndex] = {
-            ...newChats[chatIndex],
-            canvasData: snapshot,
-            updatedAt: Date.now(),
-          };
-        }
-        return newChats;
-      });
+      const newChats = [...chats];
+      const chatIndex = newChats.findIndex((c) => c.id === chatId);
+      if (chatIndex === -1) {
+        // New chat
+        newChats.push({
+          id: chatId,
+          title: "Untitled",
+          canvasData: snapshot,
+          messages: [],
+          archived: false,
+          updatedAt: Date.now(),
+        });
+      } else {
+        // Update existing chat
+        newChats[chatIndex] = {
+          ...newChats[chatIndex],
+          canvasData: snapshot,
+          updatedAt: Date.now(),
+        };
+      }
+      setChats(newChats);
 
       // Save to localStorage
-      localStorage.setItem("chats", JSON.stringify(newChats));
+      localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(newChats));
     },
-    [chatId]
+    [chatId, chats]
   );
 
   // Load chats again after canvas updates
   useEffect(() => {
     if (chatId) {
-      const storedChats = JSON.parse(localStorage.getItem("chats") || "[]");
+      const storedChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.chats) || "[]");
       setChats(storedChats);
     }
   }, []);
@@ -253,7 +252,7 @@ export default function CanvasComparePanel({ chatId }) {
 
           <div className="mt-3">
             <p className="text-sm text-gray-600">
-              Resumo: {summary.same} iguais, {summary.added} adicionadas, {summary.removed} removidas
+              Resumo: {comparisonResult.summary.same} iguais, {comparisonResult.summary.added} adicionadas, {comparisonResult.summary.removed} removidas
             </p>
           </div>
         </div>
