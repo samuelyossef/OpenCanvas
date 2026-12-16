@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchCatalog,
+  formatContextWindow,
   formatModelPrice,
   isChatCompatible,
   searchModels,
@@ -388,6 +389,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
             {results.slice(0, 50).map((m) => {
               const added = m.id === fn.model || fn.fallbacks.includes(m.id);
               const price = formatModelPrice(m.pricing);
+              const context = formatContextWindow(m.contextLength);
               return (
                 <li
                   key={m.id}
@@ -398,6 +400,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                     <span className="block truncate text-[11px] text-neutral-400">
                       {m.id}
                       {price ? ` · ${price}` : ""}
+                      {context ? ` · ${context}` : ""}
                     </span>
                   </span>
                   <button
