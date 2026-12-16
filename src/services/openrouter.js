@@ -4,7 +4,7 @@ import { getOpenRouterApiKey } from "../config/apiKey.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
 import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
 import { DEFAULT_ROUTING } from "../config/openrouterPrefs.js";
-import { fetchCatalog } from "./openrouterCatalog.js";
+import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog.js";
 
 // Limites da busca na web (openrouter:web_search): até 3 buscas e 5 resultados por pedido.
 export const WEB_SEARCH_TOOL = {
@@ -294,26 +294,110 @@ function providerFor(routing) {
  * Imagem em POST /api/v1/images. Sem referências é geração; com referências é edição, e o modelo
  * precisa declarar suporte a input_references. Nunca cai silenciosamente para um modelo só-texto.
  */
-export async function openRouterImage({ model, prompt, inputReferences = [], routing, signal }) {
+const IMAGE_URL = "https://openrouter.ai/api/v1/images";
+const IMAGE_CATALOG_ERROR =
+  "Não foi possível verificar o catálogo de imagens do OpenRouter, então as referências não foram enviadas. Tente de novo ou escolha outro modelo.";
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return btoa(binary);
+}
+
+/** Baixa a imagem devolvida por URL, sem a chave OpenRouter, e a converte em data URL. */
+async function downloadImage(url, { fetchImpl, signal, fallbackMediaType }) {
+  let res;
+  try {
+    res = await fetchImpl(url, signal ? { signal } : {});
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    throw new Error("Não foi possível baixar a imagem gerada.");
+  }
+  if (!res.ok) throw new Error(`Não foi possível baixar a imagem gerada (${res.status}).`);
+  let bytes;
+  try {
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } catch {
+    throw new Error("Não foi possível ler os bytes da imagem gerada.");
+  }
+  if (!bytes.length) throw new Error("A imagem baixada está vazia.");
+  const headerType = String(res.headers?.get?.("content-type") || "").split(";")[0].trim();
+  const mediaType = headerType.startsWith("image/") ? headerType : fallbackMediaType;
+  return { dataUrl: `data:${mediaType};base64,${bytesToBase64(bytes)}`, mediaType };
+}
+
+/**
+ * Imagem em POST /api/v1/images (geração ou edição). Com referências, só entram modelos que o
+ * catálogo confirma com entrada de imagem; sem catálogo, a edição falha antes de qualquer envio.
+ * Fallbacks passam pelo runner de modelos. Devolve { dataUrl, mediaType, model } com o modelo usado.
+ */
+export async function openRouterImage({
+  model,
+  prompt,
+  inputReferences = [],
+  fallbacks = [],
+  catalog,
+  routing,
+  signal,
+  fetchImpl = fetch,
+}) {
   if (!model) throw new Error("Escolha um modelo de imagem nas Configurações.");
   if (inputReferences.length > 16) throw new Error("Imagens de referência: máximo de 16 por pedido.");
-  const body = { model, prompt };
+
+  let byId = null;
   if (inputReferences.length) {
-    body.input_references = inputReferences.map((url) => ({ type: "image_url", image_url: { url } }));
+    let list = catalog;
+    if (!Array.isArray(list)) {
+      try {
+        list = await fetchCatalog("image", { signal });
+      } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        throw new Error(IMAGE_CATALOG_ERROR);
+      }
+    }
+    byId = new Map(list.map((m) => [m.id, m]));
+    const primary = byId.get(model);
+    if (!primary) {
+      throw new Error(`O modelo "${model}" não está no catálogo de imagens do OpenRouter. Escolha outro em Configurações > OpenRouter > Imagem.`);
+    }
+    if (!supportsImageEdit(primary)) {
+      throw new Error(`O modelo "${model}" não aceita imagens de referência. Escolha um modelo de edição em Configurações > OpenRouter > Imagem.`);
+    }
   }
+
   const provider = providerFor(routing);
-  if (Object.keys(provider).length) body.provider = provider;
-  const res = await fetch("https://openrouter.ai/api/v1/images", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
-    body: JSON.stringify(body),
+  const { result, model: usedModel } = await runWithModelFallback({
+    modelIds: [model, ...fallbacks].filter(Boolean),
+    isCompatible: byId
+      ? (id) => {
+          const entry = byId.get(id);
+          return Boolean(entry) && supportsImageEdit(entry);
+        }
+      : undefined,
     signal,
+    request: async (modelId) => {
+      const body = { model: modelId, prompt, response_format: "b64_json" };
+      if (inputReferences.length) {
+        body.input_references = inputReferences.map((url) => ({ type: "image_url", image_url: { url } }));
+      }
+      if (Object.keys(provider).length) body.provider = provider;
+      const res = await fetchImpl(IMAGE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (!res.ok) throw await openRouterError(res);
+      const json = await res.json();
+      const item = json?.data?.[0];
+      const fallbackMediaType = item?.media_type || "image/png";
+      if (item?.b64_json) return { dataUrl: `data:${fallbackMediaType};base64,${item.b64_json}`, mediaType: fallbackMediaType };
+      if (item?.url) return downloadImage(item.url, { fetchImpl, signal, fallbackMediaType });
+      throw new Error("OpenRouter não devolveu imagem para este pedido.");
+    },
   });
-  if (!res.ok) throw await openRouterError(res);
-  const json = await res.json();
-  const item = json?.data?.[0];
-  if (!item?.b64_json) throw new Error("OpenRouter não devolveu imagem para este pedido.");
-  return { dataUrl: `data:${item.media_type || "image/png"};base64,${item.b64_json}`, mediaType: item.media_type || "image/png", model };
+  return { ...result, model: usedModel };
 }
 
 /** Empacota PCM 16-bit mono em WAV para o navegador tocar. */
