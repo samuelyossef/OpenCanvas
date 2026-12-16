@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { formatModelPrice } from "./openrouterCatalog.js";
+import { formatContextWindow, formatModelPrice } from "./openrouterCatalog.js";
 
 test("formats prompt and completion prices per million tokens", () => {
   assert.equal(
@@ -281,4 +281,12 @@ test("searchModels filtra por nome, id e descrição", () => {
   assert.deepEqual(searchModels(list, "chat").map((m) => m.id), ["acme/chat-1"]);
   assert.deepEqual(searchModels(list, "imagens").map((m) => m.id), ["acme/image-1"]);
   assert.equal(searchModels(list, "").length, 2);
+});
+
+test("formats the context window in tokens", () => {
+  assert.equal(formatContextWindow(128000), "128K tokens");
+  assert.equal(formatContextWindow(1048576), "1M tokens");
+  assert.equal(formatContextWindow(8192), "8K tokens");
+  assert.equal(formatContextWindow(null), "");
+  assert.equal(formatContextWindow(0), "");
 });
