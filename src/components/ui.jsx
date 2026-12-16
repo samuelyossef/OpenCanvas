@@ -63,6 +63,8 @@ import {
 } from "lucide-react";
 
 import { cn, parseMarkdownTableLines, parseSortableNumber, stripInlineMarkdown, tableToCsv, tableToMarkdown } from "../lib/utils";
+import { DataChartBlockView } from "./DataElements.jsx";
+import { parseChartFence } from "../lib/dataParsers.js";
 
 // 6. COMPONENTES DE UI (FORMATADOR, COMPOSER, MENSAGENS, CANVAS E PÁGINAS)
 // ============================================================================
@@ -490,11 +492,17 @@ export const FormattedText = memo(function FormattedText({ text }) {
       if (match.index > lastIndex) {
         segments.push({ type: "markdown", content: raw.slice(lastIndex, match.index) });
       }
-      segments.push({
-        type: "code",
-        language: match[1] || "texto",
-        code: match[2].replace(/\n$/, ""),
-      });
+      const lang = (match[1] || "").toLowerCase();
+      const chartConfig = parseChartFence(lang, match[2]);
+      if (chartConfig) {
+        segments.push({ type: "chart", config: chartConfig });
+      } else {
+        segments.push({
+          type: "code",
+          language: match[1] || "texto",
+          code: match[2].replace(/\n$/, ""),
+        });
+      }
       lastIndex = codeRegex.lastIndex;
     }
 
@@ -507,6 +515,9 @@ export const FormattedText = memo(function FormattedText({ text }) {
       {sections.map((seg, sIdx) => {
         if (seg.type === "code") {
           return <CodeBlockView key={sIdx} language={seg.language} code={seg.code} />;
+        }
+        if (seg.type === "chart") {
+          return <DataChartBlockView key={sIdx} config={seg.config} />;
         }
 
         return seg.content.split(/\n{2,}/).map((block, idx) => {

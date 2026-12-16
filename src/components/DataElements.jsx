@@ -707,14 +707,15 @@ export const DataChartBlockView = memo(function DataChartBlockView({ config }) {
                       const x = groupStartX + sIdx * (singleBarW + 2);
                       const y = padT + plotH - h;
                       return (
-                        <rect
+                        <motion.rect
                           key={s}
                           x={x}
-                          y={y}
                           width={singleBarW}
-                          height={Math.max(1, h)}
                           rx="3"
                           fill={CHART_PALETTE[sIdx % CHART_PALETTE.length]}
+                          initial={{ y: padT + plotH, height: 0 }}
+                          animate={{ y, height: Math.max(1, h) }}
+                          transition={{ duration: 0.6, delay: rIdx * 0.03 + sIdx * 0.02, ease: [0.22, 1, 0.36, 1] }}
                           opacity={hoverIdx === null || hoverIdx === rIdx ? 0.92 : 0.6}
                         />
                       );
@@ -741,13 +742,16 @@ export const DataChartBlockView = memo(function DataChartBlockView({ config }) {
                 return (
                   <g key={s}>
                     {chartType === "area" && <path d={areaPath} fill={color} opacity={0.14} />}
-                    <path
+                    <motion.path
                       d={linePath}
                       fill="none"
                       stroke={color}
                       strokeWidth="2.4"
                       strokeLinecap="round"
                       strokeLinejoin="round"
+                      initial={{ pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ duration: 0.9, delay: sIdx * 0.15, ease: [0.22, 1, 0.36, 1] }}
                     />
                     {points.map((pt) => (
                       <circle
@@ -766,6 +770,30 @@ export const DataChartBlockView = memo(function DataChartBlockView({ config }) {
                   </g>
                 );
               })}
+
+            {hoverIdx !== null && rows[hoverIdx] && (
+              <line
+                x1={
+                  chartType === "bar"
+                    ? padL + (hoverIdx + 0.5) * (plotW / rows.length)
+                    : rows.length === 1
+                    ? padL + plotW / 2
+                    : padL + (hoverIdx / (rows.length - 1)) * plotW
+                }
+                x2={
+                  chartType === "bar"
+                    ? padL + (hoverIdx + 0.5) * (plotW / rows.length)
+                    : rows.length === 1
+                    ? padL + plotW / 2
+                    : padL + (hoverIdx / (rows.length - 1)) * plotW
+                }
+                y1={padT}
+                y2={padT + plotH}
+                stroke="#a3a3a3"
+                strokeDasharray="3 3"
+                pointerEvents="none"
+              />
+            )}
 
             {rows.map((row, rIdx) => {
               const step = Math.max(1, Math.ceil(rows.length / 10));

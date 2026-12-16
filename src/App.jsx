@@ -1434,7 +1434,7 @@ Conteúdo atual do documento:
 ${currentCanvas.content || ""}
 """
 
-Instrução: Aplique as alterações ou criações solicitadas pelo usuário e retorne o texto completo e atualizado do documento, mantendo formatação limpa em Markdown.`;
+Instrução: Aplique as alterações ou criações solicitadas pelo usuário e retorne o texto completo e atualizado do documento, mantendo formatação limpa em Markdown. Quando o usuário pedir gráfico ou tabela de dados, inclua um bloco de código com a linguagem "chart" contendo JSON válido no formato {"type":"bar"|"line"|"area"|"pie","title":"...","xKey":"coluna de categorias","series":["coluna numérica"],"data":[{...}]}; nunca use imagem para gráfico.`;
 
         const result = await callGeminiTextAPI({
           prompt: promptText,
