@@ -1,0 +1,143 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildChartConfigFromTable,
+  extractMarkdownTables,
+  parseChartBlock,
+  parseCsvToTable,
+  parseJsonToTable,
+  parseSortableNumber,
+  parseXmlToTable,
+  splitChatContent,
+  tableToCsv,
+} from "./dataParsers.js";
+
+test("parseSortableNumber reads pt-BR and en numbers, monetary and percent values", () => {
+  assert.equal(parseSortableNumber("R$ 1.234,56"), 1234.56);
+  assert.equal(parseSortableNumber("-R$ 1.000,50"), -1000.5);
+  assert.equal(parseSortableNumber("45%"), 45);
+  assert.equal(parseSortableNumber("1.5"), 1.5);
+  assert.equal(parseSortableNumber("3.14"), 3.14);
+  assert.equal(parseSortableNumber("1.234"), 1234);
+  assert.equal(parseSortableNumber("**12**"), 12);
+  assert.equal(parseSortableNumber("1,234,567"), null);
+  assert.equal(parseSortableNumber("abc"), null);
+  assert.equal(parseSortableNumber(""), null);
+});
+
+test("splitChatContent turns a markdown table into a table segment", () => {
+  const text = "Antes\n\n| Nome | Valor |\n| --- | ---: |\n| A | 1 |\n| B | 2 |\n\nDepois";
+  const segments = splitChatContent(text);
+  assert.deepEqual(
+    segments.map((s) => s.type),
+    ["text", "table", "text"]
+  );
+  const [, table] = segments;
+  assert.deepEqual(table.table.headers, ["Nome", "Valor"]);
+  assert.deepEqual(table.table.alignments, ["left", "right"]);
+  assert.deepEqual(table.table.rows, [
+    ["A", "1"],
+    ["B", "2"],
+  ]);
+});
+
+test("tables inside ordinary code fences are not extracted", () => {
+  const text = "```\n| a | b |\n| - | - |\n| 1 | 2 |\n```";
+  assert.equal(extractMarkdownTables(text).length, 0);
+  assert.equal(splitChatContent(text)[0].type, "text");
+});
+
+test("extractMarkdownTables numbers each table", () => {
+  const text = "| a | x |\n| - | - |\n| 1 | 9 |\n\ntexto\n\n| b | y |\n| - | - |\n| 2 | 8 |";
+  const tables = extractMarkdownTables(text);
+  assert.equal(tables.length, 2);
+  assert.deepEqual([tables[0].index, tables[1].index], [1, 2]);
+  assert.equal(tables[0].csv, "a,x\n1,9");
+});
+
+test("valid chart block becomes a chart segment", () => {
+  const text = [
+    "Veja:",
+    "```chart",
+    JSON.stringify({
+      type: "line",
+      title: "Vendas",
+      xKey: "Mês",
+      series: ["Receita"],
+      data: [
+        { Mês: "Jan", Receita: 10 },
+        { Mês: "Fev", Receita: 20 },
+      ],
+    }),
+    "```",
+  ].join("\n");
+  const segments = splitChatContent(text);
+  assert.equal(segments[1].type, "chart");
+  assert.equal(segments[1].config.type, "line");
+  assert.deepEqual(segments[1].config.series, ["Receita"]);
+  assert.equal(segments[1].config.data.length, 2);
+});
+
+test("invalid chart JSON keeps the message intact as text", () => {
+  const text = "```chart\n{ isto não é json\n```\n\nFim";
+  const segments = splitChatContent(text);
+  assert.deepEqual(
+    segments.map((s) => s.type),
+    ["text", "text"]
+  );
+  assert.match(segments[0].text, /isto não é json/);
+  assert.equal(parseChartBlock("{ quebrado"), null);
+  assert.equal(parseChartBlock('{"data": []}'), null);
+  assert.equal(parseChartBlock("[1,2,3]"), null);
+});
+
+test("chart block normalizes unknown types, drops bad series and caps data", () => {
+  const data = Array.from({ length: 500 }, (_, i) => ({ k: `r${i}`, v: i }));
+  const config = parseChartBlock(JSON.stringify({ type: "radar", series: ["v", "nope", "k"], data }));
+  assert.equal(config.type, "bar");
+  assert.deepEqual(config.series, ["v"]);
+  assert.equal(config.data.length, 200);
+});
+
+test("tableToCsv protects against CSV injection but keeps negative numbers", () => {
+  const csv = tableToCsv(["A", "B"], [
+    ["=HYPERLINK(\"x\")", "-3"],
+    ["@cmd", "+5"],
+  ]);
+  assert.equal(csv.split("\n")[1], "\"'=HYPERLINK(\"\"x\"\")\",-3");
+  assert.equal(csv.split("\n")[2], "'@cmd,'+5");
+});
+
+test("CSV parser handles quoted delimiters and detects semicolons", () => {
+  const table = parseCsvToTable('Nome;Valor\n"Silva; Ana";10\nBruno;20');
+  assert.deepEqual(table.headers, ["Nome", "Valor"]);
+  assert.deepEqual(table.rows[0], ["Silva; Ana", "10"]);
+  assert.equal(parseCsvToTable("so_cabecalho"), null);
+});
+
+test("JSON parser accepts arrays and nested arrays of objects", () => {
+  const direct = parseJsonToTable('[{"a":1,"b":"x"},{"a":2,"c":true}]');
+  assert.deepEqual(direct.headers, ["a", "b", "c"]);
+  assert.deepEqual(direct.rows[1], ["2", "", "true"]);
+  const nested = parseJsonToTable('{"meta":1,"items":[{"id":7}]}');
+  assert.deepEqual(nested.headers, ["id"]);
+  assert.equal(parseJsonToTable("{quebrado"), null);
+});
+
+test("XML parser returns null outside the browser (no DOMParser)", () => {
+  assert.equal(parseXmlToTable("<a><b/></a>"), null);
+});
+
+test("buildChartConfigFromTable uses the first text column as x axis", () => {
+  const table = {
+    headers: ["Trimestre", "Receita", "Custos"],
+    rows: [
+      ["Q1", "142000", "68000"],
+      ["Q2", "189500", "79200"],
+    ],
+  };
+  const config = buildChartConfigFromTable(table, "Teste");
+  assert.equal(config.xKey, "Trimestre");
+  assert.deepEqual(config.series, ["Receita", "Custos"]);
+  assert.equal(config.data[1].Receita, 189500);
+});
