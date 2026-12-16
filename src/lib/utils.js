@@ -385,8 +385,10 @@ export function sanitizeChatsForStorage(chats) {
           mode: chat.canvasData.mode === "image" ? "text" : chat.canvasData.mode || "text",
           isResearchArtifact: Boolean(chat.canvasData.isResearchArtifact),
           sources: chat.canvasData.sources || [],
+          workbookId: chat.canvasData.workbookId || null,
+          workbookName: chat.canvasData.workbookName || "",
         }
-      : { title: "", content: "", mode: "text", isResearchArtifact: false, sources: [] },
+      : { title: "", content: "", mode: "text", isResearchArtifact: false, sources: [], workbookId: null, workbookName: "" },
   }));
 }
 
