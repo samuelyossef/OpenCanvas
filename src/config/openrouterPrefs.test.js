@@ -39,7 +39,7 @@ function resetStorage() {
 
 test.beforeEach(resetStorage);
 
-test("legacy openrouter/auto migra para Chat e Canvas por padrão", () => {
+test("legacy openrouter/auto migrates to Chat and Canvas by default", () => {
   const prefs = getOpenRouterPrefs();
   assert.equal(prefs.functions.chat.model, "openrouter/auto");
   assert.equal(prefs.functions.canvas.model, "openrouter/auto");
@@ -48,7 +48,7 @@ test("legacy openrouter/auto migra para Chat e Canvas por padrão", () => {
   assert.equal(prefs.functions.decisions.model, "");
 });
 
-test("modelo legado salvo migra para Chat e Canvas, não para as demais funções", () => {
+test("saved legacy model migrates to Chat and Canvas, not to the other functions", () => {
   window.localStorage.setItem(LEGACY_MODEL_KEY, "acme/legacy-model");
   const prefs = getOpenRouterPrefs();
   assert.equal(prefs.functions.chat.model, "acme/legacy-model");
@@ -57,7 +57,7 @@ test("modelo legado salvo migra para Chat e Canvas, não para as demais funçõe
   assert.equal(prefs.functions.decisions.model, "");
 });
 
-test("escolha explícita salva não é sobrescrita pela migração legada", () => {
+test("an explicit saved choice is not overwritten by the legacy migration", () => {
   window.localStorage.setItem(LEGACY_MODEL_KEY, "acme/legacy-model");
   window.localStorage.setItem(
     PREFS_KEY,
@@ -68,7 +68,7 @@ test("escolha explícita salva não é sobrescrita pela migração legada", () =
   assert.equal(prefs.functions.canvas.model, "acme/legacy-model");
 });
 
-test("JSON malformado no localStorage devolve preferências seguras", () => {
+test("malformed JSON in localStorage returns safe preferences", () => {
   window.localStorage.setItem(PREFS_KEY, "{nao-e-json");
   const prefs = getOpenRouterPrefs();
   assert.equal(prefs.functions.chat.model, "openrouter/auto");
@@ -76,7 +76,7 @@ test("JSON malformado no localStorage devolve preferências seguras", () => {
   assert.deepEqual(prefs.routing, DEFAULT_ROUTING);
 });
 
-test("JSON válido mas com forma inesperada devolve preferências seguras", () => {
+test("valid JSON with an unexpected shape returns safe preferences", () => {
   for (const junk of ["42", "\"texto\"", "[1,2,3]", "null"]) {
     window.localStorage.setItem(PREFS_KEY, junk);
     const prefs = getOpenRouterPrefs();
@@ -86,7 +86,7 @@ test("JSON válido mas com forma inesperada devolve preferências seguras", () =
   }
 });
 
-test("fallbacks salvos são saneados na leitura: strings, únicos, sem principal, no máximo 3", () => {
+test("saved fallbacks are sanitized on read: strings, unique, without the primary, at most 3", () => {
   window.localStorage.setItem(
     PREFS_KEY,
     JSON.stringify({
@@ -99,13 +99,13 @@ test("fallbacks salvos são saneados na leitura: strings, únicos, sem principal
   assert.deepEqual(prefs.functions.chat.fallbacks, ["a", "b", "c"]);
 });
 
-test("setFunctionPrefs limita a 3 fallbacks únicos e remove o principal", () => {
+test("setFunctionPrefs limits to 3 unique fallbacks and removes the primary", () => {
   const saved = setFunctionPrefs("chat", { model: "main", fallbacks: ["x", "y", "x", "z", "w", "main"] });
   assert.deepEqual(saved.fallbacks, ["x", "y", "z"]);
   assert.deepEqual(getFunctionPrefs("chat").fallbacks, ["x", "y", "z"]);
 });
 
-test("fallbacks são independentes entre funções", () => {
+test("fallbacks are independent between functions", () => {
   setFunctionPrefs("chat", { model: "chat-model", fallbacks: ["c1", "c2"] });
   setFunctionPrefs("image", { model: "image-model", fallbacks: ["i1"] });
   assert.deepEqual(getFunctionPrefs("chat").fallbacks, ["c1", "c2"]);
@@ -114,7 +114,7 @@ test("fallbacks são independentes entre funções", () => {
   assert.equal(getFunctionPrefs("speech").model, "");
 });
 
-test("setFunctionPrefs preserva extras da função (voz e formato da fala)", () => {
+test("setFunctionPrefs keeps function extras (speech voice and format)", () => {
   const saved = setFunctionPrefs("speech", {
     model: "acme/voice",
     fallbacks: ["acme/voice-2"],
@@ -126,12 +126,12 @@ test("setFunctionPrefs preserva extras da função (voz e formato da fala)", () 
   assert.equal(getFunctionPrefs("speech").responseFormat, "mp3");
 });
 
-test("funções conhecidas continuam expostas", () => {
+test("known functions remain exposed", () => {
   assert.deepEqual(OPENROUTER_FUNCTIONS, ["chat", "canvas", "image", "speech", "decisions"]);
   assert.deepEqual(Object.keys(DEFAULT_FUNCTION_PREFS), OPENROUTER_FUNCTIONS);
 });
 
-test("setRouting normaliza listas e order suprime sort", () => {
+test("setRouting normalizes lists and order suppresses sort", () => {
   const routing = setRouting({ sort: "price", order: "zeta, alpha, zeta", only: "b,a", ignore: ["x", "x"] });
   assert.deepEqual(routing.order, ["zeta", "alpha"]);
   assert.equal(routing.sort, null);
@@ -139,7 +139,7 @@ test("setRouting normaliza listas e order suprime sort", () => {
   assert.deepEqual(routing.ignore, ["x"]);
 });
 
-test("resetRouting restaura o padrão sem apagar modelos", () => {
+test("resetRouting restores the default without deleting models", () => {
   setFunctionPrefs("chat", { model: "meu/modelo" });
   setRouting({ sort: "price", zdr: true });
   const routing = resetRouting();

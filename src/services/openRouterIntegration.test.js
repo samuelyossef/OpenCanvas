@@ -56,7 +56,7 @@ const OK_CHAT = jsonResponse(200, {
   choices: [{ message: { role: "assistant", content: "pronto" } }],
 });
 
-test("chat envia um modelo por pedido, sem campo models, e não repete o principal", async () => {
+test("chat sends one model per request, without a models field, and does not repeat the primary", async () => {
   scriptFetch([OK_CHAT]);
   const res = await openrouter.openRouterGenerate(CHAT_PAYLOAD, "modelo/principal", undefined, {
     fallbacks: ["modelo/principal", "modelo/b", "modelo/c", "modelo/d", "modelo/e"],
@@ -70,7 +70,7 @@ test("chat envia um modelo por pedido, sem campo models, e não repete o princip
   assert.equal(calls[0].url, "https://openrouter.ai/api/v1/chat/completions");
 });
 
-test("busca na web usa openrouter:web_search com exa, até 3 buscas e 5 resultados", async () => {
+test("web search uses openrouter:web_search with exa, up to 3 searches and 5 results", async () => {
   scriptFetch([OK_CHAT]);
   await openrouter.openRouterGenerate(CHAT_PAYLOAD, "modelo/principal", undefined, { routing: DEFAULT_ROUTING });
   const search = calls[0].body.tools.find((t) => t.type === "openrouter:web_search");
@@ -80,7 +80,7 @@ test("busca na web usa openrouter:web_search com exa, até 3 buscas e 5 resultad
   });
 });
 
-test("chat devolve 401 sem tentar outro modelo", async () => {
+test("chat returns 401 without trying another model", async () => {
   scriptFetch([jsonResponse(401, { error: { code: 401, message: "chave inválida" } })]);
   const res = await openrouter.openRouterGenerate(CHAT_PAYLOAD, "modelo/principal", undefined, {
     fallbacks: ["modelo/b"],
@@ -90,7 +90,7 @@ test("chat devolve 401 sem tentar outro modelo", async () => {
   assert.equal(calls.length, 1);
 });
 
-test("runWithModelFallback: 401 interrompe a cadeia imediatamente", async () => {
+test("runWithModelFallback: 401 stops the chain immediately", async () => {
   const tried = [];
   await assert.rejects(
     runWithModelFallback({
@@ -107,7 +107,7 @@ test("runWithModelFallback: 401 interrompe a cadeia imediatamente", async () => 
   assert.deepEqual(tried, ["a"]);
 });
 
-test("runWithModelFallback: 429 passa ao próximo e pula modelos incompatíveis", async () => {
+test("runWithModelFallback: 429 moves to the next and skips incompatible models", async () => {
   const result = await runWithModelFallback({
     modelIds: ["a", "b", "c"],
     isCompatible: (id) => id !== "b",
@@ -125,7 +125,7 @@ test("runWithModelFallback: 429 passa ao próximo e pula modelos incompatíveis"
   assert.deepEqual(result.attempts, ["a", "c"]);
 });
 
-test("runWithModelFallback: cancelamento nunca chama o próximo modelo", async () => {
+test("runWithModelFallback: cancellation never calls the next model", async () => {
   const controller = new AbortController();
   const tried = [];
   await assert.rejects(
@@ -145,18 +145,18 @@ test("runWithModelFallback: cancelamento nunca chama o próximo modelo", async (
   assert.deepEqual(tried, ["a"]);
 });
 
-test("runWithModelFallback: sem candidato compatível, erro próprio sem chamada", async () => {
+test("runWithModelFallback: with no compatible candidate, its own error without a call", async () => {
   await assert.rejects(
     runWithModelFallback({ modelIds: ["a"], isCompatible: () => false, request: async () => "nunca" }),
     (err) => err.code === "NO_COMPATIBLE_MODEL"
   );
 });
 
-test("Decisions: no máximo 1 principal + 3 fallbacks, sem repetir", () => {
+test("Decisions: at most 1 primary + 3 fallbacks, no repeats", () => {
   assert.deepEqual(decisionCandidates("a", ["b", "a", "c", "d", "e"]), ["a", "b", "c", "d"]);
 });
 
-test("Decisions: 401 interrompe sem tentar fallbacks", async () => {
+test("Decisions: 401 stops without trying fallbacks", async () => {
   scriptFetch([jsonResponse(401, { error: { code: 401, message: "chave" } })]);
   await assert.rejects(
     openrouter.openRouterDecisions({ model: "d/a", fallbacks: ["d/b"], state: "x", questions: {} }),
@@ -165,7 +165,7 @@ test("Decisions: 401 interrompe sem tentar fallbacks", async () => {
   assert.equal(calls.length, 1);
 });
 
-test("Decisions: 429 no principal passa ao fallback e devolve o modelo usado", async () => {
+test("Decisions: 429 on the primary moves to the fallback and returns the model used", async () => {
   scriptFetch([
     jsonResponse(429, { error: { code: 429, message: "limite" } }),
     jsonResponse(200, { model: "d/b", answers: { intent: "text" } }),
@@ -176,7 +176,7 @@ test("Decisions: 429 no principal passa ao fallback e devolve o modelo usado", a
   assert.deepEqual(calls.map((c) => c.body.model), ["d/a", "d/b"]);
 });
 
-test("imagem: não envia max_price nem require_parameters", async () => {
+test("image: does not send max_price or require_parameters", async () => {
   scriptFetch([jsonResponse(200, { data: [{ b64_json: "AAAA", media_type: "image/png" }] })]);
   const routing = { ...DEFAULT_ROUTING, requireParameters: true, maxPrice: { ...DEFAULT_ROUTING.maxPrice, request: "0.5" } };
   const out = await openrouter.openRouterImage({ model: "img/a", prompt: "gato", routing });
@@ -187,7 +187,7 @@ test("imagem: não envia max_price nem require_parameters", async () => {
   assert.equal(calls[0].url, "https://openrouter.ai/api/v1/images");
 });
 
-test("imagem: referências vão em input_references", async () => {
+test("image: references go in input_references", async () => {
   scriptFetch([jsonResponse(200, { data: [{ b64_json: "AAAA" }] })]);
   await openrouter.openRouterImage({
     model: "img/a",
@@ -198,7 +198,7 @@ test("imagem: referências vão em input_references", async () => {
   assert.deepEqual(calls[0].body.input_references, [{ type: "image_url", image_url: { url: "data:image/png;base64,QUJD" } }]);
 });
 
-test("voz: envia voz e formato escolhidos e devolve áudio", async () => {
+test("voice: sends the chosen voice and format and returns audio", async () => {
   scriptFetch([
     () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "audio/mpeg" } }),
   ]);
@@ -214,13 +214,13 @@ test("voz: envia voz e formato escolhidos e devolve áudio", async () => {
   assert.equal(blob.type, "audio/mpeg");
 });
 
-test("voz pcm vira WAV para o navegador tocar", async () => {
+test("voice pcm becomes WAV for the browser to play", async () => {
   scriptFetch([() => new Response(new Uint8Array(4), { status: 200 })]);
   const blob = await openrouter.openRouterSpeech({ model: "voz/a", input: "Oi", responseFormat: "pcm" });
   assert.equal(blob.type, "audio/wav");
 });
 
-test("voz: erro 401 é lançado com status preservado", async () => {
+test("voice: 401 error is thrown with the status preserved", async () => {
   scriptFetch([jsonResponse(401, { error: { code: 401, message: "chave" } })]);
   await assert.rejects(
     openrouter.openRouterSpeech({ model: "voz/a", input: "Oi" }),
@@ -243,21 +243,21 @@ const CATALOG = [
   },
 ];
 
-test("keepCatalogCandidates: remove ids fora do catálogo e quem não passa no predicado", () => {
+test("keepCatalogCandidates: removes ids outside the catalog and those that fail the predicate", () => {
   const kept = keepCatalogCandidates(CATALOG, ["img/gen", "img/edit", "sumiu"], supportsImageEdit);
   assert.deepEqual(kept, ["img/edit"]);
 });
 
-test("keepCatalogCandidates: catálogo vazio (falha de rede) mantém a lista como está", () => {
+test("keepCatalogCandidates: empty catalog (network failure) keeps the list as is", () => {
   assert.deepEqual(keepCatalogCandidates([], ["a", "b"], supportsImageEdit), ["a", "b"]);
 });
 
-test("Canvas: fallbacks sem saída estruturada são removidos", () => {
+test("Canvas: fallbacks without structured output are removed", () => {
   const kept = keepCatalogCandidates(CATALOG, ["chat/plain", "chat/structured"], supportsStructured);
   assert.deepEqual(kept, ["chat/structured"]);
 });
 
-test("voz: só aceita modelo que fala, com a voz e o formato declarados", () => {
+test("voice: only accepts a speech model, with the declared voice and format", () => {
   const model = CATALOG.find((m) => m.id === "voz/a");
   assert.equal(supportsVoice(model, "alloy"), true);
   assert.equal(supportsVoice(model, "outra"), false);

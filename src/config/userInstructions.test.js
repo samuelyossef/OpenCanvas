@@ -27,14 +27,14 @@ const {
 
 const RULE = "Sempre me chame de Sam no início de cada resposta";
 
-test("sem nada salvo: vazio e ligado por padrão", () => {
+test("nothing saved: empty and on by default", () => {
   window.localStorage.clear();
   assert.equal(getUserInstructions(), "");
   assert.equal(isUserInstructionsEnabled(), true);
   assert.equal(buildUserInstructionsPart(), null);
 });
 
-test("texto salvo vira parte de sistema, com a regra do usuário", () => {
+test("saved text becomes a system part, with the user's rule", () => {
   window.localStorage.clear();
   setUserInstructions(RULE);
   const part = buildUserInstructionsPart();
@@ -43,7 +43,7 @@ test("texto salvo vira parte de sistema, com a regra do usuário", () => {
   assert.ok(part.text.startsWith("Instruções personalizadas do usuário"));
 });
 
-test("desligado: não gera parte, mesmo com texto salvo", () => {
+test("off: does not generate a part, even with saved text", () => {
   window.localStorage.clear();
   setUserInstructions(RULE);
   setUserInstructionsEnabled(false);
@@ -53,13 +53,13 @@ test("desligado: não gera parte, mesmo com texto salvo", () => {
   assert.ok(buildUserInstructionsPart());
 });
 
-test("só espaços: tratado como vazio", () => {
+test("only spaces: treated as empty", () => {
   window.localStorage.clear();
   setUserInstructions("   \n  ");
   assert.equal(buildUserInstructionsPart(), null);
 });
 
-test("limite de tamanho: texto é cortado ao salvar e ao montar", () => {
+test("size limit: text is truncated when saved and when assembled", () => {
   window.localStorage.clear();
   setUserInstructions("a".repeat(USER_INSTRUCTIONS_MAX_LENGTH + 500));
   assert.equal(getUserInstructions().length, USER_INSTRUCTIONS_MAX_LENGTH);
@@ -67,7 +67,7 @@ test("limite de tamanho: texto é cortado ao salvar e ao montar", () => {
   assert.ok(part.text.endsWith("b".repeat(USER_INSTRUCTIONS_MAX_LENGTH)));
 });
 
-test("withUserInstructions acrescenta ao fim e não muda as regras do app", () => {
+test("withUserInstructions appends at the end and does not change the app rules", () => {
   const appParts = [{ text: "regras do app" }, { text: "skill ativa" }];
   const part = buildUserInstructionsPart(RULE, true);
   const merged = withUserInstructions(appParts, part);
@@ -76,7 +76,7 @@ test("withUserInstructions acrescenta ao fim e não muda as regras do app", () =
   assert.equal(appParts.length, 2, "não altera a lista original");
 });
 
-test("withUserInstructions sem parte devolve as regras do app intactas", () => {
+test("withUserInstructions with no part returns the app rules unchanged", () => {
   const appParts = [{ text: "regras do app" }];
   assert.deepEqual(withUserInstructions(appParts, null), appParts);
 });
