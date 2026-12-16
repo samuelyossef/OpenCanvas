@@ -42,6 +42,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  ScrollText,
   Settings,
   Sheet,
   ShieldAlert,
@@ -65,6 +66,7 @@ import { GoogleLogoIcon } from "./icons";
 import { ModelsRoutersPanel } from "./ModelsRoutersPanel";
 import { UserInstructionsPanel } from "./UserInstructionsPanel";
 import { cn } from "../lib/utils";
+import { LogsPanel } from "./LogsPanel";
 import { AGENT_SKILLS, GOOGLE_MCP_SERVERS } from "../mcp/googleMcp";
 
 export const SettingsView = memo(function SettingsView({
@@ -194,6 +196,22 @@ export const SettingsView = memo(function SettingsView({
             >
               <Settings className="size-3.5" />
               <span>Geral e Armazenamento</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeSection("logs")}
+              className={cn(
+                "flex shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-left text-xs font-medium transition-colors",
+                settingsSection === "logs"
+                  ? "bg-neutral-900 text-white"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <ScrollText className="size-3.5" />
+                <span>Logs</span>
+              </span>
             </button>
           </nav>
         </aside>
@@ -597,6 +615,8 @@ export const SettingsView = memo(function SettingsView({
                 </div>
               </div>
             </>
+          ) : settingsSection === "logs" ? (
+            <LogsPanel />
           ) : (
             <div className="space-y-4">
               <div className="border-b border-neutral-100 pb-4">

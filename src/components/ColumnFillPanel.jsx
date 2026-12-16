@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { getFunctionPrefs } from "../config/openrouterPrefs";
+import { attachmentMeta, logEvent } from "../lib/activityLog.js";
 import { toastStore } from "../lib/notifications";
 import { addColumn, createPlan, evaluateCell, findTable } from "../services/columnFill";
 import { openRouterDecisions } from "../services/openrouter";
@@ -43,6 +44,12 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
     setResults([]);
     setStatus("running");
     setProgress({ done: 0, total: table.rows.length });
+    const preencherInicio = Date.now();
+    logEvent({
+      category: "preencher",
+      message: `Preencher coluna iniciado · ${table.rows.length} linha(s)`,
+      details: { linhas: table.rows.length, colunas: table.headers.length, modelo: prefs.model, reserva: prefs.fallbacks || [] },
+    });
 
     const collected = [];
     try {
@@ -64,8 +71,20 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
       }
       setResults(collected);
       setStatus("done");
+      const confirmadas = collected.filter((c) => c.verdict === "confirmado" || c.verdict === "alta confiança").length;
+      logEvent({
+        category: "preencher",
+        message: `Preencher coluna concluído · ${collected.length} linha(s)`,
+        details: { linhas: collected.length, confirmadas, duracaoMs: Date.now() - preencherInicio },
+      });
     } catch (err) {
       setStatus("idle");
+      logEvent({
+        level: err?.name === "AbortError" ? "warn" : "error",
+        category: "preencher",
+        message: err?.name === "AbortError" ? "Preencher coluna cancelado" : `Preencher coluna falhou: ${err?.message || "erro"}`,
+        details: { duracaoMs: Date.now() - preencherInicio },
+      });
       if (err?.name === "AbortError") {
         toastStore.add({ text: "Preenchimento cancelado.", tone: "neutral" });
       } else {
