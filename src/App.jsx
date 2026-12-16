@@ -83,8 +83,15 @@ import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from ".
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { extractFileText } from "./lib/fileExtraction";
-import { isWorkbookFile, workbookTitleFromName } from "./lib/canvasWorkbook";
-import { saveWorkbookBytes } from "./lib/workbookStore";
+import {
+  WORKBOOK_MIME_TYPE,
+  contentFromWorkbookBytes,
+  isWorkbookFile,
+  summarizeWorkbook,
+  workbookExportName,
+  workbookTitleFromName,
+} from "./lib/canvasWorkbook";
+import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./lib/workbookStore";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_SERVERS } from "./mcp/googleMcp";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
@@ -816,31 +823,66 @@ export function App() {
     [updateChatById]
   );
 
-  // Planilha anexada abre no Canvas com o arquivo original (abas, mesclagens, formatos).
-  const openWorkbookFromUpload = useCallback(
+  // Planilha anexada: guarda o arquivo, mostra o resumo e pergunta se o usuário quer visualizar ou editar.
+  const offerWorkbookChoice = useCallback(
     async (file, chatId) => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const workbookId = `wb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      await saveWorkbookBytes(workbookId, bytes);
+      let summaryText;
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const workbookId = `wb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        await saveWorkbookBytes(workbookId, bytes);
-        // Texto de apoio (abas em CSV) para copiar, exportar em texto e para as ações do Canvas.
-        const { text } = await extractFileText(file);
-        updateChatById(chatId, {
+        summaryText = summarizeWorkbook(bytes).text;
+      } catch {
+        summaryText = `Não consegui ler "${file.name}" como planilha. O texto segue para a conversa.`;
+      }
+      const message = {
+        id: `msg-a-${Date.now()}`,
+        role: "assistant",
+        text: summaryText,
+        timestamp: Date.now(),
+        workbookChoice: {
+          workbookId,
+          workbookName: file.name,
+          title: workbookTitleFromName(file.name),
+          resolved: null,
+        },
+      };
+      updateChatById(chatId, (prev) => ({ ...prev, messages: [...(prev.messages || []), message] }));
+      soundEngine.play("receive");
+    },
+    [updateChatById]
+  );
+
+  // Escolha "Visualizar" (somente leitura) ou "Editar no Canvas" (editável, com exportação .xlsx).
+  const handleChooseWorkbookMode = useCallback(
+    async (message, mode) => {
+      const choice = message.workbookChoice;
+      const chatId = latestChatRef.current.id;
+      try {
+        const bytes = await getWorkbookBytes(choice.workbookId);
+        if (!bytes) throw new Error("arquivo não está mais guardado neste navegador");
+        const content = contentFromWorkbookBytes(bytes, choice.workbookName);
+        updateChatById(chatId, (prev) => ({
+          ...prev,
           canvasData: {
-            title: workbookTitleFromName(file.name),
-            content: text,
+            title: choice.title,
+            content,
             mode: "workbook",
-            workbookId,
-            workbookName: file.name,
+            workbookId: choice.workbookId,
+            workbookName: choice.workbookName,
+            workbookReadOnly: mode === "view",
             isResearchArtifact: false,
             sources: [],
           },
-        });
+          messages: (prev.messages || []).map((m) =>
+            m.id === message.id ? { ...m, workbookChoice: { ...m.workbookChoice, resolved: mode } } : m
+          ),
+        }));
         setCanvasTab("preview");
         setCanvasOpen(true);
-      } catch {
+      } catch (err) {
         toastStore.add({
-          text: `Não consegui abrir "${file.name}" no Canvas. O texto segue para a conversa.`,
+          text: `Não consegui abrir "${choice.workbookName}": ${err.message}.`,
           tone: "error",
           duration: 6000,
         });
@@ -897,6 +939,17 @@ export function App() {
       link.download = `${(canvasData.title || "imagem-canvas").toLowerCase().replace(/\s+/g, "-")}.png`;
       link.click();
       addNotification("Imagem exportada", "Download iniciado", "success");
+      return;
+    }
+
+    if (canvasData?.mode === "workbook" && canvasData?.workbookId) {
+      getWorkbookBytes(canvasData.workbookId)
+        .then((bytes) => {
+          if (!bytes) throw new Error("arquivo não está mais guardado neste navegador");
+          downloadWorkbookBytes(bytes, workbookExportName(canvasData.title), WORKBOOK_MIME_TYPE);
+          addNotification("Planilha exportada", "Arquivo .xlsx salvo", "success");
+        })
+        .catch((err) => toastStore.add({ text: `Não consegui exportar: ${err.message}.`, tone: "error", duration: 6000 }));
       return;
     }
 
@@ -1045,11 +1098,6 @@ export function App() {
         }));
       }
 
-      // Só no envio novo: nova tentativa não reabre a planilha e não apaga edições do Canvas.
-      if (!userMsgId) {
-        const workbookFile = files.find(isWorkbookFile);
-        if (workbookFile) await openWorkbookFromUpload(workbookFile, targetChatId);
-      }
 
       // Última tentativa de imagem no Gemini: guarda o pedido para oferecer nova tentativa pelo OpenRouter.
       let imageAttempt = null;
@@ -1076,6 +1124,14 @@ export function App() {
         soundEngine.play("receive");
       };
       try {
+        // Planilha anexada: mostra o resumo e espera a escolha. Só no envio novo, não em nova tentativa.
+        if (!userMsgId) {
+          const workbookFile = files.find(isWorkbookFile);
+          if (workbookFile) {
+            await offerWorkbookChoice(workbookFile, targetChatId);
+            return;
+          }
+        }
         // A Decisions API só roda para tarefas. Conversa simples segue sem essa chamada extra.
         const decisionInsights = isDecisionsEnabled() && isTaskRequest(promptText, files)
           ? await callGeminiDecisionsAPI({
@@ -1251,7 +1307,7 @@ export function App() {
         abortControllerRef.current = null;
       }
     },
-    [updateChatById, requestToolApproval, addNotification, openWorkbookFromUpload]
+    [updateChatById, requestToolApproval, addNotification, offerWorkbookChoice]
   );
 
   const handleSendMainMessage = useCallback(
@@ -2011,6 +2067,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                         message={msg}
                         onOpenInCanvas={handleOpenMessageInCanvas}
                         onDismissCanvasPrompt={handleDismissCanvasPrompt}
+                        onChooseWorkbookMode={handleChooseWorkbookMode}
                         onCopy={handleCopyText}
                         onSpeak={handleSpeakText}
                         speakingId={speakingId}

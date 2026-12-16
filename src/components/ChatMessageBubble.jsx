@@ -70,6 +70,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   message,
   onOpenInCanvas,
   onDismissCanvasPrompt,
+  onChooseWorkbookMode,
   onCopy,
   onSpeak,
   speakingId,
@@ -401,6 +402,32 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 {isSpeakingThis ? "Parar" : "Ouvir"}
               </button>
             </>
+          )}
+
+          {message.workbookChoice && !message.workbookChoice.resolved && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onChooseWorkbookMode(message, "view")}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-50"
+              >
+                <Eye className="size-3" />
+                Visualizar
+              </button>
+              <button
+                type="button"
+                onClick={() => onChooseWorkbookMode(message, "edit")}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white hover:bg-neutral-700"
+              >
+                <PenLine className="size-3" />
+                Editar no Canvas
+              </button>
+            </div>
+          )}
+          {message.workbookChoice?.resolved && (
+            <span className="text-xs text-neutral-500">
+              {message.workbookChoice.resolved === "view" ? "Aberta para visualizar" : "Aberta para editar"}
+            </span>
           )}
 
           {message.isDocument && !message.dismissedCanvasPrompt && !message.generatedImageUrl && (

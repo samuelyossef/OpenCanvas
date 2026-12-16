@@ -12,7 +12,7 @@ const SAVE_DELAY_MS = 400;
  * formatos e fórmulas com o valor calculado). Edições são guardadas neste navegador e
  * o botão de download exporta o estado atual como .xlsx.
  */
-export default function CanvasWorkbookView({ workbookId, title }) {
+export default function CanvasWorkbookView({ workbookId, title, readOnly = false }) {
   const [src, setSrc] = useState(null);
   const [missing, setMissing] = useState(false);
   const [isDark, setIsDark] = useState(false);
@@ -129,8 +129,8 @@ export default function CanvasWorkbookView({ workbookId, title }) {
           fileName={workbookExportName(title)}
           isDark={isDark}
           onIsDarkChange={setIsDark}
-          onWorkbookChange={handleWorkbookChange}
-          readOnly={false}
+          onWorkbookChange={readOnly ? undefined : handleWorkbookChange}
+          readOnly={readOnly}
           showDownload={false}
           showUpload={false}
           className="h-full! min-h-0 w-full rounded-none border-0"
