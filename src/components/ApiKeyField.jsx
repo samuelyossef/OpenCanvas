@@ -4,8 +4,6 @@ import {
   setGeminiApiKey,
   getOpenRouterApiKey,
   setOpenRouterApiKey,
-  getOpenRouterModel,
-  setOpenRouterModel,
 } from "../config/apiKey";
 
 const MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1";
@@ -39,6 +37,24 @@ const TONE = {
   error: "text-amber-700",
 };
 
+const INPUT =
+  "w-full rounded-md border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-neutral-400";
+
+function KeyStatus({ configured }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        configured ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-neutral-500"
+      }`}
+    >
+      <span
+        className={`size-1.5 rounded-full ${configured ? "bg-emerald-500" : "bg-neutral-400"}`}
+      />
+      {configured ? "Configurada" : "Sem chave"}
+    </span>
+  );
+}
+
 export function ApiKeyField() {
   const [value, setValue] = useState(getGeminiApiKey());
   const [saved, setSaved] = useState(Boolean(getGeminiApiKey()));
@@ -60,12 +76,15 @@ export function ApiKeyField() {
   };
 
   return (
-    <div className="mx-auto mt-8 w-full max-w-2xl px-6">
-      <h3 className="text-sm font-medium text-neutral-900">Chave da API Gemini</h3>
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium text-neutral-900">Gemini</h3>
+        <KeyStatus configured={saved} />
+      </div>
       <p className="mt-1 text-xs text-neutral-500">
         Sua chave fica salva só neste navegador. Obtenha uma em aistudio.google.com/apikey.
       </p>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
           type="password"
           autoComplete="off"
@@ -76,23 +95,26 @@ export function ApiKeyField() {
             setResult(null);
           }}
           placeholder="Cole sua chave aqui"
-          className="flex-1 rounded-md border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-neutral-400"
+          aria-label="Chave da API Gemini"
+          className={`flex-1 ${INPUT}`}
         />
-        <button
-          type="button"
-          onClick={validate}
-          disabled={checking || !value.trim()}
-          className="rounded-md border border-neutral-300 px-4 py-2 text-sm text-neutral-800 disabled:opacity-50"
-        >
-          {checking ? "Validando…" : "Validar"}
-        </button>
-        <button
-          type="button"
-          onClick={save}
-          className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white"
-        >
-          Salvar
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={validate}
+            disabled={checking || !value.trim()}
+            className="flex-1 rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-800 hover:bg-neutral-50 disabled:opacity-50"
+          >
+            {checking ? "Validando…" : "Validar"}
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            className="flex-1 rounded-md bg-neutral-900 px-3 py-2 text-sm text-white hover:bg-neutral-800"
+          >
+            Salvar
+          </button>
+        </div>
       </div>
       {result && (
         <p role="status" className={`mt-2 text-xs ${TONE[result.status]}`}>
@@ -101,7 +123,7 @@ export function ApiKeyField() {
       )}
       {!saved && !result && !getOpenRouterApiKey() && (
         <p className="mt-2 text-xs text-amber-700">
-          Sem chave, as respostas não funcionam. Cadastre a sua para começar.
+          Sem chave, as respostas não funcionam. Cadastre uma para começar.
         </p>
       )}
     </div>
@@ -110,26 +132,43 @@ export function ApiKeyField() {
 
 export function OpenRouterField() {
   const [key, setKey] = useState(getOpenRouterApiKey());
+  const [configured, setConfigured] = useState(Boolean(getOpenRouterApiKey()));
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [status, setStatus] = useState("");
+
+  const apply = (nextKey, message) => {
+    setOpenRouterApiKey(nextKey);
+    setConfigured(Boolean(nextKey.trim()));
+    setConfirmingRemove(false);
+    setStatus(message);
+  };
 
   const save = (e) => {
     e.preventDefault();
-    setOpenRouterApiKey(key);
-    setStatus(
+    apply(
+      key,
       key.trim()
         ? "Salvo. Escolha os modelos de cada função abaixo."
         : "Sem chave do OpenRouter. O chat e o Canvas usam o Gemini."
     );
   };
 
-  const input = "rounded-md border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-neutral-400";
+  const clear = () => {
+    setKey("");
+    apply("", "Chave removida. O app volta a usar o Gemini.");
+  };
 
   return (
-    <form onSubmit={save} className="mx-auto mt-6 w-full max-w-2xl px-6">
-      <h3 className="text-sm font-medium text-neutral-900">OpenRouter (opcional)</h3>
+    <form onSubmit={save} className="mt-5 border-t border-neutral-100 pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium text-neutral-900">
+          OpenRouter <span className="font-normal text-neutral-400">(opcional)</span>
+        </h3>
+        <KeyStatus configured={configured} />
+      </div>
       <p className="mt-1 text-xs text-neutral-500">
-        Com uma chave salva, chat, Canvas, imagem e voz podem usar o OpenRouter. Defina um limite de crédito em openrouter.ai/keys.
-        Para voltar, apague a chave e salve.
+        Com uma chave salva, chat, Canvas, imagem e voz podem usar o OpenRouter. Defina um limite
+        de crédito em openrouter.ai/keys.
       </p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
@@ -140,12 +179,59 @@ export function OpenRouterField() {
           placeholder="Chave do OpenRouter"
           value={key}
           onChange={(e) => setKey(e.target.value)}
-          className={`flex-1 ${input}`}
+          className={`flex-1 ${INPUT}`}
         />
-        <button type="submit" className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white">
-          Salvar
-        </button>
+        <div className="flex gap-2">
+          {confirmingRemove ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setConfirmingRemove(false)}
+                className="flex-1 rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={clear}
+                className="flex-1 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 hover:bg-red-100"
+              >
+                Confirmar remoção
+              </button>
+            </>
+          ) : (
+            <>
+              {configured && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingRemove(true)}
+                  className="flex-1 rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50"
+                >
+                  Remover
+                </button>
+              )}
+              <button
+                type="submit"
+                className="flex-1 rounded-md bg-neutral-900 px-3 py-2 text-sm text-white hover:bg-neutral-800"
+              >
+                Salvar
+              </button>
+            </>
+          )}
+        </div>
       </div>
+      {confirmingRemove && (
+        <p className="mt-2 text-[11px] text-neutral-500">
+          Confirmar apaga a chave só deste navegador e o app volta a usar o Gemini.{" "}
+          <button
+            type="button"
+            onClick={() => setConfirmingRemove(false)}
+            className="underline underline-offset-2 hover:text-neutral-800"
+          >
+            Cancelar
+          </button>
+        </p>
+      )}
       {status && (
         <p role="status" className="mt-2 text-xs text-emerald-700">
           {status}

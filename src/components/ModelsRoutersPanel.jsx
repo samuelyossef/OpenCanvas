@@ -14,6 +14,7 @@ import {
 
 const SELECT_CLASS =
   "w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-400";
+const CARD = "rounded-2xl border border-neutral-200/90 bg-white p-5";
 
 /** Página de Configurações só com modelos e roteamento. Os campos são editáveis e salvam na hora. */
 export function ModelsRoutersPanel() {
@@ -21,84 +22,137 @@ export function ModelsRoutersPanel() {
   const [imageModel, setImageModel] = useState(getDefaultImageModel());
   const [decisions, setDecisions] = useState(isDecisionsEnabled());
 
-  const chatOptions = [{ id: "Auto", name: "Auto (escolhe por pedido)", note: "" }, ...CHAT_MODELS];
+  // "Auto" já existe no catálogo; reescrever o nome evita uma opção duplicada.
+  const chatOptions = CHAT_MODELS.map((m) =>
+    m.id === "Auto" ? { ...m, name: "Auto · escolhe a cada pedido" } : m
+  );
+  const activeChat = chatOptions.find((m) => m.id === chatModel);
 
   return (
-    <>
-      <div className="border-b border-neutral-100 pb-5">
+    <div className="space-y-6">
+      <div>
         <div className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
           <Layers className="size-3" />
-          <span>Modelos e roteadores</span>
+          <span>Gemini · OpenRouter</span>
         </div>
-        <h2 className="mt-2 text-xl font-semibold tracking-tight text-neutral-900">Modelo de texto padrão</h2>
+        <h2 className="mt-2 text-xl font-semibold tracking-tight text-neutral-900">
+          Modelos e roteadores
+        </h2>
         <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-500">
-          Escolha o modelo que o app usa ao abrir uma nova conversa. Em Auto, o app escolhe a cada pedido.
+          Defina o modelo padrão do app e, se usar OpenRouter, o modelo de cada função. Tudo salva
+          na hora neste navegador.
         </p>
-        <select
-          className={`${SELECT_CLASS} mt-3`}
-          value={chatModel}
-          onChange={(e) => {
-            setChatModel(e.target.value);
-            setDefaultChatModel(e.target.value);
-          }}
-        >
-          {chatOptions.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
       </div>
 
-      <div className="border-b border-neutral-100 pb-5 pt-2">
-        <ApiKeyField />
-        <OpenRouterField />
-        <OpenRouterRoutingPanel />
-      </div>
-
-      <div className="border-b border-neutral-100 pb-5 pt-2">
-        <h2 className="text-xl font-semibold tracking-tight text-neutral-900">Modelo de imagem padrão</h2>
-        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-500">
-          Usado para gerar e editar imagens (família Nano Banana).
+      <section className={CARD}>
+        <h3 className="text-sm font-semibold text-neutral-900">Chaves de API</h3>
+        <p className="mt-1 text-xs text-neutral-500">
+          O Gemini é o provedor padrão. O OpenRouter é opcional e, quando configurado, passa a
+          atender as funções escolhidas abaixo.
         </p>
-        <select
-          className={`${SELECT_CLASS} mt-3`}
-          value={imageModel}
-          onChange={(e) => {
-            setImageModel(e.target.value);
-            setDefaultImageModel(e.target.value);
-          }}
-        >
-          {NANO_BANANA_MODELS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name} · {m.note}
-            </option>
-          ))}
-        </select>
-      </div>
+        <div className="mt-4">
+          <ApiKeyField />
+          <OpenRouterField />
+        </div>
+      </section>
 
-      <div className="border-b border-neutral-100 pb-5 pt-2">
-        <h2 className="text-xl font-semibold tracking-tight text-neutral-900">Decisions API (roteamento)</h2>
-        <label className="mt-2 flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4"
-            checked={decisions}
+      <section className={CARD}>
+        <h3 className="text-sm font-semibold text-neutral-900">Modelo de texto padrão</h3>
+        <p className="mt-1 text-xs text-neutral-500">
+          Usado pelo Gemini ao abrir uma nova conversa. Com chave do OpenRouter, a função Chat
+          segue a escolha da seção OpenRouter.
+        </p>
+        <label className="mt-3 block">
+          <span className="sr-only">Modelo de texto padrão</span>
+          <select
+            className={SELECT_CLASS}
+            value={chatModel}
             onChange={(e) => {
-              setDecisions(e.target.checked);
-              setDecisionsEnabled(e.target.checked);
+              setChatModel(e.target.value);
+              setDefaultChatModel(e.target.value);
             }}
-          />
-          <span className="text-xs leading-relaxed text-neutral-600">
-            Usar a Decisions API (gemini-decision-1) para tarefas. Ela decide formato, pesquisa e canvas. Conversas
-            simples nunca a usam. Desmarque para sempre rotear por regras locais.
-          </span>
+          >
+            {chatOptions.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
         </label>
-      </div>
+        {activeChat?.note && (
+          <p className="mt-2 text-[11px] text-neutral-500">{activeChat.note}</p>
+        )}
+      </section>
+
+      <section className={CARD}>
+        <h3 className="text-sm font-semibold text-neutral-900">OpenRouter por função</h3>
+        <p className="mt-1 text-xs text-neutral-500">
+          Um modelo principal e fallbacks para cada função, usados quando há chave do OpenRouter
+          salva acima. Sem chave, o app continua no Gemini. As abas mostram um ponto verde quando a
+          função já tem modelo escolhido.
+        </p>
+        <OpenRouterRoutingPanel />
+      </section>
+
+      <section className={CARD}>
+        <h3 className="text-sm font-semibold text-neutral-900">Modelo de imagem padrão</h3>
+        <p className="mt-1 text-xs text-neutral-500">
+          Usado para gerar e editar imagens (família Nano Banana). A aba Imagem do OpenRouter é
+          opcional e tem prioridade quando há chave configurada.
+        </p>
+        <label className="mt-3 block">
+          <span className="sr-only">Modelo de imagem padrão</span>
+          <select
+            className={SELECT_CLASS}
+            value={imageModel}
+            onChange={(e) => {
+              setImageModel(e.target.value);
+              setDefaultImageModel(e.target.value);
+            }}
+          >
+            {NANO_BANANA_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name} · {m.note}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      <section className={CARD}>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-neutral-900">Decisions API (roteamento)</h3>
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-neutral-500">
+              Usa a Decisions API (gemini-decision-1) para decidir formato, pesquisa e Canvas.
+              Conversas simples nunca a usam. Desligada, o roteamento é sempre por regras locais.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={decisions}
+            aria-label="Usar Decisions API"
+            onClick={() => {
+              setDecisions(!decisions);
+              setDecisionsEnabled(!decisions);
+            }}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+              decisions ? "bg-neutral-900" : "bg-neutral-300"
+            }`}
+          >
+            <span
+              className={`inline-block size-4 transform rounded-full bg-white transition-transform ${
+                decisions ? "translate-x-6" : "translate-x-1"
+              }`}
+            />
+          </button>
+        </div>
+      </section>
 
       <p className="text-[11px] text-neutral-400">
-        Modelos disponíveis: {CHAT_MODELS.map((m) => m.name).join(", ")}.
+        O catálogo do OpenRouter é carregado ao abrir esta página e fica em cache nesta sessão.
       </p>
-    </>
+    </div>
   );
 }
