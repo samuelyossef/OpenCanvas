@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { formatContextWindow, formatModelPrice } from "./openrouterCatalog.js";
+import { chatComposerOptions, formatContextWindow, formatModelPrice } from "./openrouterCatalog.js";
 
 test("formats prompt and completion prices per million tokens", () => {
   assert.equal(
@@ -289,4 +289,17 @@ test("formats the context window in tokens", () => {
   assert.equal(formatContextWindow(8192), "8K tokens");
   assert.equal(formatContextWindow(null), "");
   assert.equal(formatContextWindow(0), "");
+});
+
+test("seletor de Chat lista só modelos de texto, com a janela de contexto como nota", () => {
+  const options = chatComposerOptions([
+    { id: "a/text", name: "Texto", outputModalities: ["text"], contextLength: 128000 },
+    { id: "b/image", name: "Imagem", outputModalities: ["image"], contextLength: null },
+    { id: "c/none", name: "", outputModalities: ["text"] },
+  ]);
+  assert.deepEqual(options, [
+    { id: "a/text", name: "Texto", note: "128K tokens" },
+    { id: "c/none", name: "c/none", note: "" },
+  ]);
+  assert.deepEqual(chatComposerOptions(undefined), []);
 });
