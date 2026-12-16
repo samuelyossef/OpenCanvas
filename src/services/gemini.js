@@ -74,7 +74,7 @@ import {
   supportsStructured,
   supportsVoice,
 } from "./openrouterCatalog";
-import { runWithModelFallback } from "./openrouterRouting";
+import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp";
 
@@ -1034,16 +1034,4 @@ async function generateImageWithOpenRouter({ prompt, files, previousImageBase64,
     caption: `Imagem gerada com ${result.model}.`,
     modelName: result.model,
   };
-}
-
-/**
- * Mantém só os candidatos que o catálogo confirma com o predicado. Sem catálogo (falha de rede),
- * a lista segue como está e o próprio OpenRouter responde se algo não for aceito.
- */
-function keepCatalogCandidates(catalog, ids, predicate) {
-  if (!catalog.length) return ids;
-  return ids.filter((id) => {
-    const model = catalog.find((m) => m.id === id);
-    return Boolean(model) && predicate(model);
-  });
 }

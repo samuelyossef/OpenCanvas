@@ -18,7 +18,8 @@ const FAKE_KEY = "sk-or-teste-000";
 globalThis.window = { localStorage: createLocalStorage({ [KEY_STORAGE]: FAKE_KEY }) };
 
 const openrouter = await import("./openrouter.js");
-const { runWithModelFallback, DEFAULT_ROUTING } = await import("./openrouterRouting.js");
+const { runWithModelFallback, keepCatalogCandidates, DEFAULT_ROUTING } = await import("./openrouterRouting.js");
+const { supportsVoice, supportsResponseFormat, supportsStructured, supportsImageEdit } = await import("./openrouterCatalog.js");
 const { decisionCandidates } = await import("./openrouterDecisions.js");
 
 const realFetch = globalThis.fetch;
@@ -220,4 +221,42 @@ test("voz: erro 401 é lançado com status preservado", async () => {
     openrouter.openRouterSpeech({ model: "voz/a", input: "Oi" }),
     (err) => err.status === 401
   );
+});
+
+// Filtros do catálogo usados pelo Canvas, pela imagem e pela voz antes de qualquer envio.
+const CATALOG = [
+  { id: "img/edit", outputModalities: ["image"], inputModalities: ["text", "image"], supportedParameters: ["input_references"] },
+  { id: "img/gen", outputModalities: ["image"], inputModalities: ["text"], supportedParameters: [] },
+  { id: "chat/structured", outputModalities: ["text"], inputModalities: ["text"], supportedParameters: ["structured_outputs"] },
+  { id: "chat/plain", outputModalities: ["text"], inputModalities: ["text"], supportedParameters: [] },
+  {
+    id: "voz/a",
+    outputModalities: ["speech"],
+    inputModalities: ["text"],
+    supportedParameters: [],
+    speech: { voiceValues: ["alloy"], responseFormatValues: ["mp3"] },
+  },
+];
+
+test("keepCatalogCandidates: remove ids fora do catálogo e quem não passa no predicado", () => {
+  const kept = keepCatalogCandidates(CATALOG, ["img/gen", "img/edit", "sumiu"], supportsImageEdit);
+  assert.deepEqual(kept, ["img/edit"]);
+});
+
+test("keepCatalogCandidates: catálogo vazio (falha de rede) mantém a lista como está", () => {
+  assert.deepEqual(keepCatalogCandidates([], ["a", "b"], supportsImageEdit), ["a", "b"]);
+});
+
+test("Canvas: fallbacks sem saída estruturada são removidos", () => {
+  const kept = keepCatalogCandidates(CATALOG, ["chat/plain", "chat/structured"], supportsStructured);
+  assert.deepEqual(kept, ["chat/structured"]);
+});
+
+test("voz: só aceita modelo que fala, com a voz e o formato declarados", () => {
+  const model = CATALOG.find((m) => m.id === "voz/a");
+  assert.equal(supportsVoice(model, "alloy"), true);
+  assert.equal(supportsVoice(model, "outra"), false);
+  assert.equal(supportsResponseFormat(model, "mp3"), true);
+  assert.equal(supportsResponseFormat(model, "pcm"), false);
+  assert.equal(supportsVoice(CATALOG[2], "alloy"), false);
 });
