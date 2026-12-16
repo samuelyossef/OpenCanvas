@@ -65,3 +65,14 @@ export function versionsForStorage(versions = [], options = {}) {
     }));
   return list;
 }
+
+/**
+ * Patch para restaurar uma versão no canvas. Devolve null se a versão não for
+ * válida. Quem chama aplica o patch pelo estado do app, não pelo localStorage.
+ */
+export function restoreFromVersion(version) {
+  if (!isValidVersion(version)) return null;
+  const patch = { content: String(version.content) };
+  if (String(version.title || "").trim()) patch.title = String(version.title);
+  return patch;
+}
