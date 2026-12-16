@@ -1,0 +1,284 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { formatModelPrice } from "./openrouterCatalog.js";
+
+test("formats prompt and completion prices per million tokens", () => {
+  assert.equal(
+    formatModelPrice({ prompt: "0.000003", completion: "0.000015" }),
+    "Entrada US$ 3,00 /1M · Saída US$ 15,00 /1M"
+  );
+});
+
+test("compacts equal prices", () => {
+  assert.equal(
+    formatModelPrice({ prompt: "0.0000025", completion: "0.0000025" }),
+    "US$ 2,50 /1M (entrada e saída)"
+  );
+});
+
+test("marks negative prices as variable", () => {
+  assert.equal(formatModelPrice({ prompt: "-1", completion: "-1" }), "Preço variável");
+});
+
+test("returns null when there is no usable price", () => {
+  assert.equal(formatModelPrice({}), null);
+  assert.equal(formatModelPrice(null), null);
+});
+
+// --- Testes de descoberta, cache reservas do catálogo (Task 1) ---
+
+const calls = [];
+
+const CHAT_MODEL = {
+  id: "acme/chat-1",
+  name: "Chat One",
+  description: "Modelo de chat",
+  context_length: 128000,
+  architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+  supported_parameters: ["tools", "structured_outputs"],
+  pricing: { prompt: "0.000001", completion: "0.000002" },
+};
+
+const SPEECH_MODEL = {
+  id: "acme/voice-1",
+  name: "Voice One",
+  description: "Modelo de voz",
+  input_modalities: [{ type: "text" }],
+  output_modalities: [
+    {
+      type: "speech",
+      voice: { values: ["alloy", "nova"] },
+      response_format: { values: ["mp3", "wav"] },
+    },
+  ],
+  supported_parameters: [{ type: "structured_outputs" }, "tools"],
+};
+
+const IMAGE_MODEL = {
+  id: "acme/image-1",
+  name: "Image One",
+  description: "Gera e edita imagens",
+  input_modalities: ["text", "image"],
+  output_modalities: [{ type: "image" }],
+  supported_parameters: [{ name: "input_references" }, { id: "seed" }],
+};
+
+const CATALOGS = {
+  "output_modalities=text": [CHAT_MODEL],
+  "output_modalities=all": [CHAT_MODEL, SPEECH_MODEL, IMAGE_MODEL],
+  "/images/models": [IMAGE_MODEL],
+  "/audio/speech/models": [SPEECH_MODEL],
+  "output_modalities=decisions": [],
+};
+
+function payloadFor(url) {
+  for (const [needle, data] of Object.entries(CATALOGS)) {
+    if (url.includes(needle)) return data;
+  }
+  return [];
+}
+
+globalThis.window = { localStorage: {
+  getItem: () => null,
+  setItem: () => { throw new Error("catálogo não pode ser gravado no localStorage"); },
+  removeItem: () => {},
+} };
+const fetchMock = async (url, options = {}) => {
+  calls.push({ url: String(url), options });
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ data: payloadFor(String(url)) }),
+  };
+};
+globalThis.fetch = fetchMock;
+
+const {
+  fetchCatalog,
+  fetchAllCatalogs,
+  normalizeModel,
+  searchModels,
+  isChatCompatible,
+  supportsStructured,
+  supportsImageEdit,
+  supportsVoice,
+  supportsResponseFormat,
+} = await import("./openrouterCatalog.js");
+
+test.beforeEach(() => {
+  calls.length = 0;
+});
+
+test("catálogo 'all' pede output_modalities=all e mantém os endpoints dedicados", async () => {
+  await fetchCatalog("all", { force: true });
+  await fetchCatalog("image", { force: true });
+  await fetchCatalog("speech", { force: true });
+  await fetchCatalog("chat", { force: true });
+
+  const urls = calls.map((c) => c.url);
+  assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/models?output_modalities=all"));
+  assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/images/models"));
+  assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/audio/speech/models"));
+  assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/models?output_modalities=text"));
+});
+
+test("cache em memória reutiliza resultado; force recarrega", async () => {
+  const first = await fetchCatalog("all", { force: true });
+  const second = await fetchCatalog("all");
+  assert.equal(first, second);
+  const fetchesAfterFirst = calls.length;
+  await fetchCatalog("all");
+  assert.equal(calls.length, fetchesAfterFirst);
+  await fetchCatalog("all", { force: true });
+  assert.equal(calls.length, fetchesAfterFirst + 1);
+});
+
+test("cache expõe metadados de carregamento (loadedAt) sem localStorage", async () => {
+  const list = await fetchCatalog("speech", { force: true });
+  assert.equal(typeof list.loadedAt, "string");
+  assert.ok(!Number.isNaN(Date.parse(list.loadedAt)));
+});
+
+test("kind desconhecido lança erro", async () => {
+  await assert.rejects(() => fetchCatalog("inexistente"), /desconhecido/i);
+});
+
+test("resposta não-ok lança erro com o status", async () => {
+  globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
+  await assert.rejects(() => fetchCatalog("all", { force: true }), /503/);
+  globalThis.fetch = fetchMock;
+});
+
+test("Authorization: Bearer só quando a chave é fornecida; chave nunca na URL", async () => {
+  await fetchCatalog("all", { force: true, apiKey: "sk-secreta-123" });
+  const withKey = calls.at(-1);
+  assert.equal(withKey.options.headers?.Authorization, "Bearer sk-secreta-123");
+  assert.ok(!withKey.url.includes("sk-secreta-123"));
+
+  calls.length = 0;
+  await fetchCatalog("image", { force: true });
+  const withoutKey = calls.at(-1);
+  assert.equal(withoutKey.options.headers?.Authorization, undefined);
+
+  calls.length = 0;
+  await fetchCatalog("speech", { force: true, apiKey: "   " });
+  assert.equal(calls.at(-1).options.headers?.Authorization, undefined);
+});
+
+test("fetchAllCatalogs busca all, image e speech em paralelo", async () => {
+  calls.length = 0;
+  const result = await fetchAllCatalogs({ force: true });
+  assert.ok(Array.isArray(result.all) && Array.isArray(result.image) && Array.isArray(result.speech));
+  assert.equal(calls.length, 3);
+  const urls = calls.map((c) => c.url);
+  assert.ok(urls.some((u) => u.includes("output_modalities=all")));
+  assert.ok(urls.some((u) => u.includes("/images/models")));
+  assert.ok(urls.some((u) => u.includes("/audio/speech/models")));
+});
+
+test("normalizeModel aceita modalidades como string e como objeto", () => {
+  const fromStrings = normalizeModel({
+    id: "x/strings",
+    input_modalities: ["text"],
+    output_modalities: ["text", "image"],
+  });
+  assert.deepEqual(fromStrings.inputModalities, ["text"]);
+  assert.deepEqual(fromStrings.outputModalities, ["text", "image"]);
+
+  const fromObjects = normalizeModel({
+    id: "x/objetos",
+    input_modalities: [{ type: "text" }, { modality: "ignored-sem-type" }],
+    output_modalities: [{ type: "speech", voice: { values: ["onyx"] } }],
+  });
+  assert.deepEqual(fromObjects.inputModalities, ["text"]);
+  assert.deepEqual(fromObjects.outputModalities, ["speech"]);
+});
+
+test("normalizeModel normaliza supported_parameters tipados (objetos) para strings", () => {
+  const model = normalizeModel({
+    id: "x/typed",
+    supported_parameters: [{ type: "structured_outputs" }, { name: "tools" }, { id: "seed" }, "plain", { desconhecido: 1 }, 42],
+  });
+  assert.deepEqual(model.supportedParameters, ["structured_outputs", "tools", "seed", "plain"]);
+});
+
+test("normalizeModel extrai voz e formato de resposta do descritor speech", () => {
+  const model = normalizeModel(SPEECH_MODEL);
+  assert.deepEqual(model.speech.voiceValues, ["alloy", "nova"]);
+  assert.deepEqual(model.speech.responseFormatValues, ["mp3", "wav"]);
+  assert.deepEqual(model.outputModalities, ["speech"]);
+});
+
+test("normalizeModel sem descritores de voz devolve speech null", () => {
+  const model = normalizeModel(CHAT_MODEL);
+  assert.equal(model.speech, null);
+});
+
+test("normalizeModel tolera entrada malformada sem lançar", () => {
+  const model = normalizeModel(null);
+  assert.equal(model.id, "");
+  assert.deepEqual(model.outputModalities, []);
+  assert.deepEqual(model.supportedParameters, []);
+});
+
+test("isChatCompatible exige saída de texto", () => {
+  const list = [normalizeModel(CHAT_MODEL), normalizeModel(SPEECH_MODEL)];
+  assert.equal(isChatCompatible(list[0]), true);
+  assert.equal(isChatCompatible(list[1]), false);
+});
+
+test("supportsStructured reconhece parâmetros escritos ou tipados", () => {
+  assert.equal(supportsStructured(normalizeModel(CHAT_MODEL)), true);
+  assert.equal(supportsStructured(normalizeModel(SPEECH_MODEL)), true);
+  assert.equal(supportsStructured(normalizeModel(IMAGE_MODEL)), false);
+});
+
+test("supportsImageEdit aceita referências de entrada declaradas (string ou objeto) ou entrada de imagem", () => {
+  const byTypedParam = normalizeModel({
+    id: "x/edit-1",
+    input_modalities: ["text"],
+    output_modalities: ["image"],
+    supported_parameters: [{ name: "input_references" }],
+  });
+  assert.equal(supportsImageEdit(byTypedParam), true);
+
+  const byInputImage = normalizeModel({
+    id: "x/edit-2",
+    input_modalities: ["text", "image"],
+    output_modalities: ["image"],
+    supported_parameters: [],
+  });
+  assert.equal(supportsImageEdit(byInputImage), true);
+
+  const textOnly = normalizeModel({
+    id: "x/gen-only",
+    input_modalities: ["text"],
+    output_modalities: ["image"],
+    supported_parameters: ["seed"],
+  });
+  assert.equal(supportsImageEdit(textOnly), false);
+});
+
+test("supportsVoice filtra por voz declarada; sem voz específica aceita qualquer modelo de fala", () => {
+  const voice = normalizeModel(SPEECH_MODEL);
+  assert.equal(supportsVoice(voice, "alloy"), true);
+  assert.equal(supportsVoice(voice, "fenrir"), false);
+  assert.equal(supportsVoice(voice), true);
+  assert.equal(supportsVoice(normalizeModel(CHAT_MODEL), "alloy"), false);
+});
+
+test("supportsResponseFormat filtra por formato declarado; sem formato aceita qualquer modelo de fala", () => {
+  const voice = normalizeModel(SPEECH_MODEL);
+  assert.equal(supportsResponseFormat(voice, "mp3"), true);
+  assert.equal(supportsResponseFormat(voice, "flac"), false);
+  assert.equal(supportsResponseFormat(voice), true);
+  assert.equal(supportsResponseFormat(normalizeModel(CHAT_MODEL), "mp3"), false);
+});
+
+test("searchModels filtra por nome, id e descrição", () => {
+  const list = [normalizeModel(CHAT_MODEL), normalizeModel(IMAGE_MODEL)];
+  assert.deepEqual(searchModels(list, "chat").map((m) => m.id), ["acme/chat-1"]);
+  assert.deepEqual(searchModels(list, "imagens").map((m) => m.id), ["acme/image-1"]);
+  assert.equal(searchModels(list, "").length, 2);
+});
