@@ -369,6 +369,7 @@ export function sanitizeChatsForStorage(chats) {
       canvasTitle: m.canvasTitle,
       sources: m.sources,
       options: m.options,
+      workbookChoice: m.workbookChoice,
     })),
     canvasMessages: (chat.canvasMessages || []).map((m) => ({
       id: m.id,
