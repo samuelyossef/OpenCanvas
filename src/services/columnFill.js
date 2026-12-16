@@ -1,188 +1,145 @@
-import { evaluateDecisions } from "./decisionsClient";
+// Preenchimento de coluna linha a linha com a Decisions API do OpenRouter.
+// As funções puras (plano, leitura e escrita da tabela Markdown, veredito) não importam nada de rede,
+// então rodam no `node --test`. A chamada de decisão é injetada por quem usa (ColumnFillPanel).
+
+export const DEFAULT_CONFIDENCE_THRESHOLD = 0.5;
+
+/** Separa a regra "Coluna: Opção A/Opção B/..." em nome da coluna e opções. */
+export function parseRule(rule = "") {
+  const text = String(rule).trim();
+  const colon = text.indexOf(":");
+  const columnName = (colon === -1 ? text : text.slice(0, colon)).trim() || "Valor";
+  const labels =
+    colon === -1
+      ? []
+      : text
+          .slice(colon + 1)
+          .split("/")
+          .map((label) => label.trim())
+          .filter(Boolean);
+  return { columnName, labels };
+}
 
 /**
- * Column fill service - handles filling columns in spreadsheets
- * Uses decisionsClient to evaluate cell values and generate responses
+ * Plano para preencher uma coluna. A pergunta usa o tipo `choice` da Decisions API; as opções
+ * recebem chaves neutras (opt_0, opt_1...) e `options` mapeia de volta para o rótulo exibido.
  */
-export const columnFill = {
-  /**
-   * Create a plan for filling a column
-   * @param {string} rule - The rule to apply (e.g., "Classify as Urgency: Low/Medium/High/Critical")
-   * @returns {Object} Plan object with questions and configuration
-   */
-  createPlan: (rule) => {
-    // Parse the rule to extract key components
-    const ruleParts = rule.split(":");
-    const columnName = ruleParts[0].trim();
-    const instructions = ruleParts[1]?.trim() || "";
-    
-    // Generate questions based on the rule
-    const questions = [
-      // Basic information questions
-      {
-        id: "info",
-        type: "text",
-        question: `What is the ${columnName} for this item?`,
-        instruction: instructions,
+export function createPlan(rule) {
+  const { columnName, labels } = parseRule(rule);
+  if (labels.length < 2) {
+    throw new Error(
+      'Informe pelo menos duas opções depois dos dois pontos, separadas por "/" (ex.: Urgência: Baixa/Média/Alta).'
+    );
+  }
+  const options = Object.fromEntries(labels.map((label, index) => [`opt_${index}`, label]));
+  const criteria = Object.fromEntries(
+    Object.entries(options).map(([key, label]) => [key, `Classificar como "${label}".`])
+  );
+  return {
+    rule,
+    columnName,
+    options,
+    questions: {
+      value: {
+        type: "choice",
+        instructions: `Classifique esta linha segundo a regra: ${rule}`,
+        criteria,
       },
-      
-      // Confidence question
-      {
-        id: "confidence",
-        type: "score",
-        question: "How confident are you in this assessment (0-1)?",
-        minValue: 0,
-        maxValue: 1,
-        instruction: "Rate your confidence in the assessment",
-      },
-      
-      // Information sufficiency question
-      {
-        id: "sufficient",
-        type: "boolean",
-        question: "Is there enough information to make this assessment with confidence?",
-        instruction: "Answer yes or no",
-      },
-    ];
-    
-    return {
-      targetColumn: columnName,
-      rule,
-      questions,
-      thresholds: {
-        confidence: 0.5,
-        margin: 0.15,
-      },
-      instructions: "Classifique este item considerando o contexto e as informações disponíveis.",
-    };
-  },
+    },
+    confidenceThreshold: DEFAULT_CONFIDENCE_THRESHOLD,
+  };
+}
 
-  /**
-   * Evaluate a cell value using the decisions client
-   * @param {string} state - The cell value as plain text
-   * @param {Object} plan - The plan created by createPlan
-   * @param {AbortSignal} [signal] - Abort signal for cancellation
-   * @returns {Promise<Object>} Evaluation result with value, confidence, and verdict
-   */
-  evaluateCell: async ({ state, plan, signal }) => {
-    try {
-      // Call the decisions client
-      const result = await evaluateDecisions({
-        state,
-        questions: plan.questions,
-        signal,
-      });
-      
-      // Determine the verdict based on confidence and margin
-      const { confidence, margin, values } = result;
-      let verdict = "confiável";
-      
-      // Check if confidence is below threshold
-      if (confidence < plan.thresholds.confidence) {
-        verdict = "precisa de humano";
-      } 
-      // Check for tie between top values
-      else if (values.length > 1) {
-        const sortedValues = [...values].sort((a, b) => b.confidence - a.confidence);
-        if (sortedValues[0].confidence - sortedValues[1].confidence < plan.thresholds.margin) {
-          verdict = "precisa de humano";
-        }
-      }
-      
-      return {
-        value: values[0]?.value || "Não classificado",
-        confidence: confidence,
-        margin: margin,
-        verdict,
-        model: result.model,
-      };
-    } catch (err) {
-      if (err.name === "AbortError") {
-        throw new Error("Operation cancelled");
-      }
-      throw new Error(`Evaluation failed: ${err.message}`);
-    }
-  },
+/** Veredito de uma célula: abaixo do limiar de confiança, a decisão fica com uma pessoa. */
+export function verdictFor(confidence, threshold = DEFAULT_CONFIDENCE_THRESHOLD) {
+  return Number(confidence) >= threshold ? "confiável" : "precisa de humano";
+}
 
-  /**
-   * Apply the filled column to the spreadsheet
-   * @param {string} content - The current spreadsheet content as Markdown
-   * @param {number} columnIndex - The index of the column to fill (0-based)
-   * @param {string} header - The header for the new column
-   * @param {Array<Object>} values - Array of evaluation results
-   * @returns {string} Updated spreadsheet content with new column
-   */
-  applyColumn: (content, columnIndex, header, values) => {
-    // Parse the Markdown content into lines
-    const lines = content.split("\n");
-    
-    // Find the header line and the data lines
-    const headerLineIndex = lines.findIndex(line => 
-      line.startsWith("|") && line.toLowerCase().includes(header.toLowerCase())
-    );
-    
-    // If header doesn't exist, add it
-    let newLines = [...lines];
-    if (headerLineIndex === -1) {
-      // Find where to insert the header (after the main header)
-      const mainHeaderIndex = lines.findIndex(line => 
-        line.startsWith("|") && !line.includes("|") && line.trim() !== ""
-      );
-      
-      if (mainHeaderIndex !== -1) {
-        // Insert new header after the main header
-        newLines.splice(mainHeaderIndex + 1, 0, `| ${header} |`);
-        // Add separator line
-        if (mainHeaderIndex + 1 < lines.length) {
-          const separatorLine = lines[mainHeaderIndex + 1];
-          if (separatorLine.startsWith("|")) {
-            const parts = separatorLine.split("|").map(p => p.trim());
-            newLines.splice(mainHeaderIndex + 2, 0, 
-              `| ${parts[0]} | ${header} | ${parts[parts.length - 1]} |`
-            );
-          }
-        }
-      } else {
-        // No main header found, add at beginning
-        newLines.unshift(`| ${header} |`);
-        newLines.push("|---|---|");
-      }
-    } else {
-      // Header exists, update it
-      const headerLine = lines[headerLineIndex];
-      const parts = headerLine.split("|").map(p => p.trim());
-      if (parts.length > columnIndex + 1) {
-        parts[columnIndex + 1] = header;
-        newLines[headerLineIndex] = parts.join("|") + "|";
-      }
-    }
-    
-    // Add the new column values to the data rows
-    const dataRows = lines.filter(line => 
-      line.startsWith("|") && !line.includes(header) && line !== "|" && !line.startsWith("|---|")
-    );
-    
-    // Add values to the data rows
-    const updatedDataRows = [...dataRows];
-    values.forEach((value, index) => {
-      const rowIndex = index;
-      if (rowIndex < updatedDataRows.length) {
-        const row = updatedDataRows[rowIndex];
-        const parts = row.split("|").map(p => p.trim());
-        if (parts.length > columnIndex + 1) {
-          parts[columnIndex + 1] = value.value;
-          updatedDataRows[rowIndex] = parts.join("|") + "|";
-        }
-      }
-    });
-    
-    // Replace the data rows
-    newLines.splice(
-      headerLineIndex + 1,
-      dataRows.length,
-      ...updatedDataRows
-    );
-    
-    return newLines.join("\n");
-  },
-};
+/**
+ * Avalia uma linha. `decide` recebe { state, questions, signal } e devolve { answers, model }
+ * (o retorno de openRouterDecisions). Cancelamento propaga como AbortError.
+ */
+export async function evaluateCell({ state, plan, decide, signal }) {
+  let result;
+  try {
+    result = await decide({ state, questions: plan.questions, signal });
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    throw new Error(`Falha na avaliação: ${err?.message || "erro desconhecido"}`);
+  }
+  const answer = result?.answers?.value;
+  const confidence = Number(answer?.confidence ?? 0);
+  const label = answer?.choice ? plan.options[answer.choice] : undefined;
+  const value = label ?? "Não classificado";
+  return {
+    value,
+    confidence,
+    verdict: label ? verdictFor(confidence, plan.confidenceThreshold) : "precisa de humano",
+    model: result?.model,
+  };
+}
+
+const isTableLine = (line) => line.trim().startsWith("|");
+
+/** Quebra uma linha `| a | b |` em células. */
+export function splitRow(line) {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+const isSeparatorRow = (cells) => cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell));
+
+/**
+ * Localiza a primeira tabela Markdown (linhas começando com "|") do conteúdo.
+ * Devolve índices de início/fim (fim exclusivo), cabeçalho e linhas de dados.
+ */
+export function findTable(content) {
+  const lines = String(content ?? "").split("\n");
+  const start = lines.findIndex(isTableLine);
+  if (start === -1) return null;
+  let end = start;
+  while (end < lines.length && isTableLine(lines[end])) end += 1;
+
+  const block = lines.slice(start, end).map(splitRow);
+  const headers = block[0];
+  const bodyStart = block[1] && isSeparatorRow(block[1]) ? 2 : 1;
+  return { start, end, headers, rows: block.slice(bodyStart) };
+}
+
+const escapeCell = (value) => String(value ?? "").replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
+const formatRow = (cells) => `| ${cells.map(escapeCell).join(" | ")} |`;
+
+/**
+ * Acrescenta (ou sobrescreve, se o cabeçalho já existir) uma coluna na primeira tabela do conteúdo.
+ * `values` segue a ordem das linhas de dados. Texto fora da tabela não muda.
+ */
+export function addColumn(content, header, values) {
+  const table = findTable(content);
+  if (!table) throw new Error("Não encontrei uma tabela neste Canvas.");
+
+  const headers = [...table.headers];
+  let column = headers.indexOf(header);
+  if (column === -1) {
+    headers.push(header);
+    column = headers.length - 1;
+  }
+
+  const rows = table.rows.map((row, index) => {
+    const cells = Array.from({ length: headers.length }, (_, c) => row[c] ?? "");
+    if (index < values.length) cells[column] = values[index];
+    return cells;
+  });
+
+  const rebuilt = [
+    formatRow(headers),
+    formatRow(headers.map(() => "---")),
+    ...rows.map(formatRow),
+  ];
+  const lines = String(content).split("\n");
+  lines.splice(table.start, table.end - table.start, ...rebuilt);
+  return lines.join("\n");
+}
