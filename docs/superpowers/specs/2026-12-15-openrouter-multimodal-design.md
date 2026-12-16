@@ -1,7 +1,7 @@
 # Integração OpenRouter multimodal e roteamento — Design
 
-**Data:** 2026-12-15  
-**Status:** aguardando aprovação
+**Data:** 2026-12-15
+**Status:** aprovado
 
 ## Intenção
 
