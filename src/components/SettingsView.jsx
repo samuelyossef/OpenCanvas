@@ -69,6 +69,9 @@ import { cn } from "../lib/utils";
 import { LogsPanel } from "./LogsPanel";
 import { AGENT_SKILLS, GOOGLE_MCP_SERVERS } from "../mcp/googleMcp";
 
+import { t, setLanguage, LANGUAGES } from "../i18n";
+import { useLanguage } from "../i18n/useLanguage.js";
+
 export const SettingsView = memo(function SettingsView({
   settingsSection,
   onChangeSection,
@@ -89,6 +92,7 @@ export const SettingsView = memo(function SettingsView({
   chatsCount,
   onSaveContextNow,
 }) {
+  const lang = useLanguage();
   const [expandedSkillId, setExpandedSkillId] = useState(null);
   const activeSkillsCount = AGENT_SKILLS.filter((s) => enabledSkills[s.id] !== false).length;
 
@@ -626,6 +630,22 @@ export const SettingsView = memo(function SettingsView({
                 <p className="mt-1 text-xs text-neutral-500">
                   Gerencie as conversas salvas localmente no navegador.
                 </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200/90 bg-neutral-50/50 p-4">
+                <div>
+                  <div className="text-sm font-medium text-neutral-900">{t("settings.language")}</div>
+                  <p className="mt-0.5 text-xs text-neutral-500">{t("settings.language.hint")}</p>
+                </div>
+                <select
+                  value={lang}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  className="rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-800"
+                >
+                  {Object.entries(LANGUAGES).map(([code, label]) => (
+                    <option key={code} value={code}>{label}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200/90 bg-neutral-50/50 p-4">

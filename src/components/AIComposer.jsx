@@ -70,6 +70,8 @@ import { extractFileText } from "../lib/fileExtraction";
 import { toastStore } from "../lib/notifications";
 import { getOpenRouterApiKey } from "../config/apiKey";
 import { getFunctionPrefs } from "../config/openrouterPrefs";
+import { t } from "../i18n";
+import { useLanguage } from "../i18n/useLanguage.js";
 import { getActiveProvider, setActiveProvider } from "../config/modelPrefs";
 
 const PROVIDER_OPTIONS = [
@@ -87,6 +89,7 @@ export const AIComposer = memo(function AIComposer({
   compact = false,
   placeholderOverride = "",
 }) {
+  useLanguage();
   const inputRef = useRef(null);
   const fileRef = useRef(null);
   const typing = useRef(0);
@@ -110,7 +113,7 @@ export const AIComposer = memo(function AIComposer({
     models ||
     (openRouterActive
       ? orPrimary
-        ? [{ id: orPrimary, name: orPrimary, note: "OpenRouter · modelo principal de Chat" }]
+        ? [{ id: orPrimary, name: orPrimary, note: t("composer.orChatModel") }]
         : []
       : CHAT_MODELS);
   const [model, setModel] = useState(() =>
@@ -345,7 +348,7 @@ export const AIComposer = memo(function AIComposer({
   const btnSize = compact ? 36 : 40;
   const activeModelLabel = imageMode
     ? NANO_BANANA_MODELS.find((m) => m.id === imageModel)?.name || "Nano Banana 3"
-    : listModels.find((m) => m.id === model)?.name || model || "Escolher modelo";
+    : listModels.find((m) => m.id === model)?.name || model || t("composer.chooseModel");
 
   return (
     <div onKeyDown={onKeyDown} className="relative w-full">
@@ -445,7 +448,7 @@ export const AIComposer = memo(function AIComposer({
                 onChange={(e) => setText(e.target.value)}
                 onFocus={() => setFocus(true)}
                 onBlur={() => setFocus(false)}
-                aria-label="Mensagem"
+                aria-label={t("composer.messageLabel")}
                 autoComplete="off"
                 className={cn(
                   "relative z-10 block w-full resize-none overflow-y-auto bg-transparent px-2 leading-relaxed outline-none",
@@ -464,10 +467,10 @@ export const AIComposer = memo(function AIComposer({
                       className={cn("truncate text-[#9a9a96]", compact ? "text-[14px]" : "text-[16px]")}
                     >
                       {listening
-                        ? "Ouvindo…"
+                        ? t("composer.listening")
                         : placeholderOverride ||
                           (imageMode
-                            ? "Descreva a imagem para gerar ou editar…"
+                            ? t("composer.describeImage")
                             : prompts[promptIdx % prompts.length])}
                     </motion.span>
                   </AnimatePresence>
@@ -482,7 +485,7 @@ export const AIComposer = memo(function AIComposer({
                   e.stopPropagation();
                   fileRef.current?.click();
                 }}
-                aria-label="Adicionar arquivos"
+                aria-label={t("composer.addFiles")}
                 className="grid shrink-0 cursor-pointer place-items-center rounded-full bg-[#111] text-white transition-transform duration-150 active:scale-95"
                 style={{ width: btnSize, height: btnSize }}
               >
@@ -530,7 +533,7 @@ export const AIComposer = memo(function AIComposer({
                 {menu && (
                   <motion.ul
                     role="listbox"
-                    aria-label="Modelo"
+                    aria-label={t("composer.modelLabel")}
                     initial={{ opacity: 0, y: 6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 6, scale: 0.97 }}
@@ -542,7 +545,7 @@ export const AIComposer = memo(function AIComposer({
                       <li role="presentation" className="mb-1 px-1 pt-0.5">
                         <div
                           role="radiogroup"
-                          aria-label="Provedor usado agora"
+                          aria-label={t("composer.providerLabel")}
                           className="grid grid-cols-2 gap-1 rounded-[14px] bg-[#f3f3f1] p-1"
                         >
                           {PROVIDER_OPTIONS.map((p) => {
@@ -555,7 +558,7 @@ export const AIComposer = memo(function AIComposer({
                                 role="radio"
                                 aria-checked={on}
                                 disabled={disabled}
-                                title={disabled ? "Adicione a chave do OpenRouter em Modelos e roteadores" : undefined}
+                                title={disabled ? t("composer.addOrKeyHint") : undefined}
                                 onClick={() => chooseProvider(p.id)}
                                 className={`rounded-[11px] px-2 py-1.5 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                                   on ? "bg-[#111] text-white" : "text-[#555] hover:bg-white"
@@ -667,7 +670,7 @@ export const AIComposer = memo(function AIComposer({
                     setResearch(false);
                   }
                 }}
-                title="Imagem (Nano Banana)"
+                title={t("composer.imageNanoBanana")}
                 className={cn(
                   "flex cursor-pointer items-center gap-1 rounded-full font-medium transition-colors",
                   compact ? "h-7 px-2 text-[11px]" : "h-8 px-2.5 text-[12px]",
@@ -677,12 +680,12 @@ export const AIComposer = memo(function AIComposer({
                 )}
               >
                 <ImageIcon className={compact ? "size-3" : "size-3.5"} strokeWidth={2} />
-                <span className={compact ? "hidden" : "hidden sm:inline"}>Imagem</span>
+                <span className={compact ? "hidden" : "hidden sm:inline"}>{t("composer.image")}</span>
               </button>
 
               {hasDetectedUrl && (
                 <span
-                  title="URL Context ativo: o modelo lerá o link automaticamente"
+                  title={t("composer.urlContextActive")}
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 font-medium text-blue-700",
                     compact ? "h-7 px-2 text-[10px]" : "h-8 px-2.5 text-[11px]"
@@ -705,8 +708,8 @@ export const AIComposer = memo(function AIComposer({
                 <button
                   type="button"
                   onClick={resetInput}
-                  aria-label="Reiniciar input"
-                  title="Reiniciar input"
+                  aria-label={t("composer.resetInput")}
+                  title={t("composer.resetInput")}
                   className={cn(
                     "grid shrink-0 cursor-pointer place-items-center rounded-full text-[#777] transition-colors hover:bg-[#f3f3f1] hover:text-[#111]",
                     compact ? "size-7" : "size-8"
@@ -726,7 +729,7 @@ export const AIComposer = memo(function AIComposer({
                     startListening();
                   }
                 }}
-                aria-label={action === "send" ? "Enviar" : action === "stop" ? "Parar" : "Entrada por voz"}
+                aria-label={action === "send" ? t("composer.send") : action === "stop" ? t("composer.stop") : t("composer.voiceInput")}
                 className="relative grid shrink-0 cursor-pointer place-items-center rounded-full bg-[#111] text-white transition-transform duration-150 active:scale-95"
                 style={{ width: btnSize, height: btnSize }}
               >

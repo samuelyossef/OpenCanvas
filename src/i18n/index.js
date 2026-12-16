@@ -1,13 +1,14 @@
-// Interface language: English by default, Portuguese still selectable.
+// Interface language: English by default, with Portuguese and Spanish selectable.
 // The choice is stored only in this browser's localStorage under its own key.
 import en from "./en.js";
 import pt from "./pt.js";
+import es from "./es.js";
 
 export const LANGUAGE_STORAGE = "espaco_branco_lang_v1";
 export const DEFAULT_LANGUAGE = "en";
-export const LANGUAGES = { en: "English", pt: "Português" };
+export const LANGUAGES = { en: "English", pt: "Português", es: "Español" };
 
-const DICTIONARIES = { en, pt };
+const DICTIONARIES = { en, pt, es };
 const listeners = new Set();
 
 export function normalizeLanguage(value) {

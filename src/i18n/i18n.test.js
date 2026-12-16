@@ -18,6 +18,13 @@ test("English is the default language", () => {
   assert.equal(i18n.getLanguage(), "en");
 });
 
+test("Spanish is a selectable language", () => {
+  store.set(i18n.LANGUAGE_STORAGE, "es");
+  assert.equal(i18n.getLanguage(), "es");
+  assert.equal(i18n.t("settings.language", {}, "es"), "Idioma");
+  assert.equal(i18n.LANGUAGES.es, "Español");
+});
+
 test("an unknown stored language falls back to English", () => {
   store.set(i18n.LANGUAGE_STORAGE, "fr");
   assert.equal(i18n.getLanguage(), "en");
