@@ -11,9 +11,12 @@ import {
   Download,
   LineChart,
   Maximize2,
+  Pencil,
   PieChart,
+  Plus,
   Search,
   Table2,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -73,11 +76,121 @@ function downloadBlob(content, mime, filename) {
 // 1. TABELA INTERATIVA (DataTableBlockView)
 // ============================================================================
 
+/** Grade editável de células, cabeçalhos, linhas e colunas (usada no Canvas). */
+function EditableGrid({ headers = [], rows = [], alignments = [], onChange }) {
+  const width = headers.length;
+  const grid = rows.map((row) => headers.map((_, j) => String(row?.[j] ?? "")));
+  const alignAt = (j) => alignments[j] || "left";
+  const aligns = headers.map((_, i) => alignAt(i));
+  const emit = (h, r, a) => onChange?.({ headers: h, rows: r, alignments: a });
+
+  const setHeader = (c, v) => emit(headers.map((h, i) => (i === c ? v : h)), grid, aligns);
+  const setCell = (r, c, v) =>
+    emit(headers, grid.map((row, i) => (i === r ? row.map((x, j) => (j === c ? v : x)) : row)), aligns);
+  const addRow = () => emit(headers, [...grid, headers.map(() => "")], aligns);
+  const delRow = (r) => emit(headers, grid.filter((_, i) => i !== r), aligns);
+  const addCol = () =>
+    emit([...headers, `Coluna ${width + 1}`], grid.map((row) => [...row, ""]), [...aligns, "left"]);
+  const delCol = (c) => {
+    if (width <= 1) return;
+    emit(
+      headers.filter((_, i) => i !== c),
+      grid.map((row) => row.filter((_, j) => j !== c)),
+      aligns.filter((_, i) => i !== c)
+    );
+  };
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-xs">
+        <thead className="bg-neutral-50 text-[11px] font-semibold text-neutral-700">
+          <tr className="border-b border-neutral-200">
+            {headers.map((h, c) => (
+              <th key={c} className="px-2 py-2">
+                <div className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    value={h}
+                    onChange={(e) => setHeader(c, e.target.value)}
+                    aria-label={`Cabeçalho da coluna ${c + 1}`}
+                    style={{ textAlign: alignAt(c) }}
+                    className="min-w-[6rem] flex-1 rounded-md border border-neutral-200 bg-white px-2 py-1 font-semibold text-neutral-900 outline-none focus:border-neutral-400"
+                  />
+                  {width > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => delCol(c)}
+                      title="Remover coluna"
+                      aria-label={`Remover coluna ${c + 1}`}
+                      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-900"
+                    >
+                      <Trash2 className="size-3" />
+                    </button>
+                  )}
+                </div>
+              </th>
+            ))}
+            <th className="w-8" />
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-neutral-100 bg-white text-neutral-800">
+          {grid.map((row, r) => (
+            <tr key={r}>
+              {headers.map((_, c) => (
+                <td key={c} className="px-2 py-1.5">
+                  <input
+                    type="text"
+                    value={row[c]}
+                    onChange={(e) => setCell(r, c, e.target.value)}
+                    aria-label={`Linha ${r + 1}, coluna ${c + 1}`}
+                    style={{ textAlign: alignAt(c) }}
+                    className="w-full min-w-[5rem] rounded-md border border-transparent bg-transparent px-2 py-1 text-neutral-800 outline-none hover:border-neutral-200 focus:border-neutral-400 focus:bg-white"
+                  />
+                </td>
+              ))}
+              <td className="px-1">
+                <button
+                  type="button"
+                  onClick={() => delRow(r)}
+                  title="Remover linha"
+                  aria-label={`Remover linha ${r + 1}`}
+                  className="grid size-6 cursor-pointer place-items-center rounded-full text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-900"
+                >
+                  <Trash2 className="size-3" />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="flex items-center gap-2 border-t border-neutral-100 px-3 py-2 text-[11px]">
+        <button
+          type="button"
+          onClick={addRow}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 font-medium text-neutral-700 hover:bg-neutral-100"
+        >
+          <Plus className="size-3" />
+          <span>Linha</span>
+        </button>
+        <button
+          type="button"
+          onClick={addCol}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 font-medium text-neutral-700 hover:bg-neutral-100"
+        >
+          <Plus className="size-3" />
+          <span>Coluna</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export const DataTableBlockView = memo(function DataTableBlockView({
   headers = [],
   rows = [],
   alignments = [],
   defaultShowChart = false,
+  onChange,
 }) {
   const [query, setQuery] = useState("");
   const [sortCol, setSortCol] = useState(null);
@@ -85,6 +198,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
   const [copiedFmt, setCopiedFmt] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [showInlineChart, setShowInlineChart] = useState(defaultShowChart);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (!expanded) return undefined;
@@ -227,7 +341,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
                 {filteredAndSortedRows.length} linha(s) · {headers.length} col.
               </span>
             </span>
-            {rows.length > 3 && (
+            {rows.length > 3 && !editing && (
               <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-neutral-400" />
                 <input
@@ -243,6 +357,21 @@ export const DataTableBlockView = memo(function DataTableBlockView({
           </div>
 
           <div className="flex items-center gap-1">
+            {onChange && (
+              <button
+                type="button"
+                onClick={() => setEditing((v) => !v)}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 font-medium transition-colors",
+                  editing
+                    ? "bg-neutral-900 text-white"
+                    : "border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"
+                )}
+              >
+                <Pencil className="size-3" />
+                <span>{editing ? "Concluir" : "Editar"}</span>
+              </button>
+            )}
             {inlineChartConfig && (
               <button
                 type="button"
@@ -299,7 +428,11 @@ export const DataTableBlockView = memo(function DataTableBlockView({
           </div>
         )}
 
-        {renderTableGrid(false)}
+        {editing && onChange ? (
+          <EditableGrid headers={headers} rows={rows} alignments={alignments} onChange={onChange} />
+        ) : (
+          renderTableGrid(false)
+        )}
       </div>
 
       {typeof document !== "undefined" && createPortal(
@@ -365,6 +498,7 @@ export const DataChartBlockView = memo(function DataChartBlockView({
   inOverlay = false,
   controlledType,
   onChartTypeChange,
+  onChange,
 }) {
   const normalized = useMemo(() => {
     const rawData = Array.isArray(config?.data) ? config.data.slice(0, MAX_CHART_POINTS) : [];
@@ -401,6 +535,7 @@ export const DataChartBlockView = memo(function DataChartBlockView({
   const [selectedPieSeries, setSelectedPieSeries] = useState(normalized?.series?.[0] || "");
   const [hoverIdx, setHoverIdx] = useState(null);
   const [expanded, setExpanded] = useState(false);
+  const [dataEditing, setDataEditing] = useState(false);
   const svgRef = useRef(null);
   const chartInstanceId = useRef(`chart-${Math.random().toString(36).slice(2, 8)}`).current;
 
@@ -445,6 +580,18 @@ export const DataChartBlockView = memo(function DataChartBlockView({
 
   const { title, xKey, series, rows } = normalized;
   const maxVal = Math.max(1, ...rows.flatMap((r) => series.map((s) => Math.max(0, Number(r[s]) || 0))));
+
+  const handleChartGridChange = ({ headers: nextHeaders, rows: nextRows }) => {
+    if (!onChange) return;
+    const data = nextRows.map((row) => {
+      const item = {};
+      nextHeaders.forEach((key, i) => {
+        item[key] = i === 0 ? String(row[i] ?? "") : parseSortableNumber(String(row[i] ?? "")) ?? 0;
+      });
+      return item;
+    });
+    onChange({ ...config, xKey: nextHeaders[0], series: nextHeaders.slice(1), data });
+  };
 
   const handleDownloadSvg = () => {
     if (!svgRef.current) return;
@@ -516,6 +663,20 @@ export const DataChartBlockView = memo(function DataChartBlockView({
             })}
           </div>
 
+          {onChange && !inOverlay && (
+            <button
+              type="button"
+              onClick={() => setDataEditing((v) => !v)}
+              title="Editar dados do gráfico"
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-medium transition-colors",
+                dataEditing ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900"
+              )}
+            >
+              <Pencil className="size-3" />
+              <span>{dataEditing ? "Concluir" : "Editar"}</span>
+            </button>
+          )}
           {chartType !== "table" && (
             <button
               type="button"
@@ -549,6 +710,26 @@ export const DataChartBlockView = memo(function DataChartBlockView({
           )}
         </div>
       </div>
+
+      {dataEditing && onChange && (
+        <div className="space-y-3 border-b border-neutral-200/80 bg-neutral-50/60 p-3">
+          <label className="flex items-center gap-2 text-[11px] font-medium text-neutral-600">
+            <span className="shrink-0">Título</span>
+            <input
+              type="text"
+              value={config?.title || ""}
+              onChange={(e) => onChange({ ...config, title: e.target.value })}
+              placeholder="Título do gráfico"
+              className="min-w-0 flex-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs text-neutral-900 outline-none focus:border-neutral-400"
+            />
+          </label>
+          <EditableGrid
+            headers={[xKey, ...series]}
+            rows={rows.map((r) => [xKey, ...series].map((k) => String(r[k] ?? "")))}
+            onChange={handleChartGridChange}
+          />
+        </div>
+      )}
 
       {summaryStats && chartType !== "table" && (
         <div className="grid grid-cols-3 gap-2 border-b border-neutral-100 bg-neutral-50/40 px-4 py-2.5">
