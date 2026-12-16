@@ -388,6 +388,7 @@ export function sanitizeChatsForStorage(chats) {
           sources: chat.canvasData.sources || [],
           workbookId: chat.canvasData.workbookId || null,
           workbookName: chat.canvasData.workbookName || "",
+          workbookReadOnly: Boolean(chat.canvasData.workbookReadOnly),
         }
       : { title: "", content: "", mode: "text", isResearchArtifact: false, sources: [], workbookId: null, workbookName: "" },
   }));

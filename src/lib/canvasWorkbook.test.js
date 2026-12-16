@@ -34,7 +34,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-import { contentFromWorkbookBytes, summarizeWorkbook } from "./canvasWorkbook.js";
+import { contentFromWorkbookBytes, summarizeWorkbook, toXlsxBytes } from "./canvasWorkbook.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => new Uint8Array(readFileSync(join(here, "__fixtures__", name)));
@@ -51,4 +51,13 @@ test("contentFromWorkbookBytes devolve o texto das abas e o CSV puro", () => {
   assert.match(text, /## Planilha:/);
   const csv = contentFromWorkbookBytes(new TextEncoder().encode("a,b\n1,2"), "x.csv");
   assert.equal(csv, "a,b\n1,2");
+});
+
+test("toXlsxBytes converte csv para um .xlsx real e mantém o xlsx intacto", () => {
+  const xlsx = toXlsxBytes(new TextEncoder().encode("a,b\n1,2"), "x.csv");
+  // assinatura de arquivo zip (xlsx)
+  assert.equal(xlsx[0], 0x50);
+  assert.equal(xlsx[1], 0x4b);
+  const original = fixture("sample.xlsx");
+  assert.equal(toXlsxBytes(original, "sample.xlsx"), original);
 });
