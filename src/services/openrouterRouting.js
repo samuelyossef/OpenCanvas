@@ -69,6 +69,22 @@ export function isRetryableStatus(status) {
   return RETRYABLE_STATUS.has(status) || (status >= 500 && status < 600);
 }
 
+function delay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        const abort = new Error("A requisição foi cancelada.");
+        abort.name = "AbortError";
+        reject(abort);
+      },
+      { once: true },
+    );
+  });
+}
+
 function isAbortError(err) {
   return err?.name === "AbortError" || err?.code === 20 || err?.code === "ABORT_ERR";
 }
@@ -106,6 +122,8 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
       if (status === 401) throw err;
       if (isRetryableStatus(status)) {
         lastError = err;
+        // Limite de taxa com Retry-After curto: espera antes do próximo candidato.
+        if (err?.retryAfterMs > 0) await delay(err.retryAfterMs, signal);
         continue;
       }
       throw err;

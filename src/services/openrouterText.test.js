@@ -30,7 +30,7 @@ const {
   openRouterDecisions,
   pcmToWav,
 } = await import("./openrouter.js");
-const { callGeminiTextAPI, callGeminiStructuredCanvasAction } = await import("./gemini.js");
+const { callGeminiTextAPI, callGeminiStructuredCanvasAction, openRouterFailureMessage } = await import("./gemini.js");
 
 const textPayload = () => ({
   contents: [{ role: "user", parts: [{ text: "Olá" }] }],
@@ -656,3 +656,53 @@ test("cancelamento não gera nova tentativa no cliente", async () => {
   );
   assert.equal(chatCalls().length, 1);
 });
+
+test("400 com reasoning repete o mesmo modelo sem reasoning nem require_parameters", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.reasoning) return jsonResponse({ error: { message: "reasoning não suportado" } }, 400);
+    return jsonResponse(openRouterResponse("sem reasoning", "principal"));
+  });
+  const payload = { ...textPayload(), generationConfig: { thinkingConfig: { thinkingLevel: "HIGH" } } };
+
+  const response = await openRouterGenerate(payload, "principal", undefined, {
+    routing: { ...DEFAULT_ROUTING_FOR_TEST, requireParameters: true },
+  });
+  const data = await response.json();
+
+  assert.equal(data.candidates[0].content.parts[0].text, "sem reasoning");
+  assert.equal(chatCalls().length, 2);
+  assert.equal(chatCalls()[0].body.reasoning.effort, "high");
+  assert.equal(chatCalls()[1].body.reasoning, undefined);
+  assert.equal(chatCalls()[1].body.provider?.require_parameters, undefined);
+});
+
+test("429 final leva o último modelo no cabeçalho e a mensagem o nomeia", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }, 429));
+
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["fallback"] });
+
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("x-openrouter-model"), "fallback");
+  assert.match(await openRouterFailureMessage(response), /429\)? ?no modelo fallback|modelo fallback/);
+});
+
+test("Retry-After curto espera antes do próximo candidato", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "principal") {
+      return new Response(JSON.stringify({ error: { message: "limite" } }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "retry-after": "1" },
+      });
+    }
+    return jsonResponse(openRouterResponse("ok", "fallback"));
+  });
+  const started = Date.now();
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["fallback"] });
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "ok");
+  assert.ok(Date.now() - started >= 900, "deveria esperar cerca de 1 s");
+});
+
+const DEFAULT_ROUTING_FOR_TEST = { sort: null, partition: "model", order: [], only: [], ignore: [], allowFallbacks: true, requireParameters: false, dataCollection: "allow", zdr: false, maxPrice: { prompt: "", completion: "", image: "", request: "" } };
