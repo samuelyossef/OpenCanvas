@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 
+import { splitChatContent } from "./dataParsers.js";
 import {
   extractMarkdownTables,
   parseMarkdownTableLines,
@@ -36,6 +37,12 @@ function makeUniqueSheetName(candidate, usedNames) {
 
 export function hasCanvasTables(content) {
   return extractMarkdownTables(content).length > 0;
+}
+
+// Conteúdo com bloco de gráfico (```chart) abre como documento, não como planilha,
+// para que tabela e gráfico apareçam no Canvas exatamente como no chat.
+export function hasCanvasChart(content) {
+  return splitChatContent(content).some((segment) => segment.type === "chart");
 }
 
 export function createCanvasWorkbook(content, title = "Planilha") {

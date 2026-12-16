@@ -5,10 +5,18 @@ import * as XLSX from "xlsx";
 import {
   applyTablesToMarkdown,
   createCanvasWorkbook,
+  hasCanvasChart,
   hasCanvasTables,
   workbookBufferToTables,
 } from "./canvasSpreadsheet.js";
 import { extractMarkdownTables, parseMarkdownTableLines } from "./utils.js";
+
+test("hasCanvasChart detects a chart block so table+chart opens as a document", () => {
+  const withChart = '| A | B |\n| - | - |\n| 1 | 2 |\n\n```chart\n{"type":"bar","xKey":"A","series":["B"],"data":[{"A":"x","B":1}]}\n```';
+  assert.equal(hasCanvasChart(withChart), true);
+  assert.equal(hasCanvasChart("| A | B |\n| - | - |\n| 1 | 2 |"), false);
+  assert.equal(hasCanvasChart(""), false);
+});
 
 const TWO_TABLES = `
 | First | Value |
