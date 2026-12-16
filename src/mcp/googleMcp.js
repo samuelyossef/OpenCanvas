@@ -161,8 +161,8 @@ export const GOOGLE_MCP_SERVERS = [
     name: "Google Drive",
     namespace: "mcp.google.drive",
     requiresGoogleLogin: true,
-    description: "Buscar, listar e importar arquivos e pastas do Drive",
-    tools: ["google_drive_search", "google_drive_get_file"],
+    description: "Buscar e listar arquivos e pastas do Drive",
+    tools: ["google_drive_search"],
     writeTools: [],
   },
   {
@@ -311,7 +311,7 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
         type: "OBJECT",
         properties: {
           title: { type: "STRING", description: "Título do evento." },
-          dateTime: { type: "STRING", description: "Data e horário de início." },
+          dateTime: { type: "STRING", description: "Data e horário de início em ISO 8601 (ex: 2026-01-31T15:00:00)." },
           durationMinutes: { type: "NUMBER", description: "Duração em minutos." },
         },
         required: ["title", "dateTime"],
@@ -476,95 +476,132 @@ export async function executeGoogleMcpToolCall(fnCall, mcpConfig = {}) {
     }
   }
 
+  if (!hasRealOAuthToken) {
+    return {
+      app: "Google Workspace MCP",
+      status: "not_connected",
+      message:
+        "Sem acesso real à conta Google (modo demonstração). Nada foi lido nem criado. Peça ao usuário para informar o Google OAuth Client ID nas Configurações e entrar novamente.",
+    };
+  }
+
+  const gfetch = async (url, init = {}) => {
+    const res = await fetch(url, {
+      ...init,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      const hint =
+        res.status === 401 || res.status === 403
+          ? " Reconecte a Conta Google e confira se a API está ativada no Google Cloud."
+          : "";
+      throw new Error(`Google API ${res.status}.${hint} ${detail.slice(0, 300)}`);
+    }
+    return res;
+  };
+  const gjson = async (url, init) => (await gfetch(url, init)).json();
+  const listFiles = async (term, mimeType) => {
+    const safe = String(term || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const q = encodeURIComponent(
+      `name contains '${safe}' and trashed = false${mimeType ? ` and mimeType = '${mimeType}'` : ""}`
+    );
+    const json = await gjson(
+      `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=8&fields=files(id,name,mimeType,modifiedTime,webViewLink)`
+    );
+    return json.files || [];
+  };
+  // Aceita o ID do arquivo ou o nome dele.
+  const resolveFileId = async (titleOrId, mimeType) => {
+    const value = String(titleOrId || "").trim();
+    if (/^[\w-]{25,}$/.test(value)) return value;
+    const [file] = await listFiles(value, mimeType);
+    if (!file) throw new Error(`Arquivo "${value}" não encontrado no Drive.`);
+    return file.id;
+  };
+
   try {
     if (name === "google_drive_search") {
-      if (hasRealOAuthToken) {
-        const q = encodeURIComponent(`name contains '${String(args.query || "").replace(/'/g, "\\'")}' and trashed = false`);
-        const res = await fetch(
-          `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=8&fields=files(id,name,mimeType,modifiedTime,webViewLink)`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        if (res.ok) {
-          const json = await res.json();
-          return { app: "Google Drive", files: json.files || [] };
-        }
-      }
-      return {
-        app: "Google Drive",
-        account: mcpConfig?.googleAccount?.email,
-        query: args.query,
-        note: "Conectado via perfil Google. Informe um Google OAuth Client ID nas configurações para listar arquivos reais da nuvem.",
-      };
+      return { app: "Google Drive", files: await listFiles(args.query) };
     }
 
     if (name === "gmail_list_messages") {
-      if (hasRealOAuthToken) {
-        const q = encodeURIComponent(args.query || "");
-        const res = await fetch(
-          `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=5`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        if (res.ok) {
-          const json = await res.json();
-          return { app: "Gmail", messages: json.messages || [] };
-        }
-      }
-      return {
-        app: "Gmail",
-        account: mcpConfig?.googleAccount?.email,
-        query: args.query,
-        note: "Sessão Gmail vinculada à conta conectada.",
-      };
+      const base = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
+      const list = await gjson(`${base}?q=${encodeURIComponent(args.query || "")}&maxResults=5`);
+      const messages = await Promise.all(
+        (list.messages || []).map(async ({ id }) => {
+          const m = await gjson(
+            `${base}/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`
+          );
+          const headers = Object.fromEntries((m.payload?.headers || []).map((h) => [h.name, h.value]));
+          return { id, from: headers.From, subject: headers.Subject, date: headers.Date, snippet: m.snippet };
+        })
+      );
+      return { app: "Gmail", messages };
     }
 
     if (name === "gmail_create_draft") {
-      return {
-        app: "Gmail",
-        status: "draft_created",
-        draft: { to: args.to, subject: args.subject, body: args.body },
-      };
+      const oneLine = (v) => String(v || "").replace(/[\r\n]+/g, " ").trim();
+      const base64 = (v) => btoa(String.fromCharCode(...new TextEncoder().encode(v)));
+      const subject = oneLine(args.subject);
+      const mime = [
+        `To: ${oneLine(args.to)}`,
+        `Subject: =?UTF-8?B?${base64(subject)}?=`,
+        "MIME-Version: 1.0",
+        "Content-Type: text/plain; charset=UTF-8",
+        "Content-Transfer-Encoding: base64",
+        "",
+        base64(String(args.body || "")),
+      ].join("\r\n");
+      const raw = base64(mime).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const draft = await gjson("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
+        method: "POST",
+        body: JSON.stringify({ message: { raw } }),
+      });
+      return { app: "Gmail", status: "draft_created", draftId: draft.id, to: args.to, subject };
     }
 
+    const calendarUrl = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+
     if (name === "calendar_list_events") {
-      if (hasRealOAuthToken) {
-        const now = new Date().toISOString();
-        const res = await fetch(
-          `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${encodeURIComponent(now)}&maxResults=8&singleEvents=true&orderBy=startTime`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        if (res.ok) {
-          const json = await res.json();
-          return { app: "Google Agenda", events: json.items || [] };
-        }
-      }
-      return {
-        app: "Google Agenda",
-        account: mcpConfig?.googleAccount?.email,
-        dateRange: args.dateRange,
-        note: "Agenda vinculada à conta Google conectada.",
-      };
+      const now = encodeURIComponent(new Date().toISOString());
+      const json = await gjson(`${calendarUrl}?timeMin=${now}&maxResults=15&singleEvents=true&orderBy=startTime`);
+      return { app: "Google Agenda", events: json.items || [] };
     }
 
     if (name === "calendar_create_event") {
-      return {
-        app: "Google Agenda",
-        status: "event_created",
-        event: {
-          title: args.title,
-          dateTime: args.dateTime,
-          durationMinutes: args.durationMinutes || 30,
-        },
-      };
+      // Sem fuso explícito, a data é interpretada no horário local do navegador.
+      const start = new Date(args.dateTime);
+      if (Number.isNaN(start.getTime())) {
+        throw new Error(`Data inválida: "${args.dateTime}". Use o formato ISO 8601.`);
+      }
+      const end = new Date(start.getTime() + (Number(args.durationMinutes) || 30) * 60000);
+      const event = await gjson(calendarUrl, {
+        method: "POST",
+        body: JSON.stringify({
+          summary: args.title,
+          start: { dateTime: start.toISOString() },
+          end: { dateTime: end.toISOString() },
+        }),
+      });
+      return { app: "Google Agenda", status: "event_created", eventId: event.id, link: event.htmlLink };
     }
 
-    return {
-      app: "Google Workspace MCP",
-      tool: name,
-      args,
-      account: mcpConfig?.googleAccount?.email || "conectada",
-    };
+    if (name === "docs_read_document") {
+      const id = await resolveFileId(args.titleOrId, "application/vnd.google-apps.document");
+      const res = await gfetch(`https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=text/plain`);
+      return { app: "Google Docs", id, text: (await res.text()).slice(0, 12000) };
+    }
+
+    if (name === "sheets_read_range") {
+      const id = await resolveFileId(args.spreadsheetName, "application/vnd.google-apps.spreadsheet");
+      const range = encodeURIComponent(args.range || "A1:Z200");
+      const json = await gjson(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${range}`);
+      return { app: "Google Planilhas", id, range: json.range, values: json.values || [] };
+    }
+
+    return { app: "Google Workspace MCP", status: "error", error: `Ferramenta desconhecida: ${name}` };
   } catch (err) {
-    return { app: "Google Workspace MCP", error: err?.message || "Falha na chamada MCP" };
+    return { app: "Google Workspace MCP", status: "error", error: err?.message || "Falha na chamada MCP" };
   }
 }
-

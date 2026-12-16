@@ -8,18 +8,26 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test src/lib/canvasSpreadsheet.test.js src/services/openrouterRouting.test.js"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@extend-ai/react-xlsx": "^0.24.4",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
     "framer-motion": "^11.11.0",
     "lucide-react": "^0.460.0",
+    "radix-ui": "^1.8.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
     "@vitejs/plugin-react": "^4.3.3",
     "tailwindcss": "^4.0.0",
-    "vite": "^5.4.10"
+    "tw-animate-css": "^1.5.0",
+    "vite": "^6.4.6"
   }
 }

@@ -154,7 +154,7 @@ export function selectGeminiTextModel(
       apiModel: "gemini-3.5-flash-lite",
       fallbackApiModel: "gemini-3-flash-preview",
       resolvedLabel: "Lite · Flash-Lite",
-      thinkingLevel: "LOW",
+      thinkingLevel: research ? "HIGH" : "LOW",
     };
   }
   if (choice === "Flash") {
@@ -358,6 +358,7 @@ export function sanitizeChatsForStorage(chats) {
       isDocument: m.isDocument,
       canvasTitle: m.canvasTitle,
       sources: m.sources,
+      options: m.options,
     })),
     canvasMessages: (chat.canvasMessages || []).map((m) => ({
       id: m.id,
@@ -365,6 +366,7 @@ export function sanitizeChatsForStorage(chats) {
       text: m.text,
       timestamp: m.timestamp,
       modelUsed: m.modelUsed,
+      options: m.options,
     })),
     canvasData: chat.canvasData
       ? {
@@ -429,13 +431,28 @@ export function pcm16ToWavBlob(base64Pcm, sampleRate = 24000) {
  * retornando cabeçalhos, linhas estruturadas, Markdown original e CSV pronto.
  */
 export function parseMarkdownTableLines(lines = []) {
-  const parseRow = (row) =>
-    String(row || "")
-      .trim()
-      .replace(/^\|/, "")
-      .replace(/\|$/, "")
-      .split("|")
-      .map((c) => c.trim());
+  const parseRow = (row) => {
+    const source = String(row || "").trim();
+    let text = source.startsWith("|") ? source.slice(1) : source;
+    if (text.endsWith("|") && text[text.length - 2] !== "\\") {
+      text = text.slice(0, -1);
+    }
+    const cells = [];
+    let current = "";
+    for (let i = 0; i < text.length; i += 1) {
+      if (text[i] === "\\" && text[i + 1] === "|") {
+        current += "|";
+        i += 1;
+      } else if (text[i] === "|") {
+        cells.push(current.trim());
+        current = "";
+      } else {
+        current += text[i];
+      }
+    }
+    cells.push(current.trim());
+    return cells;
+  };
 
   const headers = parseRow(lines[0]);
   const alignments = parseRow(lines[1]).map((cell) => {
@@ -534,14 +551,13 @@ export function parseSortableNumber(val = "") {
   return Number.isFinite(num) ? num : null;
 }
 
-
 /**
  * Decide se vale chamar a Decisions API. Ela só deve rodar para tarefas
  * (documentos, tabelas, pesquisa, código, workspace, imagem, anexos).
  * Conversa simples, saudações e perguntas curtas vão direto ao roteamento padrão.
  */
 const TASK_PATTERN =
-  /\b(escreva|escreve|resuma|resume|crie|cria|gere|gera|desenhe|ilustre|compare|comparar|planeje|planeje|planejar|analise|analisar|tabela|planilha|csv|código|codigo|programe|script|função|funcao|e-?mail|rascunhe|rascunho|traduza|pesquise|pesquisar|busque|documento|canvas|agenda|calend[aá]rio|drive|gmail|docs|sheets|imagem|reescreva|revise|corrija|edite|passo a passo|etapas|lista|roteiro)\b/i;
+  /\b(escreva|escreve|resuma|resume|crie|cria|gere|gera|desenhe|ilustre|compare|comparar|planeje|planejar|analise|analisar|tabela|planilha|csv|código|codigo|programe|script|função|funcao|e-?mail|rascunhe|rascunho|traduza|pesquise|pesquisar|busque|documento|canvas|agenda|calend[aá]rio|drive|gmail|docs|sheets|imagem|reescreva|revise|corrija|edite|passo a passo|etapas|lista|roteiro)\b/i;
 
 export function isTaskRequest(prompt = "", files = []) {
   const text = String(prompt || "").trim();
@@ -550,3 +566,4 @@ export function isTaskRequest(prompt = "", files = []) {
   if (text.length > 220) return true;
   return TASK_PATTERN.test(text);
 }
+

@@ -1,5 +1,12 @@
 import React, { useState } from "react";
-import { getGeminiApiKey, setGeminiApiKey } from "../config/apiKey";
+import {
+  getGeminiApiKey,
+  setGeminiApiKey,
+  getOpenRouterApiKey,
+  setOpenRouterApiKey,
+  getOpenRouterModel,
+  setOpenRouterModel,
+} from "../config/apiKey";
 
 const MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1";
 
@@ -92,11 +99,58 @@ export function ApiKeyField() {
           {result.message}
         </p>
       )}
-      {!saved && !result && (
+      {!saved && !result && !getOpenRouterApiKey() && (
         <p className="mt-2 text-xs text-amber-700">
           Sem chave, as respostas não funcionam. Cadastre a sua para começar.
         </p>
       )}
     </div>
+  );
+}
+
+export function OpenRouterField() {
+  const [key, setKey] = useState(getOpenRouterApiKey());
+  const [status, setStatus] = useState("");
+
+  const save = (e) => {
+    e.preventDefault();
+    setOpenRouterApiKey(key);
+    setStatus(
+      key.trim()
+        ? "Salvo. Escolha os modelos de cada função abaixo."
+        : "Sem chave do OpenRouter. O chat e o Canvas usam o Gemini."
+    );
+  };
+
+  const input = "rounded-md border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-neutral-400";
+
+  return (
+    <form onSubmit={save} className="mx-auto mt-6 w-full max-w-2xl px-6">
+      <h3 className="text-sm font-medium text-neutral-900">OpenRouter (opcional)</h3>
+      <p className="mt-1 text-xs text-neutral-500">
+        Com uma chave salva, chat, Canvas, imagem e voz podem usar o OpenRouter. Defina um limite de crédito em openrouter.ai/keys.
+        Para voltar, apague a chave e salve.
+      </p>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <input
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="Chave da API OpenRouter"
+          placeholder="Chave do OpenRouter"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          className={`flex-1 ${input}`}
+        />
+        <button type="submit" className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white">
+          Salvar
+        </button>
+      </div>
+      {status && (
+        <p role="status" className="mt-2 text-xs text-emerald-700">
+          {status}
+        </p>
+      )}
+    </form>
   );
 }
