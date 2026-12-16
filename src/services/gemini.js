@@ -1055,7 +1055,8 @@ export async function generateImageWithOpenRouter({ prompt, files, previousImage
   for (const f of files.filter((f) => String(f.type || "").startsWith("image/"))) {
     references.push(`data:${f.type};base64,${await fileToBase64(f)}`);
   }
-  if (previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
+  // Mesma regra do Gemini: com anexos, a imagem anterior do chat não entra nas referências.
+  if (!files.length && previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
 
   // Só a edição precisa do catálogo de imagens; sem ele, openRouterImage recusa as referências.
   const catalog = references.length ? await fetchCatalog("image", { signal }) : undefined;
