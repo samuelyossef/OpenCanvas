@@ -49,6 +49,37 @@ export function searchModels(list, query) {
   return list.filter((m) => [m.id, m.name, m.description].some((v) => String(v).toLowerCase().includes(q)));
 }
 
+const priceFormatter = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Converte o preço por token do catálogo em algo legível por milhão de tokens.
+ * Retorna null quando não há preço utilizável e "Preço variável" para valores negativos.
+ */
+export function formatModelPrice(pricing) {
+  if (!pricing) return null;
+  const toMillions = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return null;
+    return n > 0 ? n * 1e6 : null;
+  };
+  const prompt = toMillions(pricing.prompt);
+  const completion = toMillions(pricing.completion);
+  if (prompt == null && completion == null) {
+    return pricing.prompt != null || pricing.completion != null ? "Preço variável" : null;
+  }
+  const amount = (value) => `US$ ${priceFormatter.format(value)}`;
+  if (prompt != null && completion != null && Math.abs(prompt - completion) < 0.005) {
+    return `${amount(prompt)} /1M (entrada e saída)`;
+  }
+  const parts = [];
+  if (prompt != null) parts.push(`Entrada ${amount(prompt)} /1M`);
+  if (completion != null) parts.push(`Saída ${amount(completion)} /1M`);
+  return parts.join(" · ");
+}
+
 /** Para Chat: exige saída de texto. Para Canvas: prefere saída estruturada quando anunciada. */
 export function isChatCompatible(m) {
   return m.outputModalities.includes("text");
