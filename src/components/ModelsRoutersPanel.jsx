@@ -4,9 +4,11 @@ import { ApiKeyField, OpenRouterField } from "./ApiKeyField";
 import { OpenRouterRoutingPanel } from "./OpenRouterRoutingPanel";
 import { CHAT_MODELS, NANO_BANANA_MODELS } from "../config/constants";
 import {
+  getActiveProvider,
   getDefaultChatModel,
   getDefaultImageModel,
   isDecisionsEnabled,
+  setActiveProvider,
   setDefaultChatModel,
   setDefaultImageModel,
   setDecisionsEnabled,
@@ -26,6 +28,12 @@ const PROVIDER_TABS = [
  */
 export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
   const [provider, setProvider] = useState(initialProvider);
+  // Só um provedor fica ativo: é ele que o chat, o Canvas e as demais funções usam.
+  const [activeProvider, setActiveProviderState] = useState(getActiveProvider());
+  const chooseActive = (id) => {
+    setActiveProvider(id);
+    setActiveProviderState(id);
+  };
   const [chatModel, setChatModel] = useState(getDefaultChatModel());
   const [imageModel, setImageModel] = useState(getDefaultImageModel());
   const [decisions, setDecisions] = useState(isDecisionsEnabled());
@@ -53,6 +61,33 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
           Chaves, modelo de cada função e roteamento. Tudo salva na hora neste navegador.
         </p>
       </div>
+
+      <section className={CARD}>
+        <h3 className="text-sm font-semibold text-neutral-900">Provedor ativo</h3>
+        <p className="mt-1 text-xs text-neutral-500">
+          Escolha qual provedor o app usa. Só um fica ligado por vez: o outro fica guardado, com a sua chave.
+        </p>
+        <div role="radiogroup" aria-label="Provedor ativo" className="mt-3 inline-flex gap-1 rounded-lg bg-neutral-100 p-1">
+          {PROVIDER_TABS.map((tab) => {
+            const on = activeProvider === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => chooseActive(tab.id)}
+                className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  on ? "bg-neutral-900 text-white" : "text-neutral-500 hover:text-neutral-800"
+                }`}
+              >
+                <span className={`size-2 rounded-full ${on ? "bg-emerald-400" : "bg-neutral-300"}`} />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <div role="tablist" aria-label="Provedor" className="inline-flex gap-1 rounded-lg bg-neutral-100 p-1">
         {PROVIDER_TABS.map((tab) => {

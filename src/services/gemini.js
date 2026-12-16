@@ -64,6 +64,7 @@ import {
 
 import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants.js";
 import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
+import { isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
 import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions.js";
@@ -214,7 +215,7 @@ export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
 
   // Com chave e modelo escolhido na aba Decisions, o OpenRouter assume; se falhar, volta às regras locais.
   const decisionsPrefs = getFunctionPrefs("decisions");
-  if (getOpenRouterApiKey() && decisionsPrefs.model) {
+  if (isOpenRouterActive(getOpenRouterApiKey()) && decisionsPrefs.model) {
     try {
       const { answers } = await openRouterDecisions({
         model: decisionsPrefs.model,
@@ -345,7 +346,7 @@ export async function callGeminiTextAPI({
     isIncrementalEdit,
     decisionInsights
   );
-  const useOpenRouter = Boolean(getOpenRouterApiKey());
+  const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
   const { thinkingLevel } = selected;
   const chatPrefs = getFunctionPrefs("chat");
   const orRouting = getOpenRouterPrefs().routing;
@@ -758,7 +759,7 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
 
   let response;
   let compatibilityWarning = "";
-  const useOpenRouter = Boolean(getOpenRouterApiKey());
+  const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
   if (useOpenRouter) {
     const canvasPrefs = getFunctionPrefs("canvas");
     // O Canvas pede JSON: fallbacks sem saída estruturada são removidos antes do envio.
@@ -826,7 +827,7 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
 
   // OpenRouter só assume a voz quando a função tem um modelo escolhido; sem isso, segue no Gemini.
   const speech = getFunctionPrefs("speech");
-  if (getOpenRouterApiKey() && speech.model) {
+  if (isOpenRouterActive(getOpenRouterApiKey()) && speech.model) {
     // Voz pelo OpenRouter: a voz só é enviada se escolhida; formato vem do modelo/preferência.
     const responseFormat = speech.responseFormat || "mp3";
     const catalog = await fetchCatalog("speech", { signal }).catch(() => []);
@@ -920,7 +921,7 @@ export async function callNanoBananaImageAPI({
   signal,
 }) {
   const imagePrefs = getFunctionPrefs("image");
-  if (getOpenRouterApiKey() && imagePrefs.model) {
+  if (isOpenRouterActive(getOpenRouterApiKey()) && imagePrefs.model) {
     return generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal });
   }
   const parts = [];

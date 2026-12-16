@@ -69,8 +69,13 @@ import { ACCEPT_ATTRIBUTE, getAttachmentProblem } from "../lib/fileFormats";
 import { extractFileText } from "../lib/fileExtraction";
 import { toastStore } from "../lib/notifications";
 import { getOpenRouterApiKey } from "../config/apiKey";
-import { getFunctionPrefs, setFunctionPrefs } from "../config/openrouterPrefs";
-import { chatComposerOptions, fetchCatalog } from "../services/openrouterCatalog";
+import { getFunctionPrefs } from "../config/openrouterPrefs";
+import { getActiveProvider, setActiveProvider } from "../config/modelPrefs";
+
+const PROVIDER_OPTIONS = [
+  { id: "gemini", label: "Gemini" },
+  { id: "openrouter", label: "OpenRouter" },
+];
 
 export const AIComposer = memo(function AIComposer({
   prompts = PROMPTS,
@@ -95,25 +100,28 @@ export const AIComposer = memo(function AIComposer({
   const [focus, setFocus] = useState(false);
   const [listening, setListening] = useState(false);
   const [promptIdx, setPromptIdx] = useState(0);
-  // Com chave do OpenRouter, o seletor lista o catálogo de Chat e a escolha vai para o modelo principal
-  // de Chat (é esse que o envio usa). Sem chave, segue a lista do Gemini.
-  const openRouterActive = !models && Boolean(getOpenRouterApiKey());
-  const [orModels, setOrModels] = useState([]);
-  const listModels = models || (openRouterActive ? orModels : CHAT_MODELS);
+  // Provedor usado agora: só um fica ligado. Espelha o "Provedor ativo" de Modelos e roteadores.
+  // Com OpenRouter, o seletor mostra só o modelo principal de Chat; com Gemini, a lista do Gemini.
+  const [provider, setProvider] = useState(() => getActiveProvider());
+  const hasOpenRouterKey = Boolean(getOpenRouterApiKey());
+  const openRouterActive = !models && provider === "openrouter" && hasOpenRouterKey;
+  const orPrimary = openRouterActive ? getFunctionPrefs("chat")?.model || "" : "";
+  const listModels =
+    models ||
+    (openRouterActive
+      ? orPrimary
+        ? [{ id: orPrimary, name: orPrimary, note: "OpenRouter · modelo principal de Chat" }]
+        : []
+      : CHAT_MODELS);
   const [model, setModel] = useState(() =>
-    openRouterActive ? getFunctionPrefs("chat").model || "" : listModels[0]?.id || "Auto"
+    openRouterActive ? orPrimary : listModels[0]?.id || "Auto"
   );
-
-  useEffect(() => {
-    if (!openRouterActive) return undefined;
-    let alive = true;
-    fetchCatalog("chat")
-      .then((list) => alive && setOrModels(chatComposerOptions(list)))
-      .catch(() => alive && setOrModels([]));
-    return () => {
-      alive = false;
-    };
-  }, [openRouterActive]);
+  const chooseProvider = (id) => {
+    setActiveProvider(id);
+    setProvider(id);
+    const useOr = id === "openrouter" && hasOpenRouterKey;
+    setModel(useOr ? getFunctionPrefs("chat")?.model || "" : CHAT_MODELS[0].id);
+  };
   const [imageModel, setImageModel] = useState(NANO_BANANA_MODELS[0].id);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
@@ -530,6 +538,41 @@ export const AIComposer = memo(function AIComposer({
                     onClick={(e) => e.stopPropagation()}
                     className="absolute bottom-full left-0 z-40 mb-2.5 w-[264px] origin-bottom-left rounded-[20px] bg-white p-1.5 shadow-[0_0_0_1px_rgb(0_0_0/0.07),0_20px_40px_-14px_rgb(0_0_0/0.26)]"
                   >
+                    {!models && !imageMode && (
+                      <li role="presentation" className="mb-1 px-1 pt-0.5">
+                        <div
+                          role="radiogroup"
+                          aria-label="Provedor usado agora"
+                          className="grid grid-cols-2 gap-1 rounded-[14px] bg-[#f3f3f1] p-1"
+                        >
+                          {PROVIDER_OPTIONS.map((p) => {
+                            const on = provider === p.id;
+                            const disabled = p.id === "openrouter" && !hasOpenRouterKey;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                disabled={disabled}
+                                title={disabled ? "Adicione a chave do OpenRouter em Modelos e roteadores" : undefined}
+                                onClick={() => chooseProvider(p.id)}
+                                className={`rounded-[11px] px-2 py-1.5 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                  on ? "bg-[#111] text-white" : "text-[#555] hover:bg-white"
+                                }`}
+                              >
+                                {p.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {!hasOpenRouterKey && (
+                          <p className="mt-1 px-1 text-[11px] text-[#888]">
+                            OpenRouter precisa de chave em Modelos e roteadores.
+                          </p>
+                        )}
+                      </li>
+                    )}
                     {(imageMode ? NANO_BANANA_MODELS : listModels).map((m) => {
                       const selected = imageMode ? m.id === imageModel : m.id === model;
                       return (
@@ -542,7 +585,6 @@ export const AIComposer = memo(function AIComposer({
                               if (imageMode) setImageModel(m.id);
                               else {
                                 setModel(m.id);
-                                if (openRouterActive) setFunctionPrefs("chat", { model: m.id });
                               }
                               setMenu(false);
                               inputRef.current?.focus();
