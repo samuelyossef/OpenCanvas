@@ -5,6 +5,7 @@ import {
   createCanvasWorkbook,
   workbookBufferToTables,
 } from "../lib/canvasSpreadsheet";
+import ColumnFillPanel from "./ColumnFillPanel";
 import { XlsxViewerPreview } from "./extend/xlsx-viewer";
 
 const XLSX_MIME_TYPE =
@@ -31,6 +32,7 @@ export default function CanvasSpreadsheetView({
   const baseContentRef = useRef(content);
   const workbookCanvasIdRef = useRef(canvasId);
   const lastEmittedRef = useRef(null);
+  const [columnPanelOpen, setColumnPanelOpen] = useState(false);
 
   useEffect(() => {
     contentRef.current = content;
@@ -80,6 +82,16 @@ export default function CanvasSpreadsheetView({
     [onContentChange]
   );
 
+  // Aplicar a coluna troca o conteúdo pelo pai; o effect acima recria a planilha com ele.
+  const handleApplyColumn = useCallback(
+    (next) => {
+      if (!onContentChange) return;
+      onContentChange(next, canvasId);
+      setColumnPanelOpen(false);
+    },
+    [canvasId, onContentChange]
+  );
+
   if (!workbook) return null;
 
   if (!src) {
@@ -91,6 +103,19 @@ export default function CanvasSpreadsheetView({
   }
 
   return (
+    <div className="flex h-full min-h-0 flex-col">
+      {editable && onContentChange && (
+        <div className="flex justify-end border-b border-neutral-200 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => setColumnPanelOpen(true)}
+            className="rounded-md px-3 py-1 text-sm text-neutral-700 hover:bg-neutral-100"
+          >
+            Preencher coluna
+          </button>
+        </div>
+      )}
+      <div className="min-h-0 flex-1">
     <XlsxViewerPreview
       key={editable ? "editable" : "preview"}
       src={src}
@@ -103,5 +128,14 @@ export default function CanvasSpreadsheetView({
       showUpload={false}
       className="h-full! min-h-0 w-full rounded-none border-0"
     />
+      </div>
+      {columnPanelOpen && (
+        <ColumnFillPanel
+          content={content}
+          onApply={handleApplyColumn}
+          onClose={() => setColumnPanelOpen(false)}
+        />
+      )}
+    </div>
   );
 }
