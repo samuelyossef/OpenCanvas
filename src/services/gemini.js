@@ -86,6 +86,7 @@ import {
   supportsVoice,
 } from "./openrouterCatalog.js";
 import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
+import { fetchWithAttemptTimeout, sendWithReserve } from "./requestAttempt.js";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
 import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
@@ -587,33 +588,31 @@ async function callGeminiTextAPIImpl({
         onRoute: (label) => routeTrace.push(label),
       });
     }
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
-      {
-        method: "POST",
-        headers: geminiHeaders(),
-        body: JSON.stringify(payloadToSend),
-        signal,
-      }
-    );
-    if (!res.ok && [403, 404, 429, 503].includes(res.status) && fallbackApiModel && modelName !== fallbackApiModel) {
-      logEvent({
-        level: "warn",
-        category: "chat",
-        message: `Gemini respondeu ${res.status} em ${modelName}; passando para ${fallbackApiModel}`,
-        details: { status: res.status, modelo: modelName, reserva: fallbackApiModel },
-      });
-      activeEndpointModel = fallbackApiModel;
-      return fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${fallbackApiModel}:generateContent`,
-        {
-          method: "POST",
-          headers: geminiHeaders(),
-          body: JSON.stringify(payloadToSend),
-          signal,
-        }
+    // Sem resposta (queda de rede ou tempo esgotado) ou 403/404/429/503 passam ao modelo reserva.
+    const postGemini = (targetModel) =>
+      fetchWithAttemptTimeout(
+        fetch,
+        `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`,
+        { method: "POST", headers: geminiHeaders(), body: JSON.stringify(payloadToSend) },
+        { signal }
       );
-    }
+    const { response: res, model: usedModel } = await sendWithReserve({
+      send: postGemini,
+      model: modelName,
+      reserve: fallbackApiModel,
+      reserveStatuses: [403, 404, 429, 503],
+      onFallback: ({ modelo, reserva, status, motivo }) => {
+        logEvent({
+          level: "warn",
+          category: "chat",
+          message: status
+            ? `Gemini respondeu ${status} em ${modelo}; passando para ${reserva}`
+            : `Gemini não respondeu em ${modelo} (${motivo}); passando para ${reserva}`,
+          details: status ? { status, modelo, reserva } : { motivo, modelo, reserva },
+        });
+      },
+    });
+    activeEndpointModel = usedModel;
     return res;
   };
 
