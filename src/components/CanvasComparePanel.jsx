@@ -6,7 +6,8 @@ import React, {
 } from "react";
 import { versionsForStorage, addVersion, findVersion, totalChars } from "../lib/canvasVersions";
 import { diffLines, summarizeDiff } from "../lib/textDiff";
-import { toast } from "react-hot-toast";
+import { toastStore } from "../lib/notifications";
+import { STORAGE_KEYS } from "../config/constants";
 
 const MAX_VISUAL_DIFF_LINES = 20;
 
@@ -22,7 +23,7 @@ export default function CanvasComparePanel({ chatId }) {
     if (!chatId) return;
 
     // Load chats from localStorage
-    const storedChats = JSON.parse(localStorage.getItem("chats") || "[]");
+    const storedChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.chats) || "[]");
     setChats(storedChats);
   }, [chatId]);
 
@@ -41,40 +42,38 @@ export default function CanvasComparePanel({ chatId }) {
       };
 
       // Update chats with new snapshot
-      setChats((prev) => {
-        const newChats = [...prev];
-        const chatIndex = newChats.findIndex((c) => c.id === chatId);
-        if (chatIndex === -1) {
-          // New chat
-          newChats.push({
-            id: chatId,
-            title: "Untitled",
-            canvasData: snapshot,
-            messages: [],
-            archived: false,
-            updatedAt: Date.now(),
-          });
-        } else {
-          // Update existing chat
-          newChats[chatIndex] = {
-            ...newChats[chatIndex],
-            canvasData: snapshot,
-            updatedAt: Date.now(),
-          };
-        }
-        return newChats;
-      });
+      const newChats = [...chats];
+      const chatIndex = newChats.findIndex((c) => c.id === chatId);
+      if (chatIndex === -1) {
+        // New chat
+        newChats.push({
+          id: chatId,
+          title: "Untitled",
+          canvasData: snapshot,
+          messages: [],
+          archived: false,
+          updatedAt: Date.now(),
+        });
+      } else {
+        // Update existing chat
+        newChats[chatIndex] = {
+          ...newChats[chatIndex],
+          canvasData: snapshot,
+          updatedAt: Date.now(),
+        };
+      }
+      setChats(newChats);
 
       // Save to localStorage
-      localStorage.setItem("chats", JSON.stringify(newChats));
+      localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(newChats));
     },
-    [chatId]
+    [chatId, chats]
   );
 
   // Load chats again after canvas updates
   useEffect(() => {
     if (chatId) {
-      const storedChats = JSON.parse(localStorage.getItem("chats") || "[]");
+      const storedChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.chats) || "[]");
       setChats(storedChats);
     }
   }, []);
@@ -91,7 +90,7 @@ export default function CanvasComparePanel({ chatId }) {
       // Get versions for this chat
       const versions = chat.canvasData ? [chat.canvasData] : [];
       if (versions.length < 2) {
-        toast("Precisa de pelo menos duas versões para comparar");
+        toastStore.add({ text: "Precisa de pelo menos duas versões para comparar", tone: "neutral", duration: 4000 });
         return;
       }
 
@@ -99,7 +98,7 @@ export default function CanvasComparePanel({ chatId }) {
       const recentVersion = findVersion(versions, versions[versions.length - 1].id);
       const olderVersion = findVersion(versions, recentVersion?.id || "");
       if (!olderVersion) {
-        toast("Não há versão anterior para comparar");
+        toastStore.add({ text: "Não há versão anterior para comparar", tone: "neutral", duration: 4000 });
         return;
       }
 
@@ -161,7 +160,7 @@ export default function CanvasComparePanel({ chatId }) {
         localStorage.setItem("chats", JSON.stringify(newChats));
 
         // Notify user
-        toast("Versão restaurada com sucesso");
+        toastStore.add({ text: "Versão restaurada com sucesso", tone: "success", duration: 3800 });
       } catch (err) {
         setError(err.message);
       } finally {
@@ -253,7 +252,7 @@ export default function CanvasComparePanel({ chatId }) {
 
           <div className="mt-3">
             <p className="text-sm text-gray-600">
-              Resumo: {summary.same} iguais, {summary.added} adicionadas, {summary.removed} removidas
+              Resumo: {comparisonResult.summary.same} iguais, {comparisonResult.summary.added} adicionadas, {comparisonResult.summary.removed} removidas
             </p>
           </div>
         </div>

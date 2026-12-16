@@ -66,6 +66,7 @@ import {
 
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
+import CanvasComparePanel from "./CanvasComparePanel";
 
 const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
 
@@ -122,6 +123,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
 
   return (
     <div className="mx-auto w-full max-w-[740px]">
+      {canvasTab === "preview" && <CanvasComparePanel chatId={canvasChatId} />}
       {canvasTab === "editor" ? (
         <div className="space-y-4">
           <input

@@ -14,6 +14,7 @@ import {
   setFunctionPrefs,
   setRouting,
 } from "../config/openrouterPrefs";
+import { MAX_FALLBACKS } from "../services/openrouterRouting";
 
 const TABS = [
   { id: "chat", label: "Chat", catalog: "chat" },
@@ -60,7 +61,11 @@ function SaveBadge({ visible }) {
   );
 }
 
-export function OpenRouterRoutingPanel() {
+/**
+ * `refreshToken` muda ao salvar uma chave: o catálogo da aba atual é recarregado à força.
+ * Os controles de modelo, fallbacks e roteamento ficam no mesmo componente.
+ */
+export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
   const [tab, setTab] = useState("chat");
   const [prefs, setPrefs] = useState(getOpenRouterPrefs());
   const [catalogs, setCatalogs] = useState({});
@@ -88,6 +93,22 @@ export function OpenRouterRoutingPanel() {
       .catch((e) => setError(e.message || "Não foi possível carregar o catálogo."))
       .finally(() => setLoading(false));
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Salvar ou remover a chave muda o que o catálogo pode mostrar: busca de novo, sem cache.
+  const firstRefresh = useRef(true);
+  useEffect(() => {
+    if (firstRefresh.current) {
+      firstRefresh.current = false;
+      return;
+    }
+    const kind = tabInfo.catalog;
+    setLoading(true);
+    setError("");
+    fetchCatalog(kind, { force: true })
+      .then((list) => setCatalogs((c) => ({ ...c, [kind]: list })))
+      .catch((e) => setError(e.message || "Não foi possível carregar o catálogo."))
+      .finally(() => setLoading(false));
+  }, [refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = catalogs[tabInfo.catalog] || [];
   const results = useMemo(
@@ -358,6 +379,11 @@ export function OpenRouterRoutingPanel() {
           <p className="text-[11px] font-medium text-neutral-600">
             Adicionar dos resultados{query.trim() ? ` para “${query.trim()}”` : ""}
           </p>
+          {fn.fallbacks.length >= MAX_FALLBACKS && (
+            <p className="mt-1 text-[11px] text-neutral-500">
+              Limite de {MAX_FALLBACKS} fallbacks atingido. Remova um para adicionar outro.
+            </p>
+          )}
           <ul className="mt-1 max-h-56 divide-y divide-neutral-100 overflow-auto rounded-md border border-neutral-200 bg-white">
             {results.slice(0, 50).map((m) => {
               const added = m.id === fn.model || fn.fallbacks.includes(m.id);
@@ -377,7 +403,7 @@ export function OpenRouterRoutingPanel() {
                   <button
                     type="button"
                     className={`${BTN} shrink-0`}
-                    disabled={added}
+                    disabled={added || fn.fallbacks.length >= MAX_FALLBACKS}
                     onClick={() => setFn({ fallbacks: [...fn.fallbacks, m.id] })}
                   >
                     {added ? "Já incluído" : "Adicionar"}
@@ -419,7 +445,7 @@ export function OpenRouterRoutingPanel() {
               <option value="latency">Latência</option>
             </select>
           </label>
-          {isChatLike && routing.sort && (
+          {isChatLike && routing.sort && fn.fallbacks.length > 0 && (
             <label className="block">
               Distribuição entre modelos
               <select

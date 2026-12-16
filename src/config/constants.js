@@ -1,3 +1,74 @@
+
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowDown,
+  BookOpen,
+  Bot,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  Edit3,
+  ExternalLink,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+  FolderOpen,
+  Globe,
+  History,
+  Image as ImageIcon,
+  Layers,
+  Link2,
+  Loader2,
+  Mail,
+  Maximize2,
+  MessageSquare,
+  Mic,
+  PenLine,
+  Plug,
+  Plus,
+  RotateCcw,
+  Search,
+  Settings,
+  Sheet,
+  ShieldAlert,
+  Sparkles,
+  Square,
+  Table2,
+  Telescope,
+  Trash2,
+  Volume2,
+  VolumeX,
+  Wand2,
+  X,
+  Bell,
+  CheckCircle2,
+  AlertTriangle,
+  Info,
+  CheckCheck,
+} from "lucide-react";
+
+
+
+// 1. CONSTANTES, MODELOS E REGRAS EDITORIAIS
+// ============================================================================
+
+/** Chave da API Gemini injetada pelo ambiente de execução */
+
 /** Chaves de persistência local no navegador */
 export const STORAGE_KEYS = {
   chats: "espaco_branco_chats_v2",
@@ -141,30 +212,13 @@ export const CANVAS_QUICK_ACTIONS = [
     id: "expand",
     label: "Aprofundar e expandir",
     instruction:
-      "Expanda os argumentos, adicione exemplos e detalhes para tornar o texto mais completo.",
+      "Expanda os argumentos, adicione exemplos práticos e aprofunde o conteúdo mantendo a coerência.",
   },
   {
-    id: "summarize",
-    label: "Resumir",
+    id: "en",
+    label: "Traduzir para Inglês",
     instruction:
-      "Crie um resumo conciso dos pontos principais do documento.",
-  },
-  {
-    id: "translate",
-    label: "Traduzir",
-    instruction:
-      "Traduza o texto para o idioma desejado, mantendo o tom e o estilo originais.",
-  },
-  {
-    id: "checklist",
-    label: "Criar checklist",
-    instruction:
-      "Crie uma lista de verificação com os pontos principais do documento.",
-  },
-  {
-    id: "column-fill",
-    label: "Preencher coluna",
-    instruction:
-      "Preencha uma coluna da planilha com base em regras personalizadas.",
+      "Traduza tanto o título quanto todo o conteúdo do documento para inglês natural e elegante.",
   },
 ];
+

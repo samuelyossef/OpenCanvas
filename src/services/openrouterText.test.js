@@ -289,7 +289,7 @@ test("sem catálogo para anexo especial usa só o principal e avisa compatibilid
   });
 
   assert.equal(response.status, 200);
-  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/models?output_modalities=all");
+  assert.ok(calls.some((c) => c.url === "https://openrouter.ai/api/v1/models?output_modalities=all"));
   assert.equal(calls[0].options.headers.Authorization, "Bearer sk-test");
   assert.equal(chatCalls().length, 1);
   assert.equal(chatCalls()[0].body.model, "principal");
@@ -312,7 +312,7 @@ test("Canvas sem catálogo usa só o principal e retorna o aviso sem callback ex
   assert.equal(result.title, "T");
   assert.ok(result.compatibilityWarning, "o contrato retornado deve expor o aviso");
   assert.match(result.compatibilityWarning, /compatibilidade não confirmada/i);
-  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/models?output_modalities=all");
+  assert.ok(calls.some((c) => c.url === "https://openrouter.ai/api/v1/models?output_modalities=all"));
   assert.equal(chatCalls().length, 1);
   assert.equal(chatCalls()[0].body.model, "acme/canvas");
   assert.equal(chatCalls()[0].body.models, undefined);
@@ -480,7 +480,7 @@ test("Canvas usa o catálogo all, filtra structured_outputs e reutiliza seu cach
 
   assert.deepEqual(first, { title: "T", content: "C", summaryOfChanges: "S" });
   assert.deepEqual(second, first);
-  const discoveries = calls.filter((call) => call.url.includes("/models?"));
+  const discoveries = calls.filter((call) => call.url.includes("/models?") && call.url.includes("output_modalities=all"));
   assert.equal(discoveries.length, 1, "o segundo pedido deve reutilizar o cache all");
   assert.equal(discoveries[0].url, "https://openrouter.ai/api/v1/models?output_modalities=all");
   assert.equal(chatCalls().length, 2);

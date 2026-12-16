@@ -6,6 +6,12 @@ import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecis
 import { DEFAULT_ROUTING } from "../config/openrouterPrefs.js";
 import { fetchCatalog } from "./openrouterCatalog.js";
 
+// Limites da busca na web (openrouter:web_search): até 3 buscas e 5 resultados por pedido.
+export const WEB_SEARCH_TOOL = {
+  type: "openrouter:web_search",
+  parameters: { engine: "exa", max_uses: 3, max_results: 5 },
+};
+
 const URL_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 const URL_DECISIONS = "https://openrouter.ai/api/v1/decisions";
 
@@ -86,10 +92,7 @@ export function toOpenRouterBody(payload, model, opts = {}) {
   }
   // Busca na web pelo caminho atual do OpenRouter, com custo separado do modelo.
   if (tools.some((t) => t.google_search)) {
-    body.tools = [
-      ...(body.tools || []),
-      { type: "openrouter:web_search", parameters: { engine: "exa", max_uses: 3, max_results: 5 } },
-    ];
+    body.tools = [...(body.tools || []), WEB_SEARCH_TOOL];
   }
 
   const effort = config.thinkingConfig?.thinkingLevel?.toLowerCase();
@@ -139,6 +142,7 @@ export function fromOpenRouter(json) {
   };
 }
 
+/** Mesmo contrato de um fetch do generateContent: devolve um Response no formato Gemini. */
 function requirementsFor(payload, overrides = {}) {
   const parts = (payload.contents || []).flatMap((content) => content.parts || []);
   const mimeTypes = parts.map((part) => String(part.inlineData?.mimeType || "").toLowerCase());
