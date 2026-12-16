@@ -566,4 +566,3 @@ export function isTaskRequest(prompt = "", files = []) {
   if (text.length > 220) return true;
   return TASK_PATTERN.test(text);
 }
-
