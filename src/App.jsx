@@ -1593,7 +1593,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
 
   const isSpreadsheetCanvas =
     isWorkbookCanvas ||
-    (hasSpreadsheetTables && (canvasTab === "preview" || spreadsheetEditable));
+    (hasSpreadsheetTables && spreadsheetEditable);
 
   const canvasWordCount = useMemo(() => {
     const raw = activeChat?.canvasData?.content?.trim();
