@@ -63,6 +63,14 @@ import {
 } from "lucide-react";
 
 import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants.js";
+import {
+  analyzeGeminiQuotaError,
+  cleanGeminiErrorMessage,
+  BUSY_RETRY_DELAYS_MS,
+  geminiBusyErrorFrom,
+  geminiQuotaErrorFrom,
+  shouldTryFallbackModel,
+} from "./geminiQuota.js";
 import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
 import { isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
@@ -535,7 +543,7 @@ export async function callGeminiTextAPI({
         signal,
       }
     );
-    if (!res.ok && [403, 404, 429].includes(res.status) && fallbackApiModel && modelName !== fallbackApiModel) {
+    if (!res.ok && [403, 404, 429, 503].includes(res.status) && fallbackApiModel && modelName !== fallbackApiModel) {
       activeEndpointModel = fallbackApiModel;
       return fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${fallbackApiModel}:generateContent`,
@@ -781,7 +789,7 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
       signal,
     });
 
-    if (!response.ok && [403, 404, 429].includes(response.status)) {
+    if (!response.ok && [403, 404, 429, 503].includes(response.status)) {
       activeUrl = fallbackUrl;
       response = await fetch(activeUrl, {
         method: "POST",
@@ -909,6 +917,30 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
   return URL.createObjectURL(wavBlob);
 }
 
+/** Espera antes de repetir; cancela junto com o sinal de aborto. */
+function waitForRetry(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException("Aborted", "AbortError"));
+      },
+      { once: true }
+    );
+  });
+}
+
+/** Lança o erro da imagem: cota (429) vira GeminiQuotaError; o resto sai sem JSON bruto. */
+function throwNanoBananaError(status, errText, modelId) {
+  const quotaError = geminiQuotaErrorFrom(status, errText, modelId);
+  if (quotaError) throw quotaError;
+  const busyError = geminiBusyErrorFrom(status);
+  if (busyError) throw busyError;
+  throw new Error(`Erro Nano Banana (${status}): ${cleanGeminiErrorMessage(errText) || "Falha ao gerar imagem"}`);
+}
+
 /**
  * Gera ou edita imagens utilizando os modelos Nano Banana (multimodal TEXT + IMAGE),
  * aceitando imagens de referência anexadas ou a imagem anterior do histórico.
@@ -949,31 +981,36 @@ export async function callNanoBananaImageAPI({
   };
 
   const modelMeta = NANO_BANANA_MODELS.find((m) => m.id === imageModel) || NANO_BANANA_MODELS[0];
-  let response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${modelMeta.id}:generateContent`,
-    {
+  const postImage = (modelId) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`, {
       method: "POST",
       headers: geminiHeaders(),
       body: JSON.stringify(payload),
       signal,
+    });
+
+  // 503 (alta demanda) repete o mesmo modelo com espera crescente. Nunca repete 429.
+  const postWithBusyRetry = async (modelId) => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await postImage(modelId);
+      if (res.status !== 503 || attempt >= BUSY_RETRY_DELAYS_MS.length) return res;
+      await waitForRetry(BUSY_RETRY_DELAYS_MS[attempt], signal);
     }
-  );
+  };
 
-  if (!response.ok && modelMeta.fallbackId && modelMeta.fallbackId !== modelMeta.id) {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelMeta.fallbackId}:generateContent`,
-      {
-        method: "POST",
-        headers: geminiHeaders(),
-        body: JSON.stringify(payload),
-        signal,
-      }
-    );
-  }
-
+  let response = await postWithBusyRetry(modelMeta.id);
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
-    throw new Error(`Erro Nano Banana (${response.status}): ${errText || "Falha ao gerar imagem"}`);
+    const quota = analyzeGeminiQuotaError(response.status, errText, modelMeta.id);
+    const hasFallback = Boolean(modelMeta.fallbackId) && modelMeta.fallbackId !== modelMeta.id;
+    // Cota zero no plano: o reserva também não tem, então não repete.
+    if (!shouldTryFallbackModel({ quota, hasFallback })) throwNanoBananaError(response.status, errText, modelMeta.id);
+
+    response = await postWithBusyRetry(modelMeta.fallbackId);
+    if (!response.ok) {
+      const fallbackErrText = await response.text().catch(() => "");
+      throwNanoBananaError(response.status, fallbackErrText, modelMeta.fallbackId);
+    }
   }
 
   const data = await response.json();
@@ -1012,13 +1049,14 @@ export async function callNanoBananaImageAPI({
  * Tenta o principal e depois os fallbacks escolhidos, mas nunca passa por cima de autenticação,
  * crédito ou privacidade: esses erros aparecem com a mensagem real.
  */
-async function generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal }) {
+export async function generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal }) {
   const imagePrefs = getFunctionPrefs("image");
   const references = [];
   for (const f of files.filter((f) => String(f.type || "").startsWith("image/"))) {
     references.push(`data:${f.type};base64,${await fileToBase64(f)}`);
   }
-  if (previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
+  // Mesma regra do Gemini: com anexos, a imagem anterior do chat não entra nas referências.
+  if (!files.length && previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
 
   // Só a edição precisa do catálogo de imagens; sem ele, openRouterImage recusa as referências.
   const catalog = references.length ? await fetchCatalog("image", { signal }) : undefined;
