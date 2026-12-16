@@ -559,12 +559,48 @@ for (const status of [400, 429, 503]) {
 
     assert.equal(response.status, 200);
     assert.equal(data.candidates[0].content.parts[0].text, "recuperado");
-    assert.equal(chatCalls().length, 2);
     assert.deepEqual(chatCalls()[0].body.models, ["principal", "fallback"]);
-    assert.equal(chatCalls()[1].body.model, "fallback");
-    assert.equal(chatCalls()[1].body.models, undefined);
+    if (status === 400) {
+      // 400 com `models` repete o principal sozinho antes de seguir ao fallback.
+      assert.equal(chatCalls().length, 3);
+      assert.equal(chatCalls()[1].body.model, "principal");
+      assert.equal(chatCalls()[1].body.models, undefined);
+      assert.equal(chatCalls()[2].body.model, "fallback");
+    } else {
+      assert.equal(chatCalls().length, 2);
+      assert.equal(chatCalls()[1].body.model, "fallback");
+    }
+    assert.equal(chatCalls().at(-1).body.models, undefined);
   });
 }
+
+test("400 que some ao enviar o principal sozinho não passa para o fallback", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.models) return jsonResponse({ error: { code: 400, message: "forma do corpo" } });
+    return jsonResponse(openRouterResponse("principal ok", "principal"));
+  });
+
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["fallback"],
+  });
+  const data = await response.json();
+
+  assert.equal(data.candidates[0].content.parts[0].text, "principal ok");
+  assert.equal(chatCalls().length, 2);
+  assert.equal(chatCalls()[1].body.model, "principal");
+});
+
+test("429 em todos os candidatos devolve o último erro e não repete o principal duas vezes", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }));
+
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["fallback"],
+  });
+  assert.equal(response.status, 429);
+  assert.equal(chatCalls().length, 2);
+});
 
 test("quando todos os erros codificados falham, o consumer recebe o último erro real", async () => {
   configure({ openRouterKey: "sk-test" });

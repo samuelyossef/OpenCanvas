@@ -222,16 +222,9 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
 export async function openRouterGenerate(payload, model, signal, opts = {}) {
   const modelIds = await resolveCompatibleModels(payload, model, opts, signal);
   let firstRequest = true;
-  try {
-    const { result } = await runWithModelFallback({
-      modelIds,
-      signal,
-      request: async (modelId) => {
-        const body = toOpenRouterBody(payload, modelId, {
-          ...opts,
-          fallbacks: firstRequest ? modelIds.slice(1) : [],
-        });
-        firstRequest = false;
+  const sendChat = async (modelId, fallbacks) => {
+    {
+        const body = toOpenRouterBody(payload, modelId, { ...opts, fallbacks });
         const res = await fetch(URL_CHAT, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
@@ -256,6 +249,23 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
           throw error;
         }
         return Response.json(fromOpenRouter(json));
+    }
+  };
+  try {
+    const { result } = await runWithModelFallback({
+      modelIds,
+      signal,
+      request: async (modelId) => {
+        const useModelsArray = firstRequest;
+        firstRequest = false;
+        try {
+          return await sendChat(modelId, useModelsArray ? modelIds.slice(1) : []);
+        } catch (error) {
+          // 400 numa requisição com `models`: o problema pode ser a forma do corpo, não o modelo.
+          // Tenta o mesmo modelo sozinho antes de desistir dele ou passar ao próximo.
+          if (!useModelsArray || error?.status !== 400 || modelIds.length < 2) throw error;
+          return sendChat(modelId, []);
+        }
       },
     });
     return result;
