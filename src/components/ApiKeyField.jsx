@@ -124,8 +124,8 @@ export function ApiKeyField({ onSaved }) {
       )}
       {!saved && !result && (
         <p className="mt-2 text-xs text-amber-700">
-          Sem chave do Gemini, os modelos Gemini não funcionam. Use a aba OpenRouter como
-          alternativa.
+          Sem chave do Gemini, os modelos Gemini não funcionam. Use o OpenRouter, logo abaixo,
+          como alternativa.
         </p>
       )}
     </div>

@@ -36,3 +36,11 @@ Task 1: ⚠️ provider flags resolved against current call sites: text Chat/Can
 Task 1: ⚠️ suite evidence refreshed: focused prefs/catalog/routing run passed 53/53 and `npm run build` passed. A concurrent `canvasVersions.test.js` initially failed while its implementation was being written; the export appeared immediately afterward without controller edits. Full-suite revalidation is required before the task commit.
 Task 1: minor (deferred): shallow `resetRouting` shares `DEFAULT_ROUTING.maxPrice`; add tests for forced `loadedAt` refresh and duplicate `modelIds`; triage in final review.
 Task 1: final controller verification — `npm test` → **93/93 passing** after the concurrent Canvas implementation settled; `npm run build` → **passed**, chunk-size warnings only.
+
+## Conclusão (thread "Concluir OpenRouter e posição das chaves")
+
+- Plano ajustado em vez de duplicar: `OpenRouterRoutingPanel` já reúne seletor de modelo, fallbacks e roteamento avançado. Não foram criados `OpenRouterModelPicker` nem `OpenRouterRoutingSettings`; a Task 6 é coberta pelo painel existente.
+- Testes de contrato HTTP em `src/services/openRouterIntegration.test.js` (chat, busca, 401, cancelamento, Decisions, imagem e voz). Os testes ficam em `src/**`, que é o glob do `npm test`.
+- Correções: busca com `max_uses: 3` e `max_results: 5`; Decisions com no máximo 1 + 3 candidatos; 401 nas Decisions não cai para as regras locais; voz com fallbacks e checagem de voz/formato no catálogo; imagem sem candidatos fora do catálogo ou sem entrada de referência; Canvas sem fallbacks sem saída estruturada.
+- Posição das chaves: Gemini e OpenRouter ficam logo abaixo de "Modelo de texto padrão" e antes de "Modelo de imagem padrão". As abas Gemini/OpenRouter foram removidas, pois separavam os dois formulários.
+- Limitação: a busca no catálogo e os testes de UI do plano não têm teste automatizado de componente; a verificação de UI foi feita no navegador (ordem das seções, sem erros de página).

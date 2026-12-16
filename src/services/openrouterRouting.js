@@ -116,3 +116,15 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
   err.code = "NO_COMPATIBLE_MODEL";
   throw err;
 }
+
+/**
+ * Mantém só os candidatos que o catálogo confirma com o predicado. Sem catálogo (falha de rede),
+ * a lista segue como está e o próprio OpenRouter responde se algo não for aceito.
+ */
+export function keepCatalogCandidates(catalog, ids, predicate) {
+  if (!catalog || !catalog.length) return ids;
+  return ids.filter((id) => {
+    const model = catalog.find((m) => m.id === id);
+    return Boolean(model) && predicate(model);
+  });
+}
