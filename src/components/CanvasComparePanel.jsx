@@ -1,189 +1,97 @@
-import React, {
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-} from "react";
-import { versionsForStorage, addVersion, findVersion, totalChars } from "../lib/canvasVersions";
+import React, { useMemo, useState } from "react";
+import { findVersion, restoreFromVersion, versionsForStorage } from "../lib/canvasVersions";
 import { diffLines, summarizeDiff } from "../lib/textDiff";
 import { toastStore } from "../lib/notifications";
-import { STORAGE_KEYS } from "../config/constants";
 
 const MAX_VISUAL_DIFF_LINES = 20;
 
-export default function CanvasComparePanel({ chatId }) {
-  const [chats, setChats] = useState([]);
-  const [loading, setLoading] = useState(false);
+/**
+ * Painel de versões do canvas. As versões vêm de canvasData.versions e a
+ * restauração passa por onUpdateCanvasData (estado do App, que persiste), e não
+ * pelo localStorage, para o App não sobrescrever a mudança depois.
+ */
+export default function CanvasComparePanel({ chatId, canvasData, onUpdateCanvasData }) {
   const [selectedVersion, setSelectedVersion] = useState(null);
   const [comparisonResult, setComparisonResult] = useState(null);
   const [error, setError] = useState(null);
 
-  // Load chats with version tracking
-  useEffect(() => {
-    if (!chatId) return;
-
-    // Load chats from localStorage
-    const storedChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.chats) || "[]");
-    setChats(storedChats);
-  }, [chatId]);
-
-  // Handle canvas data updates by creating snapshots
-  const handleCanvasUpdate = useCallback(
-    (canvasData) => {
-      // Create snapshot of current canvas data
-      const snapshot = {
-        id: `v-${Date.now()}-${chatId}`,
-        createdAt: Date.now(),
-        title: canvasData.title || "Documento",
-        content: canvasData.content || "",
-        mode: canvasData.mode || "text",
-        isResearchArtifact: Boolean(canvasData.isResearchArtifact),
-        sources: canvasData.sources || [],
-      };
-
-      // Update chats with new snapshot
-      const newChats = [...chats];
-      const chatIndex = newChats.findIndex((c) => c.id === chatId);
-      if (chatIndex === -1) {
-        // New chat
-        newChats.push({
-          id: chatId,
-          title: "Untitled",
-          canvasData: snapshot,
-          messages: [],
-          archived: false,
-          updatedAt: Date.now(),
-        });
-      } else {
-        // Update existing chat
-        newChats[chatIndex] = {
-          ...newChats[chatIndex],
-          canvasData: snapshot,
-          updatedAt: Date.now(),
-        };
-      }
-      setChats(newChats);
-
-      // Save to localStorage
-      localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(newChats));
-    },
-    [chatId, chats]
+  const versions = useMemo(
+    () => versionsForStorage(canvasData?.versions),
+    [canvasData?.versions]
   );
 
-  // Load chats again after canvas updates
-  useEffect(() => {
-    if (chatId) {
-      const storedChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.chats) || "[]");
-      setChats(storedChats);
-    }
-  }, []);
-
-  const handleCompare = async () => {
-    setLoading(true);
+  const handleCompare = () => {
     setError(null);
     setComparisonResult(null);
 
-    try {
-      const chat = chats.find((c) => c.id === chatId);
-      if (!chat) throw new Error("Chat not found");
-
-      // Get versions for this chat
-      const versions = chat.canvasData ? [chat.canvasData] : [];
-      if (versions.length < 2) {
-        toastStore.add({ text: "Precisa de pelo menos duas versões para comparar", tone: "neutral", duration: 4000 });
-        return;
-      }
-
-      // Find versions to compare (most recent and one before)
-      const recentVersion = findVersion(versions, versions[versions.length - 1].id);
-      const olderVersion = findVersion(versions, recentVersion?.id || "");
-      if (!olderVersion) {
-        toastStore.add({ text: "Não há versão anterior para comparar", tone: "neutral", duration: 4000 });
-        return;
-      }
-
-      // Compare content
-      const parts = diffLines(
-        recentVersion.content,
-        olderVersion.content
-      );
-
-      const summary = summarizeDiff(parts);
-      setComparisonResult({
-        recent: recentVersion,
-        older: olderVersion,
-        diff: parts,
-        summary,
-        visualPreview: parts.slice(0, MAX_VISUAL_DIFF_LINES),
-      });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
+    if (versions.length < 2) {
+      toastStore.add({ text: "Precisa de pelo menos duas versões para comparar", tone: "neutral", duration: 4000 });
+      return;
     }
+
+    const recent = versions[versions.length - 1];
+    const older = versions[versions.length - 2];
+    const parts = diffLines(recent.content, older.content);
+    const summary = summarizeDiff(parts);
+
+    setComparisonResult({
+      recent,
+      older,
+      diff: parts,
+      summary,
+      visualPreview: parts.slice(0, MAX_VISUAL_DIFF_LINES),
+    });
   };
 
-  const handleRestore = useCallback(
-    (versionId) => {
-      setLoading(true);
-      setError(null);
+  const handleRestore = () => {
+    setError(null);
+    const version = findVersion(versions, selectedVersion);
+    const patch = restoreFromVersion(version);
+    if (!patch) {
+      setError("Escolha uma versão para restaurar");
+      return;
+    }
+    if (!chatId || typeof onUpdateCanvasData !== "function") {
+      setError("Não foi possível restaurar esta versão");
+      return;
+    }
 
-      try {
-        const chat = chats.find((c) => c.id === chatId);
-        if (!chat) throw new Error("Chat not found");
-
-        const version = findVersion(chat.canvasData || [], versionId);
-        if (!version) throw new Error("Version not found");
-
-        // Restore version
-        const newCanvasData = {
-          ...chat.canvasData,
-          title: version.title,
-          content: version.content,
-          mode: version.mode,
-          isResearchArtifact: version.isResearchArtifact,
-          sources: version.sources,
-        };
-
-        // Update chat
-        const newChats = [...chat];
-        const chatIndex = newChats.findIndex((c) => c.id === chatId);
-        if (chatIndex !== -1) {
-          newChats[chatIndex] = {
-            ...newChats[chatIndex],
-            canvasData: newCanvasData,
-            updatedAt: Date.now(),
-          };
-        }
-
-        // Save updated chats
-        localStorage.setItem("chats", JSON.stringify(newChats));
-
-        // Notify user
-        toastStore.add({ text: "Versão restaurada com sucesso", tone: "success", duration: 3800 });
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [chatId, chats]
-  );
+    onUpdateCanvasData(patch, chatId);
+    toastStore.add({ text: "Versão restaurada com sucesso", tone: "success", duration: 3800 });
+  };
 
   return (
     <div className="p-4 bg-white rounded-lg shadow-sm">
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-xl font-semibold text-gray-800">
-          Comparar Versões
-        </h2>
+        <h2 className="text-xl font-semibold text-gray-800">Comparar Versões</h2>
         <button
           onClick={handleCompare}
-          disabled={loading || selectedVersion === null || !chatId}
+          disabled={versions.length < 2}
           className="px-3 py-1 bg-blue-500 text-white rounded-md hover:bg-blue-600 disabled:opacity-50"
         >
-          {loading ? "Carregando..." : "Comparar"}
+          Comparar
         </button>
       </div>
+
+      {versions.length === 0 ? (
+        <p className="text-sm text-gray-500">Ainda não há versões salvas neste documento.</p>
+      ) : (
+        <ul className="mb-4 space-y-1">
+          {versions.map((version) => (
+            <li key={version.id}>
+              <button
+                type="button"
+                onClick={() => setSelectedVersion(version.id)}
+                className={`w-full text-left px-3 py-2 rounded-md text-sm ${
+                  selectedVersion === version.id ? "bg-gray-100 font-medium" : "hover:bg-gray-50"
+                }`}
+              >
+                {version.title || "Documento"} · {new Date(version.createdAt).toLocaleString()}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
@@ -191,42 +99,20 @@ export default function CanvasComparePanel({ chatId }) {
         </div>
       )}
 
-      {selectedVersion !== null && (
-        <div className="mb-4 p-3 bg-gray-50 border border-gray-200 rounded-md">
-          <h3 className="font-medium text-gray-700 mb-2">Versão selecionada:</h3>
-          <p className="text-sm text-gray-600">
-            ID: {selectedVersion.id}<br />
-            Data: {new Date(selectedVersion.createdAt).toLocaleString()}
-          </p>
-        </div>
-      )}
-
       <div className="mt-6">
         <button
           onClick={handleRestore}
-          disabled={loading || selectedVersion === null || !chatId}
+          disabled={selectedVersion === null || !chatId}
           className="px-3 py-1 bg-green-500 text-white rounded-md hover:bg-green-600 disabled:opacity-50"
         >
-          {loading ? "Restaurando..." : "Restaurar"}
+          Restaurar
         </button>
       </div>
-
-      {loading && (
-        <div className="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-md">
-          <p className="text-sm text-gray-600">Carregando dados...</p>
-        </div>
-      )}
-
-      {error && (
-        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-md">
-          <strong>Erro:</strong> {error}
-        </div>
-      )}
 
       {comparisonResult && (
         <div className="mt-6 p-3 bg-gray-50 border border-gray-200 rounded-md">
           <h3 className="font-medium text-gray-700 mb-2">Comparação de Conteúdo</h3>
-          
+
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
