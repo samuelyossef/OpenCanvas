@@ -4,6 +4,7 @@ import {
   buildChartConfigFromTable,
   extractMarkdownTables,
   parseChartBlock,
+  parseChartFence,
   parseCsvToTable,
   parseJsonToTable,
   parseSortableNumber,
@@ -140,4 +141,34 @@ test("buildChartConfigFromTable uses the first text column as x axis", () => {
   assert.equal(config.xKey, "Trimestre");
   assert.deepEqual(config.series, ["Receita", "Custos"]);
   assert.equal(config.data[1].Receita, 189500);
+});
+
+test("chart JSON tolerates trailing commas and // comment lines", () => {
+  const raw = '// gráfico de teste\n{"type":"bar","title":"T","xKey":"k","series":["v"],"data":[{"k":"a","v":1},{"k":"b","v":2},],}';
+  const config = parseChartBlock(raw);
+  assert.ok(config);
+  assert.equal(config.data.length, 2);
+  assert.deepEqual(config.series, ["v"]);
+});
+
+test("a json fence becomes a chart only when it has a chart shape", () => {
+  const chart = '```json\n{"type":"pie","xKey":"k","series":["v"],"data":[{"k":"a","v":1}]}\n```';
+  assert.equal(splitChatContent(chart)[0].type, "chart");
+  const plain = '```json\n{"nome":"Ana","idade":30}\n```';
+  assert.equal(splitChatContent(plain)[0].type, "text");
+});
+
+test("chart JSON tolerates // comments at the end of a line, outside strings", () => {
+  const raw = '{"type":"bar","xKey":"k","series":["v"],"data":[\n  {"k":"a, b","v":1}, // primeira\n  {"k":"http://x","v":2} // segunda\n]}';
+  const config = parseChartBlock(raw);
+  assert.ok(config, "should parse");
+  assert.equal(config.data[0].k, "a, b");
+  assert.equal(config.data[1].k, "http://x");
+});
+
+test("parseChartFence accepts chart and chart-shaped json only", () => {
+  assert.ok(parseChartFence("chart", '{"data":[{"a":1}]}'));
+  assert.ok(parseChartFence("json", '{"type":"pie","data":[{"a":1}]}'));
+  assert.equal(parseChartFence("json", '{"nome":"x"}'), null);
+  assert.equal(parseChartFence("js", '{"type":"bar","data":[{"a":1}]}'), null);
 });
