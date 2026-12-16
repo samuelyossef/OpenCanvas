@@ -61,7 +61,7 @@ import {
 } from "@/components/extend/xlsx-controls"
 import { WorkbookPivotControls } from "@/components/extend/xlsx-pivot-controls"
 import { WorkbookPivotHeaderMenu } from "@/components/extend/xlsx-pivot-header"
-import { Ellipsis, Moon, Download, Upload, Search, ChevronLeft, ArrowRight, CircleMinus, CirclePlusIcon, LoaderCircle } from "lucide-react"
+import { Ellipsis, Download, Upload, Search, ChevronLeft, ArrowRight, CircleMinus, CirclePlusIcon, LoaderCircle } from "lucide-react"
 
 export const XLSX_CONTEXT_MENU_CLASS_NAME = "[&>div[role=alert]]:hidden"
 export const xlsxContextMenuStyle = {
@@ -420,25 +420,18 @@ function ViewerLoadingSurface({
   )
 }
 function WorkbookFileActionsMenu({
-  isDark,
   onDownload,
-  onIsDarkChange,
   onUploadClick,
   showDownloadButton,
-  showNightRenderToggle = false,
   showUploadButton,
 }: {
-  isDark?: boolean
   onDownload?: () => void
-  onIsDarkChange?: (checked: boolean) => void
   onUploadClick: () => void
   showDownloadButton: boolean
-  showNightRenderToggle?: boolean
   showUploadButton: boolean
 }) {
-  const showThemeControl = showNightRenderToggle && Boolean(onIsDarkChange)
   const showFileActions = (showDownloadButton && onDownload) || showUploadButton
-  if (!showThemeControl && !showFileActions) return null
+  if (!showFileActions) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -455,21 +448,6 @@ function WorkbookFileActionsMenu({
         align="end"
         className={cn("w-52", XLSX_DROPDOWN_Z_INDEX_CLASS)}
       >
-        {showThemeControl ? (
-          <>
-            <DropdownMenuCheckboxItem
-              checked={Boolean(isDark)}
-              onCheckedChange={(checked) => onIsDarkChange?.(checked === true)}
-              className={cn("justify-between")}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <Moon className="size-4" />
-                Dark mode
-              </span>
-            </DropdownMenuCheckboxItem>
-            {showFileActions ? <DropdownMenuSeparator /> : null}
-          </>
-        ) : null}
         {showDownloadButton && onDownload ? (
           <DropdownMenuItem onClick={onDownload}>
             <Download className="size-4" />
@@ -775,10 +753,8 @@ function WorkbookSearchPopover({
 function WorkbookToolbar({
   isDark,
   onDownload,
-  onIsDarkChange,
   onUploadClick,
   showDownloadButton = true,
-  showNightRenderToggle,
   showUploadButton = true,
   toolbarActions,
   viewportRef,
@@ -786,10 +762,8 @@ function WorkbookToolbar({
 }: {
   isDark: boolean
   onDownload?: () => void
-  onIsDarkChange: (checked: boolean) => void
   onUploadClick: () => void
   showDownloadButton?: boolean
-  showNightRenderToggle: boolean
   showUploadButton?: boolean
   toolbarActions?: React.ReactNode
   viewportRef: React.RefObject<HTMLDivElement | null>
@@ -869,20 +843,16 @@ function WorkbookToolbar({
             </>
           ) : null}
           {(showDownloadButton && onDownload) ||
-          showUploadButton ||
-          showNightRenderToggle ? (
+          showUploadButton ? (
             <>
               <Separator
                 orientation="vertical"
                 className="mx-1 h-4 self-center"
               />
               <WorkbookFileActionsMenu
-                isDark={isDark}
                 onDownload={onDownload}
-                onIsDarkChange={onIsDarkChange}
                 onUploadClick={onUploadClick}
                 showDownloadButton={showDownloadButton}
-                showNightRenderToggle={showNightRenderToggle}
                 showUploadButton={showUploadButton}
               />
             </>
@@ -1181,12 +1151,10 @@ export function XlsxWorkbookSurface({
   className,
   isDark,
   onDownload,
-  onIsDarkChange,
   onUploadClick,
   readOnly = true,
   renderTableHeaderMenu,
   showDownloadButton = true,
-  showNightRenderToggle,
   showToolbar = true,
   showUploadButton = true,
   toolbarActions,
@@ -1195,14 +1163,12 @@ export function XlsxWorkbookSurface({
   className?: string
   isDark: boolean
   onDownload?: () => void
-  onIsDarkChange: (checked: boolean) => void
   onUploadClick: () => void
   readOnly?: boolean
   renderTableHeaderMenu: (
     props: XlsxTableHeaderMenuRenderProps
   ) => React.ReactNode
   showDownloadButton?: boolean
-  showNightRenderToggle: boolean
   showToolbar?: boolean
   showUploadButton?: boolean
   toolbarActions?: React.ReactNode
@@ -1234,10 +1200,8 @@ export function XlsxWorkbookSurface({
         <WorkbookToolbar
           isDark={isDark}
           onDownload={onDownload}
-          onIsDarkChange={onIsDarkChange}
           onUploadClick={onUploadClick}
           showDownloadButton={showDownloadButton}
-          showNightRenderToggle={showNightRenderToggle}
           showUploadButton={showUploadButton}
           toolbarActions={toolbarActions}
           viewportRef={viewportRef}
@@ -1299,8 +1263,6 @@ export function XlsxWorkbookSurface({
 export function XlsxViewerPreview({
   className,
   fileName,
-  isDark,
-  onIsDarkChange,
   onWorkbookChange,
   readOnly = true,
   showDownload = true,
@@ -1311,8 +1273,6 @@ export function XlsxViewerPreview({
 }: {
   className?: string
   fileName?: string
-  isDark: boolean
-  onIsDarkChange: (isDark: boolean) => void
   onWorkbookChange?: (snapshot: Uint8Array) => void
   readOnly?: boolean
   showDownload?: boolean
@@ -1325,12 +1285,10 @@ export function XlsxViewerPreview({
     <XlsxViewerContent
       key={src}
       className={className}
-      effectiveIsDark={isDark}
+      effectiveIsDark={false}
       fileName={fileName}
       onWorkbookChange={onWorkbookChange}
       readOnly={readOnly}
-      setNightRenderEnabled={onIsDarkChange}
-      shouldRenderNightMode
       showDownload={showDownload}
       showToolbar={showToolbar}
       showUpload={showUpload}
@@ -1345,8 +1303,6 @@ function XlsxViewerContent({
   fileName,
   onWorkbookChange,
   readOnly = true,
-  setNightRenderEnabled,
-  shouldRenderNightMode,
   showDownload,
   showToolbar = true,
   showUpload,
@@ -1358,8 +1314,6 @@ function XlsxViewerContent({
   fileName?: string
   onWorkbookChange?: (snapshot: Uint8Array) => void
   readOnly?: boolean
-  setNightRenderEnabled: (checked: boolean) => void
-  shouldRenderNightMode: boolean
   showDownload: boolean
   showToolbar?: boolean
   showUpload: boolean
@@ -1546,7 +1500,6 @@ function XlsxViewerContent({
         fileName={activeFileName}
         isDark={effectiveIsDark}
         onDownload={() => downloadWorkbookBuffer(activeBuffer, activeFileName)}
-        onIsDarkChange={setNightRenderEnabled}
         onUploadClick={() => fileInputRef.current?.click()}
         onWorkbookChange={onWorkbookChange}
         readOnly={readOnly}
@@ -1554,7 +1507,6 @@ function XlsxViewerContent({
           <WorkbookTableHeaderMenu {...props} />
         )}
         showDownloadButton={showDownload}
-        showNightRenderToggle={shouldRenderNightMode}
         showToolbar={showToolbar}
         showUploadButton={showUpload}
         toolbarActions={toolbarActions}
@@ -1569,13 +1521,11 @@ function XlsxWorkbookLoadedViewer({
   fileName,
   isDark,
   onDownload,
-  onIsDarkChange,
   onUploadClick,
   onWorkbookChange,
   readOnly = true,
   renderTableHeaderMenu,
   showDownloadButton,
-  showNightRenderToggle,
   showToolbar = true,
   showUploadButton,
   toolbarActions,
@@ -1586,7 +1536,6 @@ function XlsxWorkbookLoadedViewer({
   fileName: string
   isDark: boolean
   onDownload: () => void
-  onIsDarkChange: (checked: boolean) => void
   onUploadClick: () => void
   onWorkbookChange?: (snapshot: Uint8Array) => void
   readOnly?: boolean
@@ -1594,7 +1543,6 @@ function XlsxWorkbookLoadedViewer({
     props: XlsxTableHeaderMenuRenderProps
   ) => React.ReactNode
   showDownloadButton: boolean
-  showNightRenderToggle: boolean
   showToolbar?: boolean
   showUploadButton: boolean
   toolbarActions?: React.ReactNode
@@ -1659,12 +1607,10 @@ function XlsxWorkbookLoadedViewer({
         className={className}
         isDark={isDark}
         onDownload={onDownload}
-        onIsDarkChange={onIsDarkChange}
         onUploadClick={onUploadClick}
         readOnly={readOnly}
         renderTableHeaderMenu={renderTableHeaderMenu}
         showDownloadButton={showDownloadButton}
-        showNightRenderToggle={showNightRenderToggle}
         showToolbar={showToolbar}
         showUploadButton={showUploadButton}
         toolbarActions={toolbarActions}

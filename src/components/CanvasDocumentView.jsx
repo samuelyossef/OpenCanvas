@@ -108,6 +108,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
         >
           <CanvasWorkbookView
             workbookId={canvasData.workbookId}
+            workbookName={canvasData.workbookName || ""}
             title={canvasData.title || "Planilha"}
             readOnly={Boolean(canvasData.workbookReadOnly)}
           />

@@ -1,40 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { WORKBOOK_MIME_TYPE, workbookExportName } from "../lib/canvasWorkbook";
-import { getWorkbookBytes, saveWorkbookBytes } from "../lib/workbookStore";
+import { WORKBOOK_MIME_TYPE, toXlsxBytes, workbookExportName } from "../lib/canvasWorkbook";
+import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "../lib/workbookStore";
 import { toastStore } from "../lib/notifications";
 import { XlsxViewerPreview } from "./extend/xlsx-viewer";
-
-const SAVE_DELAY_MS = 400;
 
 /**
  * Mostra a planilha enviada pelo usuário com o arquivo original (todas as abas, mesclagens,
  * formatos e fórmulas com o valor calculado). Edições são guardadas neste navegador e
  * o botão de download exporta o estado atual como .xlsx.
  */
-export default function CanvasWorkbookView({ workbookId, title, readOnly = false }) {
+export default function CanvasWorkbookView({ workbookId, workbookName = "", title, readOnly = false }) {
   const [src, setSrc] = useState(null);
   const [missing, setMissing] = useState(false);
-  const [isDark, setIsDark] = useState(false);
-  const pendingRef = useRef(null);
   // Última versão editada, usada pelo botão de exportar (o download do viewer usa o arquivo original).
   const latestBytesRef = useRef(null);
-  const timerRef = useRef(null);
-
-  const flushSave = useCallback(() => {
-    clearTimeout(timerRef.current);
-    timerRef.current = null;
-    const pending = pendingRef.current;
-    pendingRef.current = null;
-    if (!pending) return;
-    saveWorkbookBytes(pending.id, pending.bytes).catch(() => {
-      toastStore.add({
-        text: "Não consegui guardar as alterações da planilha neste navegador.",
-        tone: "error",
-        duration: 6000,
-      });
-    });
-  }, []);
 
   useEffect(() => {
     let objectUrl = null;
@@ -58,20 +38,24 @@ export default function CanvasWorkbookView({ workbookId, title, readOnly = false
 
     return () => {
       cancelled = true;
-      flushSave();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [workbookId, flushSave]);
+  }, [workbookId]);
 
   const handleWorkbookChange = useCallback(
     (snapshot) => {
       if (!snapshot) return;
       latestBytesRef.current = snapshot;
-      pendingRef.current = { id: workbookId, bytes: snapshot };
-      clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(flushSave, SAVE_DELAY_MS);
+      // O viewer já espera 350 ms antes de entregar cada versão; cada versão vai direto ao navegador.
+      saveWorkbookBytes(workbookId, snapshot).catch(() => {
+        toastStore.add({
+          text: "Não consegui guardar as alterações da planilha neste navegador.",
+          tone: "error",
+          duration: 6000,
+        });
+      });
     },
-    [workbookId, flushSave]
+    [workbookId]
   );
 
   const handleExport = useCallback(async () => {
@@ -82,18 +66,12 @@ export default function CanvasWorkbookView({ workbookId, title, readOnly = false
         toastStore.add({ text: "A planilha ainda não está disponível para exportar.", tone: "warning", duration: 4000 });
         return;
       }
-      const url = URL.createObjectURL(new Blob([bytes], { type: WORKBOOK_MIME_TYPE }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = workbookExportName(title);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      // Versões editadas já são .xlsx; a original pode ser .csv ou .ods e precisa ser convertida.
+      downloadWorkbookBytes(toXlsxBytes(bytes, workbookName), workbookExportName(title), WORKBOOK_MIME_TYPE);
     } catch {
       toastStore.add({ text: "Não consegui exportar a planilha.", tone: "error", duration: 6000 });
     }
-  }, [workbookId, title]);
+  }, [workbookId, title, workbookName]);
 
   if (missing) {
     return (
@@ -127,8 +105,6 @@ export default function CanvasWorkbookView({ workbookId, title, readOnly = false
           key={src}
           src={src}
           fileName={workbookExportName(title)}
-          isDark={isDark}
-          onIsDarkChange={setIsDark}
           onWorkbookChange={readOnly ? undefined : handleWorkbookChange}
           readOnly={readOnly}
           showDownload={false}

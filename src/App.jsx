@@ -89,6 +89,7 @@ import {
   contentFromWorkbookBytes,
   isWorkbookFile,
   summarizeWorkbook,
+  toXlsxBytes,
   workbookExportName,
   workbookTitleFromName,
 } from "./lib/canvasWorkbook";
@@ -947,7 +948,8 @@ export function App() {
       getWorkbookBytes(canvasData.workbookId)
         .then((bytes) => {
           if (!bytes) throw new Error("arquivo não está mais guardado neste navegador");
-          downloadWorkbookBytes(bytes, workbookExportName(canvasData.title), WORKBOOK_MIME_TYPE);
+          const xlsx = toXlsxBytes(bytes, canvasData.workbookName || "");
+          downloadWorkbookBytes(xlsx, workbookExportName(canvasData.title), WORKBOOK_MIME_TYPE);
           addNotification("Planilha exportada", "Arquivo .xlsx salvo", "success");
         })
         .catch((err) => toastStore.add({ text: `Não consegui exportar: ${err.message}.`, tone: "error", duration: 6000 }));
