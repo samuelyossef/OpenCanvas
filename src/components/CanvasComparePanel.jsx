@@ -91,7 +91,7 @@ export default function CanvasComparePanel({ chatId }) {
       // Get versions for this chat
       const versions = chat.canvasData ? [chat.canvasData] : [];
       if (versions.length < 2) {
-        toastStore.add({ text: "Precisa de pelo menos duas versões para comparar", tone: "warning" });
+        toastStore.add({ text: "Precisa de pelo menos duas versões para comparar", tone: "neutral", duration: 4000 });
         return;
       }
 
@@ -99,7 +99,7 @@ export default function CanvasComparePanel({ chatId }) {
       const recentVersion = findVersion(versions, versions[versions.length - 1].id);
       const olderVersion = findVersion(versions, recentVersion?.id || "");
       if (!olderVersion) {
-        toastStore.add({ text: "Não há versão anterior para comparar", tone: "warning" });
+        toastStore.add({ text: "Não há versão anterior para comparar", tone: "neutral", duration: 4000 });
         return;
       }
 
@@ -161,7 +161,7 @@ export default function CanvasComparePanel({ chatId }) {
         localStorage.setItem("chats", JSON.stringify(newChats));
 
         // Notify user
-        toastStore.add({ text: "Versão restaurada com sucesso", tone: "success" });
+        toastStore.add({ text: "Versão restaurada com sucesso", tone: "success", duration: 3800 });
       } catch (err) {
         setError(err.message);
       } finally {
