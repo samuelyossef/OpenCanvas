@@ -153,7 +153,7 @@ const DECISION_QUESTIONS = {
   },
 };
 
-/** Converte as respostas de qualquer provedor no objeto que o App já consome. */
+/** Converts responses from any provider into the object the App already consumes. */
 function normalizeDecisionAnswers(answers) {
   if (!answers) return null;
   const intentConfidence = Number(answers.intent?.confidence || 0);
@@ -182,15 +182,15 @@ function normalizeDecisionAnswers(answers) {
 }
 
 /**
- * Avalia em um único forward pass paralelo (com 0 tokens de saída via gemini-decision-1):
+ * Evaluates in a single parallel forward pass (with 0 output tokens via gemini-decision-1):
  * - intent (choice): chat | document | image | workspace
- * - skill (choice): habilidade modular mais adequada sob demanda
+ * - skill (choice): the modular skill best suited on demand
  * - complexity (score 0..3): nível de profundidade analítica
  * - needs_live_web (noul): necessidade de pesquisa na web em tempo real
- * - open_in_canvas (noul): adequação para abertura como artefato no Canvas
+ * - open_in_canvas (noul): suitability for opening as an artifact in the Canvas
  * - wants_structured_table (noul): se comparação ou dados estruturados se beneficiam de tabela
- * Suporta texto + anexos multimodais (imagens e PDFs) e retorna null silenciosamente
- * caso o endpoint /decisions não esteja disponível no ambiente.
+ * Supports text + multimodal attachments (images and PDFs) and silently returns null
+ * when the /decisions endpoint is not available in the environment.
  */
 export function callGeminiDecisionsAPI(args) {
   return traced("decisions", "Decisions (Gemini)", () => callGeminiDecisionsAPIImpl(args), {
@@ -224,12 +224,12 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
           });
         }
       } catch {
-        // segue com o contexto textual caso a leitura do arquivo falhe
+        // continues with the text context if reading the file fails
       }
     }
   }
 
-  // Com chave e modelo escolhido na aba Decisions, o OpenRouter assume; se falhar, volta às regras locais.
+  // With a key and a model chosen in the Decisions tab, OpenRouter takes over; if it fails, it falls back to the local rules.
   const decisionsPrefs = getFunctionPrefs("decisions");
   if (isOpenRouterActive(getOpenRouterApiKey()) && decisionsPrefs.model) {
     try {
@@ -243,7 +243,7 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
       });
       return normalizeDecisionAnswers(answers);
     } catch (err) {
-      // Chave inválida (401) e cancelamento interrompem: não caem para as regras locais.
+      // An invalid key (401) and cancellation stop the flow: they do not fall back to the local rules.
       if (err?.name === "AbortError" || err?.status === 401) throw err;
       return null;
     }
@@ -281,7 +281,7 @@ const QUOTA_MESSAGE =
 const openRouterQuotaMessage =
   "Limite do OpenRouter atingido (429). Aguarde um pouco ou escolha outro modelo nas Configurações.";
 
-/** Mensagem clara para erro do OpenRouter: nomeia o modelo que falhou por último e o motivo, sem JSON bruto. */
+/** Clear message for an OpenRouter error: names the model that failed last and the reason, without raw JSON. */
 export async function openRouterFailureMessage(response) {
   const model = response.headers?.get?.("x-openrouter-model") || "";
   const text = await response.text().catch(() => "");
@@ -289,7 +289,7 @@ export async function openRouterFailureMessage(response) {
   try {
     detail = JSON.parse(text)?.error?.message || "";
   } catch {
-    /* corpo não é JSON */
+    /* body is not JSON */
   }
   const onModel = model ? ` no modelo ${model}` : "";
   const reason = detail ? `: ${detail}` : ".";

@@ -1,5 +1,5 @@
-// Contratos HTTP dos fluxos do OpenRouter (chat, Canvas, imagem, voz e Decisions) com fetch simulado.
-// Nenhum teste usa chave real: a chave de teste fica só no localStorage em memória.
+// HTTP contracts of the OpenRouter flows (chat, Canvas, image, voice and Decisions) with a simulated fetch.
+// No test uses a real key: the test key lives only in in-memory localStorage.
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -25,7 +25,7 @@ const { decisionCandidates } = await import("./openrouterDecisions.js");
 const realFetch = globalThis.fetch;
 let calls = [];
 
-/** Troca o fetch global por um roteiro: cada chamada recebe a próxima resposta da fila. */
+/** Replaces the global fetch with a script: each call receives the next response in the queue. */
 function scriptFetch(responses) {
   calls = [];
   const queue = [...responses];
@@ -228,7 +228,7 @@ test("voz: erro 401 é lançado com status preservado", async () => {
   );
 });
 
-// Filtros do catálogo usados pelo Canvas, pela imagem e pela voz antes de qualquer envio.
+// Catalog filters used by Canvas, image and voice before anything is sent.
 const CATALOG = [
   { id: "img/edit", outputModalities: ["image"], inputModalities: ["text", "image"], supportedParameters: ["input_references"] },
   { id: "img/gen", outputModalities: ["image"], inputModalities: ["text"], supportedParameters: [] },

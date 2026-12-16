@@ -1,5 +1,5 @@
 // Instruções personalizadas chegam como instrução de sistema nos dois provedores.
-// fetch é substituído por um simulador: o teste inspeciona o corpo da requisição, sem rede.
+// fetch is replaced by a simulator: the test inspects the request body, with no network.
 import test from "node:test";
 import assert from "node:assert/strict";
 

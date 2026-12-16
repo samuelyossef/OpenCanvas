@@ -1,5 +1,5 @@
 // Testes de preferências OpenRouter por função e migração legada.
-// Usa um localStorage em memória; nenhum teste toca o navegador real.
+// Uses an in-memory localStorage; no test touches the real browser.
 import test from "node:test";
 import assert from "node:assert/strict";
 

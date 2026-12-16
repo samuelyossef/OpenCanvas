@@ -7,8 +7,8 @@ const MAX_VISUAL_DIFF_LINES = 20;
 
 /**
  * Painel de versões do canvas. As versões vêm de canvasData.versions e a
- * restauração passa por onUpdateCanvasData (estado do App, que persiste), e não
- * pelo localStorage, para o App não sobrescrever a mudança depois.
+ * restore goes through onUpdateCanvasData (App state, which persists), not
+ * through localStorage, so the App does not overwrite the change later.
  */
 export default function CanvasComparePanel({ chatId, canvasData, onUpdateCanvasData }) {
   const [selectedVersion, setSelectedVersion] = useState(null);

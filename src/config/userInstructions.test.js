@@ -1,5 +1,5 @@
-// Testes das Instruções personalizadas: armazenamento, ligado/desligado, vazio e limite de tamanho.
-// Usa um localStorage em memória; nenhum teste toca o navegador real.
+// Tests for custom instructions: storage, on/off, empty, and size limit.
+// Uses an in-memory localStorage; no test touches the real browser.
 import test from "node:test";
 import assert from "node:assert/strict";
 

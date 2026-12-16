@@ -1,4 +1,4 @@
-// Montagem pura dos campos de roteamento do OpenRouter. Sem imports nem acesso a window: testável no node.
+// Pure assembly of OpenRouter routing fields. No imports or window access: testable in Node.
 
 export const MAX_FALLBACKS = 3;
 
@@ -15,26 +15,26 @@ export const DEFAULT_ROUTING = {
   maxPrice: { prompt: "", completion: "", image: "", request: "" },
 };
 
-/** Normaliza uma lista de slugs: aceita string separada por vírgula ou array, remove vazios e duplicados. */
+/** Normalizes a list of slugs: accepts a comma-separated string or an array, removes empties and duplicates. */
 export function normalizeSlugs(value) {
   const list = Array.isArray(value) ? value : String(value || "").split(",");
   return [...new Set(list.map((s) => String(s).trim()).filter(Boolean))];
 }
 
-/** Lista de modelos únicos para o campo `models`: principal primeiro, depois fallbacks (máx. 3). */
+/** Unique model list for the `models` field: primary first, then fallbacks (max 3). */
 export function buildModelFields(prefs) {
   const model = prefs.model;
   const fallbacks = [...new Set((prefs.fallbacks || []).filter((id) => id && id !== model))].slice(0, MAX_FALLBACKS);
   return fallbacks.length ? { model, models: [model, ...fallbacks] } : { model };
 }
 
-/** Objeto `provider` das requisições. `chat` = Chat Completions (Chat e Canvas). */
+/** `provider` object for requests. `chat` = Chat Completions (Chat and Canvas). */
 export function buildProvider(routing, { chat = false, models = [] } = {}) {
   const provider = {};
   if (routing.order?.length) {
     provider.order = normalizeSlugs(routing.order);
   } else if (routing.sort) {
-    // Partição "none" só faz sentido com vários modelos no array `models`.
+    // The "none" partition only makes sense with several models in the `models` array.
     provider.sort =
       routing.partition === "none" && chat && models.length > 1
         ? { by: routing.sort, partition: "none" }
@@ -61,7 +61,7 @@ export function buildProvider(routing, { chat = false, models = [] } = {}) {
   return provider;
 }
 
-// Status HTTP que autorizam tentar o próximo candidato (limites, conflitos e erros de servidor).
+// HTTP statuses that allow trying the next candidate (rate limits, conflicts, and server errors).
 const RETRYABLE_STATUS = new Set([400, 402, 403, 404, 408, 409, 413, 422, 429]);
 
 export function isRetryableStatus(status) {
@@ -90,13 +90,13 @@ function isAbortError(err) {
 }
 
 /**
- * Executa `request(modelId)` na ordem dos candidatos, pulando os incompatíveis.
+ * Runs `request(modelId)` in candidate order, skipping incompatible ones.
  * - AbortError e HTTP 401 interrompem imediatamente (nunca tentam o próximo).
  * - 400/402/403/404/408/409/413/422/429 e 5xx tentam o próximo candidato.
- * - Qualquer outro erro (ou erro sem `status`) encerra a cadeia com esse erro.
+ * - Any other error (or an error without `status`) ends the chain with that error.
  * - Devolve `{ result, model, attempts }`, onde `result` é exatamente o valor devolvido por
  *   `request` e `attempts` lista os candidatos efetivamente chamados (incompatíveis ficam de fora).
- * - Se nenhum candidato funcionar, lança o último erro. Sem candidato utilizável, lança erro próprio.
+ * - If no candidate works, throws the last error. With no usable candidate, throws its own error.
  */
 export async function runWithModelFallback({ modelIds, request, isCompatible, signal, onAttempt } = {}) {
   if (typeof request !== "function") {
@@ -121,12 +121,12 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
       if (isAbortError(err)) throw err;
       const status = err?.status;
       if (status === 401) throw err;
-      // Sem resposta HTTP (queda de rede, JSON inválido) também passa ao próximo modelo.
+      // No HTTP response (network drop, invalid JSON) also moves on to the next model.
       if (!Number.isFinite(status) || isRetryableStatus(status)) {
         lastError = err;
-        // Cada falha elegível é reportada, com o próximo candidato, para o chat mostrar a ordem.
+        // Each eligible failure is reported, with the next candidate, so the chat shows the order.
         onAttempt?.({ modelId, status, message: err?.message || "", nextCandidate: candidates[i + 1] ?? null });
-        // Limite de taxa com Retry-After curto: espera antes do próximo candidato.
+        // Rate limit with a short Retry-After: waits before the next candidate.
         if (err?.retryAfterMs > 0) await delay(err.retryAfterMs, signal);
         continue;
       }
@@ -140,8 +140,8 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
 }
 
 /**
- * Mantém só os candidatos que o catálogo confirma com o predicado. Sem catálogo (falha de rede),
- * a lista segue como está e o próprio OpenRouter responde se algo não for aceito.
+ * Keeps only the candidates the catalog confirms with the predicate. Without a catalog (network failure),
+ * the list stays as is and OpenRouter itself responds if something is not accepted.
  */
 export function keepCatalogCandidates(catalog, ids, predicate) {
   if (!catalog || !catalog.length) return ids;

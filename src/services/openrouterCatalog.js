@@ -1,5 +1,5 @@
-// Catálogos oficiais do OpenRouter, buscados na hora (sem lista fixa no código).
-// Cada aba usa o catálogo que descreve a rota dela. Respostas ficam em cache por sessão (memória).
+// Official OpenRouter catalogs, fetched on demand (no fixed list in the code).
+// Each tab uses the catalog that describes its route. Responses are cached per session (in memory).
 const BASE = "https://openrouter.ai/api/v1";
 const CATALOG_URLS = {
   chat: `${BASE}/models?output_modalities=text`,
@@ -61,7 +61,7 @@ function descriptorValues(source) {
   return Array.isArray(values) ? uniqueStrings(values.map(String)) : [];
 }
 
-/** Normaliza um item do catálogo para o formato da interface. Campos ausentes viram null. */
+/** Normalizes a catalog item into the UI format. Missing fields become null. */
 export function normalizeModel(raw) {
   const source = asPlainObject(raw);
   const arch = asPlainObject(source.architecture);
@@ -100,7 +100,7 @@ function bearerHeaders(apiKey) {
 }
 
 /**
- * Busca um catálogo. Cache em memória por sessão, com metadados de carregamento
+ * Fetches a catalog. In-memory cache per session, with loading metadata
  * (`loadedAt` ISO) visíveis no array devolvido. A chave, se fornecida, só viaja
  * no header Authorization — nunca na URL nem no cache.
  */
@@ -139,8 +139,8 @@ const priceFormatter = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 2,
 });
 
-/** Janela de contexto em tokens, legível (ex.: "128K tokens"). Vazio se o catálogo não informar. */
-/** Opções do seletor de Chat: só modelos que geram texto, com a janela de contexto como nota. */
+/** Context window in tokens, human-readable (e.g., "128K tokens"). Empty if the catalog does not provide it. */
+/** Chat selector options: only text-generating models, with the context window as a note. */
 export function chatComposerOptions(list) {
   return (Array.isArray(list) ? list : []).filter(isChatCompatible).map((m) => ({
     id: m.id,
@@ -159,7 +159,7 @@ export function formatContextWindow(contextLength) {
 
 /**
  * Converte o preço por token do catálogo em algo legível por milhão de tokens.
- * Retorna null quando não há preço utilizável e "Preço variável" para valores negativos.
+ * Returns null when there is no usable price, and "Variable price" for negative values.
  */
 export function formatModelPrice(pricing) {
   if (!pricing) return null;
@@ -183,31 +183,31 @@ export function formatModelPrice(pricing) {
   return parts.join(" · ");
 }
 
-/** Para Chat: exige saída de texto. Para Canvas: prefere saída estruturada quando anunciada. */
+/** For Chat: requires text output. For Canvas: prefers structured output when advertised. */
 export function isChatCompatible(m) {
   return m.outputModalities.includes("text");
 }
 export function supportsStructured(m) {
   return m.supportedParameters.includes("structured_outputs");
 }
-/** Para imagem: edição só quando o modelo declara referências de entrada. */
+/** For images: editing only when the model declares input references. */
 export function supportsImageEdit(m) {
   return m.supportedParameters.includes("input_references") || m.inputModalities.includes("image");
 }
 
-// Compatibilidade de voz/formato: sem restrição declarada no modelo, aceita qualquer valor.
+// Voice/format compatibility: with no restriction declared by the model, any value is accepted.
 function supportsDeclared(values, wanted) {
   if (!wanted) return true;
   if (!values || values.length === 0) return true;
   return values.includes(String(wanted));
 }
 
-/** O modelo fala (output speech) e cobre a voz pedida, quando o catálogo declara as vozes suportadas. */
+/** The model speaks (speech output) and supports the requested voice, when the catalog declares the supported voices. */
 export function supportsVoice(m, voice) {
   if (!m?.outputModalities?.includes("speech")) return false;
   return supportsDeclared(m?.speech?.voiceValues, voice);
 }
-/** O modelo fala (output speech) e cobre o formato pedido, quando o catálogo declara os formatos. */
+/** The model speaks (speech output) and supports the requested format, when the catalog declares the formats. */
 export function supportsResponseFormat(m, format) {
   if (!m?.outputModalities?.includes("speech")) return false;
   return supportsDeclared(m?.speech?.responseFormatValues, format);

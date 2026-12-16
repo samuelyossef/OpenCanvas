@@ -158,7 +158,7 @@ export const InlineFormattedText = memo(function InlineFormattedText({ text }) {
   );
 });
 
-/** Bloco de código com cabeçalho da linguagem e botão de cópia rápida */
+/** Code block with a language header and a quick copy button */
 export const CodeBlockView = memo(function CodeBlockView({ language, code }) {
   const [copied, setCopied] = useState(false);
 
@@ -198,7 +198,7 @@ export const CodeBlockView = memo(function CodeBlockView({ language, code }) {
 });
 
 /**
- * Visualizador interativo de tabelas extraídas em Markdown:
+ * Interactive viewer for tables extracted as Markdown:
  * - Filtro/busca instantânea por palavra-chave
  * - Ordenação por coluna (numérica ou textual, crescente/decrescente)
  * - Copiar CSV, copiar Markdown, baixar .csv e expandir em modal
@@ -477,9 +477,9 @@ export const DataTableBlockView = memo(function DataTableBlockView({ headers = [
 });
 
 /**
- * Renderizador completo de Markdown estruturado para respostas do chat e preview do Canvas:
- * Suporta títulos (#, ##, ###), tabelas interativas com filtro/ordenação/exportação,
- * citações (>), listas ordenadas/não ordenadas e código.
+ * Full structured Markdown renderer for chat responses and the Canvas preview:
+ * Supports headings (#, ##, ###), interactive tables with filter/sort/export,
+ * quotes (>), ordered/unordered lists, and code.
  */
 export const FormattedText = memo(function FormattedText({ text }) {
   const sections = useMemo(() => {

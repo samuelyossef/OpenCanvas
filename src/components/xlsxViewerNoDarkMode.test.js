@@ -1,4 +1,4 @@
-// Regressão: o visualizador de planilha do Canvas não tem mais o controle "Dark mode".
+// Regression: the Canvas spreadsheet viewer no longer has a "Dark mode" control.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

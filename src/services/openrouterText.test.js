@@ -567,7 +567,7 @@ for (const status of [400, 429, 503]) {
     assert.equal(chatCalls()[0].body.model, "principal");
   assert.equal(chatCalls()[0].body.models, undefined);
     if (status === 400) {
-      // 400 com `models` repete o principal sozinho antes de seguir ao fallback.
+      // A 400 with `models` retries the primary alone before moving to the fallback.
       assert.equal(chatCalls().length, 3);
       assert.equal(chatCalls()[1].body.model, "principal");
       assert.equal(chatCalls()[1].body.models, undefined);

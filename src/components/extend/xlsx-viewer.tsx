@@ -1594,7 +1594,7 @@ function XlsxWorkbookLoadedViewer({
     }, 350)
     return () => clearTimeout(timer)
   }, [controller.revision, flushWorkbookChange, readOnly])
-  // Só no unmount: flushWorkbookChange muda de identidade a cada revisão.
+  // Only on unmount: flushWorkbookChange changes identity on every revision.
   React.useEffect(
     () => () => {
       void flushRef.current()

@@ -5,8 +5,8 @@ import { DataChartBlockView, DataTableBlockView } from "./DataElements.jsx";
 import { FormattedText } from "./ui";
 
 /**
- * Documento do Canvas com tabelas e gráficos editáveis, no mesmo visual do chat.
- * Cada edição reescreve só o bloco alterado no Markdown e chama onContentChange.
+ * Canvas document with editable tables and charts, in the same look as the chat.
+ * Each edit rewrites only the changed block in the Markdown and calls onContentChange.
  */
 export default function CanvasRichDocument({ content = "", onContentChange }) {
   const segments = useMemo(() => splitChatContent(content), [content]);

@@ -1,4 +1,4 @@
-// Tradução de erros 429 da API Gemini (imagem) e regra de fallback. Sem rede.
+// Tests for Gemini API 429 errors (image) and the fallback rule. No network.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {

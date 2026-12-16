@@ -63,7 +63,7 @@ function configure({ openRouterKey = "", image, routing } = {}) {
 const imageCalls = () => calls.filter((call) => call.url.endsWith("/images"));
 const catalogCalls = () => calls.filter((call) => call.url.includes("/images/models"));
 
-// Modelo já normalizado, para injeção direta no serviço.
+// Already-normalized model, for direct injection into the service.
 const injectedImageModel = (id, { edit = false } = {}) => ({
   id,
   name: id,
@@ -383,7 +383,7 @@ test("sem chave OpenRouter ou sem modelo de imagem, o caminho Gemini permanece e
       ],
     });
 
-  // 9a — sem chave OpenRouter
+  // 9a — no OpenRouter key
   configure();
   installFetch(() => geminiImage());
   let result = await callNanoBananaImageAPI({ prompt: "um gato" });
@@ -394,7 +394,7 @@ test("sem chave OpenRouter ou sem modelo de imagem, o caminho Gemini permanece e
   assert.ok(calls.every((call) => call.url.includes("generativelanguage.googleapis.com")));
   assert.ok(!calls.some((call) => call.url.includes("openrouter.ai")));
 
-  // 9b — com chave, mas sem modelo de imagem configurado
+  // 9b — with a key, but no image model configured
   configure({ openRouterKey: "sk-test", image: { model: "", fallbacks: [] } });
   installFetch(() => geminiImage());
   await callNanoBananaImageAPI({ prompt: "um gato" });
