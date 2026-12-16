@@ -243,6 +243,12 @@ export function OpenRouterRoutingPanel() {
               : "Só geração: não serve para edição com imagens de referência."}
           </p>
         )}
+        {tab === "decisions" && (
+          <p className="text-xs text-neutral-500">
+            Roda antes da resposta para decidir formato, pesquisa e Canvas. Sem modelo escolhido, a
+            Decisions continua no Gemini.
+          </p>
+        )}
         {tab === "canvas" && current && !supportsStructured(current) && (
           <p className="text-xs text-amber-700">
             Este modelo não anuncia saída estruturada; o Canvas pode falhar com ele.

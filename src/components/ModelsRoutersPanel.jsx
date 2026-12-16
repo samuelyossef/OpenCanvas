@@ -171,8 +171,10 @@ export function ModelsRoutersPanel() {
             <div>
               <h3 className="text-sm font-semibold text-neutral-900">Decisions API (roteamento)</h3>
               <p className="mt-1 max-w-xl text-xs leading-relaxed text-neutral-500">
-                Usa a Decisions API (gemini-decision-1) para decidir formato, pesquisa e Canvas.
-                Conversas simples nunca a usam. Desligada, o roteamento é sempre por regras locais.
+                Usa a Decisions API para decidir formato, pesquisa e Canvas. Com um modelo escolhido
+                na aba Decisions do OpenRouter, a chamada vai para lá; sem modelo, continua no
+                Gemini (gemini-decision-1). Conversas simples nunca a usam. Desligada, o roteamento
+                é sempre por regras locais.
               </p>
             </div>
             <button

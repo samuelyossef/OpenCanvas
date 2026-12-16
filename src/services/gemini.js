@@ -65,13 +65,101 @@ import {
 import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants";
 import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs";
-import { openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter";
+import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter";
+import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions";
 import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
+
+/** Perguntas da Decisions API, compartilhadas entre Gemini e OpenRouter. */
+const DECISION_QUESTIONS = {
+  intent: {
+    type: "choice",
+    instructions: "What is the primary goal of this user request?",
+    criteria: {
+      chat: "General conversation, Q&A, explanation, or troubleshooting.",
+      document: "Writing or editing a poem, article, essay, report, email, or creative text.",
+      image: "Generating, drawing, illustrating, or visually editing an image.",
+      workspace: "Interacting with Google Drive, Gmail, Calendar, Docs, or Sheets.",
+    },
+  },
+  skill: {
+    type: "choice",
+    instructions: "Which specialized agent skill best fits this user request?",
+    criteria: {
+      gemini_dev_expert: "Building with Gemini API, Google AI Studio, SDK @google/genai, MCP, or AI agents.",
+      research_agent: "In-depth web research, multi-source synthesis, or current facts investigation.",
+      data_analyst: "Analyzing CSV/JSON datasets, spreadsheets, numbers, or Python calculations.",
+      editorial_writer: "Drafting, rewriting, or polishing articles, essays, poems, or structured documents.",
+      none: "Casual greeting or simple direct conversation without specialized skill.",
+    },
+  },
+  complexity: {
+    type: "score",
+    instructions: "Rate the reasoning depth and analytical complexity required.",
+    criteria: [
+      "Casual greeting or simple direct lookup.",
+      "Standard explanation or everyday task.",
+      "Structured analysis, multi-step planning, or coding.",
+      "Deep research, complex software architecture, or dense synthesis.",
+    ],
+  },
+  needs_live_web: {
+    type: "noul",
+    instructions: "Does answering accurately require current events, live prices, recent news, or up-to-date web facts?",
+    criteria: {
+      true_description: "Requires recent or real-time facts from the web.",
+      false_description: "Can be answered from general knowledge, creativity, or provided files.",
+    },
+  },
+  open_in_canvas: {
+    type: "noul",
+    instructions: "Should the generated output be offered as an editable document in a side-by-side Canvas editor?",
+    criteria: {
+      true_description: "User asked to write/draft a poem, story, letter, article, plan, or structured artifact.",
+      false_description: "Conversational reply, quick answer, or workspace status check.",
+    },
+  },
+  wants_structured_table: {
+    type: "noul",
+    instructions: "Does the request ask for a side-by-side comparison, matrix, or structured tabular breakdown of non-literary data?",
+    criteria: {
+      true_description: "Analytical comparison, benchmark, schedule, or structured dataset breakdown.",
+      false_description: "Poems, stories, casual chat, or narrative explanations.",
+    },
+  },
+};
+
+/** Converte as respostas de qualquer provedor no objeto que o App já consome. */
+function normalizeDecisionAnswers(answers) {
+  if (!answers) return null;
+  const intentConfidence = Number(answers.intent?.confidence || 0);
+  const complexityScore = Number(answers.complexity?.score ?? 1);
+  const complexityConfidence = Number(answers.complexity?.confidence || 0);
+  const needsLiveWeb = Number(answers.needs_live_web?.noul || 0) >= 0.72;
+  const openInCanvas = Number(answers.open_in_canvas?.noul || 0) >= 0.68;
+  const wantsStructuredTable = Number(answers.wants_structured_table?.noul || 0) >= 0.75;
+
+  return {
+    intent: answers.intent?.choice || "chat",
+    intentConfidence,
+    selectedSkill:
+      answers.skill?.choice &&
+      answers.skill.choice !== "none" &&
+      Number(answers.skill?.confidence || 0) >= 0.6
+        ? answers.skill.choice
+        : null,
+    complexityScore,
+    complexityConfidence,
+    needsLiveWeb,
+    openInCanvas,
+    wantsStructuredTable,
+    summaryBadge: `Decision 1 (${Math.round(Math.max(intentConfidence, complexityConfidence) * 100)}%)`,
+  };
+}
 
 /**
  * Avalia em um único forward pass paralelo (com 0 tokens de saída via gemini-decision-1):
@@ -115,6 +203,25 @@ export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
     }
   }
 
+  // Com chave e modelo escolhido na aba Decisions, o OpenRouter assume; se falhar, volta às regras locais.
+  const decisionsPrefs = getFunctionPrefs("decisions");
+  if (getOpenRouterApiKey() && decisionsPrefs.model) {
+    try {
+      const { answers } = await openRouterDecisions({
+        model: decisionsPrefs.model,
+        fallbacks: decisionsPrefs.fallbacks || [],
+        state: toDecisionsState(inputBlocks),
+        questions: toDecisionsQuestions(DECISION_QUESTIONS),
+        routing: getOpenRouterPrefs().routing,
+        signal,
+      });
+      return normalizeDecisionAnswers(answers);
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+      return null;
+    }
+  }
+
   try {
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/decisions`,
@@ -124,63 +231,7 @@ export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
         body: JSON.stringify({
           model: "gemini-decision-1",
           input: inputBlocks.length > 1 ? inputBlocks : summaryText,
-          questions: {
-            intent: {
-              type: "choice",
-              instructions: "What is the primary goal of this user request?",
-              criteria: {
-                chat: "General conversation, Q&A, explanation, or troubleshooting.",
-                document: "Writing or editing a poem, article, essay, report, email, or creative text.",
-                image: "Generating, drawing, illustrating, or visually editing an image.",
-                workspace: "Interacting with Google Drive, Gmail, Calendar, Docs, or Sheets.",
-              },
-            },
-            skill: {
-              type: "choice",
-              instructions: "Which specialized agent skill best fits this user request?",
-              criteria: {
-                gemini_dev_expert: "Building with Gemini API, Google AI Studio, SDK @google/genai, MCP, or AI agents.",
-                research_agent: "In-depth web research, multi-source synthesis, or current facts investigation.",
-                data_analyst: "Analyzing CSV/JSON datasets, spreadsheets, numbers, or Python calculations.",
-                editorial_writer: "Drafting, rewriting, or polishing articles, essays, poems, or structured documents.",
-                none: "Casual greeting or simple direct conversation without specialized skill.",
-              },
-            },
-            complexity: {
-              type: "score",
-              instructions: "Rate the reasoning depth and analytical complexity required.",
-              criteria: [
-                "Casual greeting or simple direct lookup.",
-                "Standard explanation or everyday task.",
-                "Structured analysis, multi-step planning, or coding.",
-                "Deep research, complex software architecture, or dense synthesis.",
-              ],
-            },
-            needs_live_web: {
-              type: "noul",
-              instructions: "Does answering accurately require current events, live prices, recent news, or up-to-date web facts?",
-              criteria: {
-                true_description: "Requires recent or real-time facts from the web.",
-                false_description: "Can be answered from general knowledge, creativity, or provided files.",
-              },
-            },
-            open_in_canvas: {
-              type: "noul",
-              instructions: "Should the generated output be offered as an editable document in a side-by-side Canvas editor?",
-              criteria: {
-                true_description: "User asked to write/draft a poem, story, letter, article, plan, or structured artifact.",
-                false_description: "Conversational reply, quick answer, or workspace status check.",
-              },
-            },
-            wants_structured_table: {
-              type: "noul",
-              instructions: "Does the request ask for a side-by-side comparison, matrix, or structured tabular breakdown of non-literary data?",
-              criteria: {
-                true_description: "Analytical comparison, benchmark, schedule, or structured dataset breakdown.",
-                false_description: "Poems, stories, casual chat, or narrative explanations.",
-              },
-            },
-          },
+          questions: DECISION_QUESTIONS,
         }),
         signal,
       }
@@ -188,32 +239,7 @@ export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
 
     if (!response.ok) return null;
     const data = await response.json();
-    const answers = data?.answers;
-    if (!answers) return null;
-
-    const intentConfidence = Number(answers.intent?.confidence || 0);
-    const complexityScore = Number(answers.complexity?.score ?? 1);
-    const complexityConfidence = Number(answers.complexity?.confidence || 0);
-    const needsLiveWeb = Number(answers.needs_live_web?.noul || 0) >= 0.72;
-    const openInCanvas = Number(answers.open_in_canvas?.noul || 0) >= 0.68;
-    const wantsStructuredTable = Number(answers.wants_structured_table?.noul || 0) >= 0.75;
-
-    return {
-      intent: answers.intent?.choice || "chat",
-      intentConfidence,
-      selectedSkill:
-        answers.skill?.choice &&
-        answers.skill.choice !== "none" &&
-        Number(answers.skill?.confidence || 0) >= 0.6
-          ? answers.skill.choice
-          : null,
-      complexityScore,
-      complexityConfidence,
-      needsLiveWeb,
-      openInCanvas,
-      wantsStructuredTable,
-      summaryBadge: `Decision 1 (${Math.round(Math.max(intentConfidence, complexityConfidence) * 100)}%)`,
-    };
+    return normalizeDecisionAnswers(data?.answers);
   } catch {
     return null;
   }
