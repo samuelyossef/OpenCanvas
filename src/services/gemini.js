@@ -62,21 +62,21 @@ import {
   CheckCheck,
 } from "lucide-react";
 
-import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants";
-import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey";
-import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs";
-import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter";
-import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions";
+import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants.js";
+import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
+import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
+import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
+import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions.js";
 import {
   fetchCatalog,
   supportsImageEdit,
   supportsResponseFormat,
   supportsStructured,
   supportsVoice,
-} from "./openrouterCatalog";
-import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting";
-import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp";
+} from "./openrouterCatalog.js";
+import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
+import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -349,7 +349,15 @@ export async function callGeminiTextAPI({
   const orRouting = getOpenRouterPrefs().routing;
   const apiModel = useOpenRouter ? chatPrefs.model : selected.apiModel;
   const fallbackApiModel = useOpenRouter ? null : selected.fallbackApiModel;
-  const resolvedLabel = useOpenRouter ? `OpenRouter · ${apiModel}` : selected.resolvedLabel;
+  let resolvedLabel = useOpenRouter ? `OpenRouter · ${apiModel}` : selected.resolvedLabel;
+  let reportedEffectiveModel = null;
+  // Mostra no passo do agente o modelo que o OpenRouter realmente usou (pode diferir do escolhido após fallback).
+  const applyEffectiveModel = (data) => {
+    if (!useOpenRouter || !data?.model || data.model === reportedEffectiveModel) return;
+    reportedEffectiveModel = data.model;
+    resolvedLabel = `OpenRouter · ${data.model}`;
+    onAgentStep?.({ type: "route", label: `Modelo utilizado: ${resolvedLabel}` });
+  };
 
   onAgentStep?.({
     type: "route",
@@ -561,6 +569,7 @@ export async function callGeminiTextAPI({
   }
 
   let data = await response.json();
+  applyEffectiveModel(data);
   let candidate = data?.candidates?.[0];
   let parts = candidate?.content?.parts || [];
   const executedMcpCalls = [];
@@ -652,6 +661,7 @@ export async function callGeminiTextAPI({
     const followUpRes = await sendWithRetry({ ...payload, contents }, activeEndpointModel);
     if (!followUpRes.ok) break;
     data = await followUpRes.json();
+    applyEffectiveModel(data);
     candidate = data?.candidates?.[0];
     parts = candidate?.content?.parts || [];
     extractThoughtsFromParts(parts);
@@ -739,6 +749,7 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
   const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
 
   let response;
+  let compatibilityWarning = "";
   const useOpenRouter = Boolean(getOpenRouterApiKey());
   if (useOpenRouter) {
     const canvasPrefs = getFunctionPrefs("canvas");
@@ -747,6 +758,9 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
     response = await openRouterGenerate(payload, canvasPrefs.model, signal, {
       fallbacks: keepCatalogCandidates(chatCatalog, canvasPrefs.fallbacks, supportsStructured),
       routing: getOpenRouterPrefs().routing,
+      onAgentStep: (step) => {
+        if (/compatibilidade não confirmada/i.test(step?.label || "")) compatibilityWarning = step.label;
+      },
     });
   } else {
     let activeUrl = primaryUrl;
@@ -778,15 +792,19 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
     }
   }
 
+  const warningSuffix = compatibilityWarning ? `\n${compatibilityWarning}` : "";
   if (!response.ok) {
-    if (response.status === 429) throw new Error(useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE);
+    if (response.status === 429) {
+      throw new Error(`${useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE}${warningSuffix}`);
+    }
     const errText = await response.text().catch(() => "");
-    throw new Error(`Erro ao transformar documento (${response.status}): ${errText}`);
+    throw new Error(`Erro ao transformar documento (${response.status}): ${errText}${warningSuffix}`);
   }
 
   const data = await response.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.find((p) => p.text && !p.thought)?.text || "{}";
-  return JSON.parse(rawText);
+  const result = JSON.parse(rawText);
+  return compatibilityWarning ? { ...result, compatibilityWarning } : result;
 }
 
 /**
