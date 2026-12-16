@@ -1,0 +1,1013 @@
+﻿Task 1 review package (complete)
+Base: 4704a9d9502dd5b3267fa3a2d878c3aa76e6d965
+Head: working tree; only Task 1 paths
+Note: src/config/openrouterPrefs.test.js already existed unchanged in base 5ba826c; reviewer read it and ran 12/12 separately.
+
+ package.json                           |   2 +-
+ src/config/openrouterPrefs.js          |  74 +++++++--
+ src/services/openrouterCatalog.js      | 172 +++++++++++++++++---
+ src/services/openrouterCatalog.test.js | 284 +++++++++++++++++++++++++++++++++
+ src/services/openrouterRouting.js      |  62 ++++++-
+ src/services/openrouterRouting.test.js | 175 +++++++++++++++++++-
+ 6 files changed, 731 insertions(+), 38 deletions(-)
+diff --git a/package.json b/package.json
+index 84ff43b..76c5265 100644
+--- a/package.json
++++ b/package.json
+@@ -2,21 +2,21 @@
+   "name": "espaco-branco",
+   "private": true,
+   "version": "0.1.0",
+   "description": "espa├ºo.branco: ambiente editorial e conversacional com Gemini (BYOK).",
+   "type": "module",
+   "license": "MIT",
+   "scripts": {
+     "dev": "vite",
+     "build": "vite build",
+     "preview": "vite preview",
+-    "test": "node --test src/lib/canvasSpreadsheet.test.js src/services/openrouterRouting.test.js"
++    "test": "node --test \"src/**/*.test.js\""
+   },
+   "dependencies": {
+     "@base-ui/react": "^1.9.0",
+     "@extend-ai/react-xlsx": "^0.24.4",
+     "class-variance-authority": "^0.7.1",
+     "cn": "^0.5.2",
+     "framer-motion": "^11.11.0",
+     "lucide-react": "^0.460.0",
+     "radix-ui": "^1.8.4",
+     "react": "^18.3.1",
+diff --git a/src/config/openrouterPrefs.js b/src/config/openrouterPrefs.js
+index fb57ef9..0ccf31a 100644
+--- a/src/config/openrouterPrefs.js
++++ b/src/config/openrouterPrefs.js
+@@ -1,86 +1,130 @@
+ // Prefer├¬ncias do OpenRouter por fun├º├úo (Chat, Canvas, Imagem, Voz, Decisions) e roteamento global.
+ // Ficam s├│ no localStorage do navegador. Chaves nunca entram aqui.
+-import { getOpenRouterModel } from "./apiKey";
+-import { DEFAULT_ROUTING, normalizeSlugs } from "../services/openrouterRouting.js";
++import { getOpenRouterModel } from "./apiKey.js";
++import { DEFAULT_ROUTING, normalizeSlugs, MAX_FALLBACKS } from "../services/openrouterRouting.js";
+ 
+ export { DEFAULT_ROUTING, normalizeSlugs };
+ 
+ const PREFS_KEY = "espaco-branco:openrouter-prefs";
+ 
+ export const OPENROUTER_FUNCTIONS = ["chat", "canvas", "image", "speech", "decisions"];
+ 
+ export const DEFAULT_FUNCTION_PREFS = {
+   chat: { model: "", fallbacks: [] },
+   canvas: { model: "", fallbacks: [] },
+   image: { model: "", fallbacks: [] },
+   speech: { model: "", fallbacks: [], voice: "", responseFormat: "" },
+   decisions: { model: "", fallbacks: [] },
+ };
+ 
++function asPlainObject(value) {
++  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
++}
++
++function asString(value) {
++  return typeof value === "string" ? value : "";
++}
++
++/** Saneia fallbacks: strings n├úo vazias, ├║nicas, sem o principal, no m├íximo MAX_FALLBACKS. */
++function cleanFallbacks(list, model) {
++  if (!Array.isArray(list)) return [];
++  const seen = new Set();
++  const clean = [];
++  for (const item of list) {
++    if (typeof item !== "string") continue;
++    const id = item.trim();
++    if (!id || id === model || seen.has(id)) continue;
++    seen.add(id);
++    clean.push(id);
++    if (clean.length >= MAX_FALLBACKS) break;
++  }
++  return clean;
++}
++
+ function readRaw() {
+   try {
+     const raw = window.localStorage.getItem(PREFS_KEY);
+-    return raw ? JSON.parse(raw) : null;
++    if (!raw) return null;
++    const parsed = JSON.parse(raw);
++    // JSON v├ílido mas com forma inesperada vira prefer├¬ncias seguras.
++    return asPlainObject(parsed);
+   } catch {
+     return null;
+   }
+ }
+ 
+ function writeRaw(value) {
+   try {
+     window.localStorage.setItem(PREFS_KEY, JSON.stringify(value));
+   } catch {
+     /* armazenamento indispon├¡vel */
+   }
+ }
+ 
+ /**
+  * L├¬ as prefer├¬ncias salvas. Migra a prefer├¬ncia antiga (openrouter/auto) para o modelo
+  * principal de Chat e Canvas, sem exigir nova configura├º├úo.
+  */
+ export function getOpenRouterPrefs() {
+   const saved = readRaw() || {};
+-  const functions = {};
+-  for (const name of OPENROUTER_FUNCTIONS) {
+-    functions[name] = { ...DEFAULT_FUNCTION_PREFS[name], ...(saved.functions?.[name] || {}) };
+-  }
++  const savedFunctions = asPlainObject(saved.functions);
+   // Migra├º├úo: o modelo ├║nico antigo vira o principal de Chat e Canvas, se ainda n├úo houver escolha nova.
+   const legacy = getOpenRouterModel();
+-  for (const name of ["chat", "canvas"]) {
+-    if (!functions[name].model) functions[name].model = legacy || "openrouter/auto";
++  const functions = {};
++  for (const name of OPENROUTER_FUNCTIONS) {
++    const savedFn = asPlainObject(savedFunctions[name]);
++    const { model: savedModel, fallbacks: savedFallbacks, ...rest } = savedFn;
++    let model = asString(savedModel);
++    if (!model && (name === "chat" || name === "canvas")) {
++      model = legacy || "openrouter/auto";
++    }
++    functions[name] = {
++      ...DEFAULT_FUNCTION_PREFS[name],
++      ...rest,
++      model,
++      fallbacks: cleanFallbacks(savedFallbacks, model),
++    };
+   }
+-  return {
+-    functions,
+-    routing: { ...DEFAULT_ROUTING, ...(saved.routing || {}), maxPrice: { ...DEFAULT_ROUTING.maxPrice, ...(saved.routing?.maxPrice || {}) } },
++  const savedRouting = asPlainObject(saved.routing);
++  const routing = {
++    ...DEFAULT_ROUTING,
++    ...savedRouting,
++    maxPrice: { ...DEFAULT_ROUTING.maxPrice, ...asPlainObject(savedRouting.maxPrice) },
+   };
++  routing.only = normalizeSlugs(routing.only);
++  routing.ignore = normalizeSlugs(routing.ignore);
++  routing.order = normalizeSlugs(routing.order);
++  // order tem preced├¬ncia sobre sort; n├úo devolvemos os dois juntos.
++  if (routing.order.length) routing.sort = null;
++  return { functions, routing };
+ }
+ 
+ function save(patch) {
+   const current = getOpenRouterPrefs();
+   const next = {
+     functions: { ...current.functions, ...(patch.functions || {}) },
+     routing: { ...current.routing, ...(patch.routing || {}) },
+   };
+   writeRaw(next);
+   return next;
+ }
+ 
+ export function getFunctionPrefs(name) {
+   return getOpenRouterPrefs().functions[name];
+ }
+ 
+-/** Define modelo principal e fallbacks de uma fun├º├úo. Fallbacks s├úo ├║nicos e nunca repetem o principal. */
+-export function setFunctionPrefs(name, { model, fallbacks, ...extra }) {
++/** Define modelo principal e fallbacks de uma fun├º├úo. Fallbacks s├úo ├║nicos, no m├íximo 3, e nunca repetem o principal. */
++export function setFunctionPrefs(name, { model, fallbacks, ...extra } = {}) {
+   const current = getFunctionPrefs(name);
+   const nextModel = model ?? current.model;
+-  const nextFallbacks = [...new Set((fallbacks ?? current.fallbacks).filter((id) => id && id !== nextModel))];
++  const nextFallbacks = cleanFallbacks(fallbacks ?? current.fallbacks, nextModel);
+   return save({ functions: { [name]: { ...current, ...extra, model: nextModel, fallbacks: nextFallbacks } } }).functions[name];
+ }
+ 
+ export function setRouting(patch) {
+   const current = getOpenRouterPrefs().routing;
+   const next = { ...current, ...patch };
+   next.only = normalizeSlugs(next.only);
+   next.ignore = normalizeSlugs(next.ignore);
+   next.order = normalizeSlugs(next.order);
+   // order tem preced├¬ncia sobre sort no OpenRouter; n├úo enviamos os dois juntos.
+diff --git a/src/services/openrouterCatalog.js b/src/services/openrouterCatalog.js
+index 0e0c625..054f382 100644
+--- a/src/services/openrouterCatalog.js
++++ b/src/services/openrouterCatalog.js
+@@ -1,62 +1,196 @@
+ // Cat├ílogos oficiais do OpenRouter, buscados na hora (sem lista fixa no c├│digo).
+-// Cada aba usa o cat├ílogo que descreve a rota dela. Respostas ficam em cache por sess├úo.
++// Cada aba usa o cat├ílogo que descreve a rota dela. Respostas ficam em cache por sess├úo (mem├│ria).
+ const BASE = "https://openrouter.ai/api/v1";
+ const CATALOG_URLS = {
+   chat: `${BASE}/models?output_modalities=text`,
+   decisions: `${BASE}/models?output_modalities=decisions`,
+   image: `${BASE}/images/models`,
+   speech: `${BASE}/audio/speech/models`,
+   all: `${BASE}/models?output_modalities=all`,
+ };
+ 
+ const cache = new Map();
+ 
++function asPlainObject(value) {
++  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
++}
++
++function asString(value) {
++  return typeof value === "string" ? value : "";
++}
++
++function asArray(value) {
++  return Array.isArray(value) ? value : [];
++}
++
++// Aceita descritores como string ("text") ou objeto ({ type: "text", ... }).
++function modalityName(descriptor) {
++  if (typeof descriptor === "string") return descriptor;
++  if (descriptor && typeof descriptor === "object" && !Array.isArray(descriptor)) {
++    return asString(descriptor.type);
++  }
++  return "";
++}
++
++// supported_parameters pode vir como ["tools"] ou como objetos tipados ({ type|name|id }).
++function parameterName(descriptor) {
++  if (typeof descriptor === "string") return descriptor;
++  if (descriptor && typeof descriptor === "object" && !Array.isArray(descriptor)) {
++    return asString(descriptor.type) || asString(descriptor.name) || asString(descriptor.id);
++  }
++  return "";
++}
++
++function uniqueStrings(values) {
++  const seen = new Set();
++  const out = [];
++  for (const value of values) {
++    const clean = asString(value).trim();
++    if (!clean || seen.has(clean)) continue;
++    seen.add(clean);
++    out.push(clean);
++  }
++  return out;
++}
++
++// Descritores de voz/formato em output_modalities[speech]: { voice: { values: [...] }, response_format: { values: [...] } }
++function descriptorValues(source) {
++  if (!source) return [];
++  if (Array.isArray(source)) return uniqueStrings(source.map(String));
++  const values = asPlainObject(source).values;
++  return Array.isArray(values) ? uniqueStrings(values.map(String)) : [];
++}
++
+ /** Normaliza um item do cat├ílogo para o formato da interface. Campos ausentes viram null. */
+ export function normalizeModel(raw) {
+-  const arch = raw.architecture || {};
+-  const outputs = raw.output_modalities || arch.output_modalities || [];
+-  const inputs = raw.input_modalities || arch.input_modalities || [];
+-  const pricing = raw.pricing || {};
++  const source = asPlainObject(raw);
++  const arch = asPlainObject(source.architecture);
++  const outputsRaw = asArray(source.output_modalities ?? arch.output_modalities);
++  const inputsRaw = asArray(source.input_modalities ?? arch.input_modalities);
++  const pricing = asPlainObject(source.pricing);
++  const outputModalities = uniqueStrings(outputsRaw.map(modalityName));
++  const inputModalities = uniqueStrings(inputsRaw.map(modalityName));
++  const supportedParameters = uniqueStrings(asArray(source.supported_parameters).map(parameterName));
++  const speechDescriptor = outputsRaw.find(
++    (o) => o && typeof o === "object" && !Array.isArray(o) && o.type === "speech",
++  ) || null;
++  const id = asString(source.id) || asString(source.slug);
+   return {
+-    id: raw.id || raw.slug || "",
+-    name: raw.name || raw.id || raw.slug || "",
+-    description: raw.description || "",
+-    contextLength: raw.context_length ?? raw.contextLength ?? null,
+-    inputModalities: inputs,
+-    outputModalities: outputs.map((o) => (typeof o === "string" ? o : o.type)).filter(Boolean),
+-    supportedParameters: raw.supported_parameters || [],
++    id,
++    name: asString(source.name) || id,
++    description: asString(source.description),
++    contextLength: source.context_length ?? source.contextLength ?? null,
++    inputModalities,
++    outputModalities,
++    supportedParameters,
+     pricing,
+     // Descritores de voz/formatos ficam em output_modalities[type=speech].
+-    speech: Array.isArray(outputs) ? outputs.find((o) => o && o.type === "speech") || null : null,
++    speech: speechDescriptor
++      ? {
++          voiceValues: descriptorValues(speechDescriptor.voice),
++          responseFormatValues: descriptorValues(speechDescriptor.response_format),
++        }
++      : null,
+   };
+ }
+ 
+-export async function fetchCatalog(kind, { signal, force = false } = {}) {
+-  if (!CATALOG_URLS[kind]) throw new Error(`Cat├ílogo desconhecido: ${kind}`);
+-  if (!force && cache.has(kind)) return cache.get(kind);
+-  const res = await fetch(CATALOG_URLS[kind], { signal });
++function bearerHeaders(apiKey) {
++  const key = asString(apiKey).trim();
++  return key ? { Authorization: `Bearer ${key}` } : undefined;
++}
++
++/**
++ * Busca um cat├ílogo. Cache em mem├│ria por sess├úo, com metadados de carregamento
++ * (`loadedAt` ISO) vis├¡veis no array devolvido. A chave, se fornecida, s├│ viaja
++ * no header Authorization ÔÇö nunca na URL nem no cache.
++ */
++export async function fetchCatalog(kind, { signal, force = false, apiKey } = {}) {
++  const url = CATALOG_URLS[kind];
++  if (!url) throw new Error(`Cat├ílogo desconhecido: ${kind}`);
++  if (!force && cache.has(kind)) return cache.get(kind).list;
++  const res = await fetch(url, { signal, headers: bearerHeaders(apiKey) });
+   if (!res.ok) throw new Error(`N├úo foi poss├¡vel carregar o cat├ílogo (${res.status}).`);
+   const json = await res.json();
+-  const list = (json.data || []).map(normalizeModel).filter((m) => m.id);
+-  cache.set(kind, list);
++  const data = asArray(asPlainObject(json).data);
++  const list = data.map(normalizeModel).filter((m) => m.id);
++  const loadedAt = new Date().toISOString();
++  list.loadedAt = loadedAt;
++  cache.set(kind, { list, loadedAt });
+   return list;
+ }
+ 
++/** Busca os cat├ílogos principais em paralelo (completo + dedicados de imagem e voz). */
++export async function fetchAllCatalogs({ signal, force = false, apiKey } = {}) {
++  const [all, image, speech] = await Promise.all(
++    ["all", "image", "speech"].map((kind) => fetchCatalog(kind, { signal, force, apiKey })),
++  );
++  return { all, image, speech };
++}
++
+ /** Filtra por nome, ID ou descri├º├úo. */
+ export function searchModels(list, query) {
+   const q = String(query || "").trim().toLowerCase();
+   if (!q) return list;
+   return list.filter((m) => [m.id, m.name, m.description].some((v) => String(v).toLowerCase().includes(q)));
+ }
+ 
++const priceFormatter = new Intl.NumberFormat("pt-BR", {
++  minimumFractionDigits: 2,
++  maximumFractionDigits: 2,
++});
++
++/**
++ * Converte o pre├ºo por token do cat├ílogo em algo leg├¡vel por milh├úo de tokens.
++ * Retorna null quando n├úo h├í pre├ºo utiliz├ível e "Pre├ºo vari├ível" para valores negativos.
++ */
++export function formatModelPrice(pricing) {
++  if (!pricing) return null;
++  const toMillions = (value) => {
++    const n = Number(value);
++    if (!Number.isFinite(n)) return null;
++    return n > 0 ? n * 1e6 : null;
++  };
++  const prompt = toMillions(pricing.prompt);
++  const completion = toMillions(pricing.completion);
++  if (prompt == null && completion == null) {
++    return pricing.prompt != null || pricing.completion != null ? "Pre├ºo vari├ível" : null;
++  }
++  const amount = (value) => `US$ ${priceFormatter.format(value)}`;
++  if (prompt != null && completion != null && Math.abs(prompt - completion) < 0.005) {
++    return `${amount(prompt)} /1M (entrada e sa├¡da)`;
++  }
++  const parts = [];
++  if (prompt != null) parts.push(`Entrada ${amount(prompt)} /1M`);
++  if (completion != null) parts.push(`Sa├¡da ${amount(completion)} /1M`);
++  return parts.join(" ┬À ");
++}
++
+ /** Para Chat: exige sa├¡da de texto. Para Canvas: prefere sa├¡da estruturada quando anunciada. */
+ export function isChatCompatible(m) {
+   return m.outputModalities.includes("text");
+ }
+ export function supportsStructured(m) {
+   return m.supportedParameters.includes("structured_outputs");
+ }
+ /** Para imagem: edi├º├úo s├│ quando o modelo declara refer├¬ncias de entrada. */
+ export function supportsImageEdit(m) {
+   return m.supportedParameters.includes("input_references") || m.inputModalities.includes("image");
+ }
++
++// Compatibilidade de voz/formato: sem restri├º├úo declarada no modelo, aceita qualquer valor.
++function supportsDeclared(values, wanted) {
++  if (!wanted) return true;
++  if (!values || values.length === 0) return true;
++  return values.includes(String(wanted));
++}
++
++/** O modelo fala (output speech) e cobre a voz pedida, quando o cat├ílogo declara as vozes suportadas. */
++export function supportsVoice(m, voice) {
++  if (!m?.outputModalities?.includes("speech")) return false;
++  return supportsDeclared(m?.speech?.voiceValues, voice);
++}
++/** O modelo fala (output speech) e cobre o formato pedido, quando o cat├ílogo declara os formatos. */
++export function supportsResponseFormat(m, format) {
++  if (!m?.outputModalities?.includes("speech")) return false;
++  return supportsDeclared(m?.speech?.responseFormatValues, format);
++}
+diff --git a/src/services/openrouterCatalog.test.js b/src/services/openrouterCatalog.test.js
+new file mode 100644
+index 0000000..1eaff7f
+--- /dev/null
++++ b/src/services/openrouterCatalog.test.js
+@@ -0,0 +1,284 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++
++import { formatModelPrice } from "./openrouterCatalog.js";
++
++test("formats prompt and completion prices per million tokens", () => {
++  assert.equal(
++    formatModelPrice({ prompt: "0.000003", completion: "0.000015" }),
++    "Entrada US$ 3,00 /1M ┬À Sa├¡da US$ 15,00 /1M"
++  );
++});
++
++test("compacts equal prices", () => {
++  assert.equal(
++    formatModelPrice({ prompt: "0.0000025", completion: "0.0000025" }),
++    "US$ 2,50 /1M (entrada e sa├¡da)"
++  );
++});
++
++test("marks negative prices as variable", () => {
++  assert.equal(formatModelPrice({ prompt: "-1", completion: "-1" }), "Pre├ºo vari├ível");
++});
++
++test("returns null when there is no usable price", () => {
++  assert.equal(formatModelPrice({}), null);
++  assert.equal(formatModelPrice(null), null);
++});
++
++// --- Testes de descoberta, cache reservas do cat├ílogo (Task 1) ---
++
++const calls = [];
++
++const CHAT_MODEL = {
++  id: "acme/chat-1",
++  name: "Chat One",
++  description: "Modelo de chat",
++  context_length: 128000,
++  architecture: { input_modalities: ["text"], output_modalities: ["text"] },
++  supported_parameters: ["tools", "structured_outputs"],
++  pricing: { prompt: "0.000001", completion: "0.000002" },
++};
++
++const SPEECH_MODEL = {
++  id: "acme/voice-1",
++  name: "Voice One",
++  description: "Modelo de voz",
++  input_modalities: [{ type: "text" }],
++  output_modalities: [
++    {
++      type: "speech",
++      voice: { values: ["alloy", "nova"] },
++      response_format: { values: ["mp3", "wav"] },
++    },
++  ],
++  supported_parameters: [{ type: "structured_outputs" }, "tools"],
++};
++
++const IMAGE_MODEL = {
++  id: "acme/image-1",
++  name: "Image One",
++  description: "Gera e edita imagens",
++  input_modalities: ["text", "image"],
++  output_modalities: [{ type: "image" }],
++  supported_parameters: [{ name: "input_references" }, { id: "seed" }],
++};
++
++const CATALOGS = {
++  "output_modalities=text": [CHAT_MODEL],
++  "output_modalities=all": [CHAT_MODEL, SPEECH_MODEL, IMAGE_MODEL],
++  "/images/models": [IMAGE_MODEL],
++  "/audio/speech/models": [SPEECH_MODEL],
++  "output_modalities=decisions": [],
++};
++
++function payloadFor(url) {
++  for (const [needle, data] of Object.entries(CATALOGS)) {
++    if (url.includes(needle)) return data;
++  }
++  return [];
++}
++
++globalThis.window = { localStorage: {
++  getItem: () => null,
++  setItem: () => { throw new Error("cat├ílogo n├úo pode ser gravado no localStorage"); },
++  removeItem: () => {},
++} };
++const fetchMock = async (url, options = {}) => {
++  calls.push({ url: String(url), options });
++  return {
++    ok: true,
++    status: 200,
++    json: async () => ({ data: payloadFor(String(url)) }),
++  };
++};
++globalThis.fetch = fetchMock;
++
++const {
++  fetchCatalog,
++  fetchAllCatalogs,
++  normalizeModel,
++  searchModels,
++  isChatCompatible,
++  supportsStructured,
++  supportsImageEdit,
++  supportsVoice,
++  supportsResponseFormat,
++} = await import("./openrouterCatalog.js");
++
++test.beforeEach(() => {
++  calls.length = 0;
++});
++
++test("cat├ílogo 'all' pede output_modalities=all e mant├®m os endpoints dedicados", async () => {
++  await fetchCatalog("all", { force: true });
++  await fetchCatalog("image", { force: true });
++  await fetchCatalog("speech", { force: true });
++  await fetchCatalog("chat", { force: true });
++
++  const urls = calls.map((c) => c.url);
++  assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/models?output_modalities=all"));
++  assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/images/models"));
++  assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/audio/speech/models"));
++  assert.ok(urls.some((u) => u === "https://openrouter.ai/api/v1/models?output_modalities=text"));
++});
++
++test("cache em mem├│ria reutiliza resultado; force recarrega", async () => {
++  const first = await fetchCatalog("all", { force: true });
++  const second = await fetchCatalog("all");
++  assert.equal(first, second);
++  const fetchesAfterFirst = calls.length;
++  await fetchCatalog("all");
++  assert.equal(calls.length, fetchesAfterFirst);
++  await fetchCatalog("all", { force: true });
++  assert.equal(calls.length, fetchesAfterFirst + 1);
++});
++
++test("cache exp├Áe metadados de carregamento (loadedAt) sem localStorage", async () => {
++  const list = await fetchCatalog("speech", { force: true });
++  assert.equal(typeof list.loadedAt, "string");
++  assert.ok(!Number.isNaN(Date.parse(list.loadedAt)));
++});
++
++test("kind desconhecido lan├ºa erro", async () => {
++  await assert.rejects(() => fetchCatalog("inexistente"), /desconhecido/i);
++});
++
++test("resposta n├úo-ok lan├ºa erro com o status", async () => {
++  globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
++  await assert.rejects(() => fetchCatalog("all", { force: true }), /503/);
++  globalThis.fetch = fetchMock;
++});
++
++test("Authorization: Bearer s├│ quando a chave ├® fornecida; chave nunca na URL", async () => {
++  await fetchCatalog("all", { force: true, apiKey: "sk-secreta-123" });
++  const withKey = calls.at(-1);
++  assert.equal(withKey.options.headers?.Authorization, "Bearer sk-secreta-123");
++  assert.ok(!withKey.url.includes("sk-secreta-123"));
++
++  calls.length = 0;
++  await fetchCatalog("image", { force: true });
++  const withoutKey = calls.at(-1);
++  assert.equal(withoutKey.options.headers?.Authorization, undefined);
++
++  calls.length = 0;
++  await fetchCatalog("speech", { force: true, apiKey: "   " });
++  assert.equal(calls.at(-1).options.headers?.Authorization, undefined);
++});
++
++test("fetchAllCatalogs busca all, image e speech em paralelo", async () => {
++  calls.length = 0;
++  const result = await fetchAllCatalogs({ force: true });
++  assert.ok(Array.isArray(result.all) && Array.isArray(result.image) && Array.isArray(result.speech));
++  assert.equal(calls.length, 3);
++  const urls = calls.map((c) => c.url);
++  assert.ok(urls.some((u) => u.includes("output_modalities=all")));
++  assert.ok(urls.some((u) => u.includes("/images/models")));
++  assert.ok(urls.some((u) => u.includes("/audio/speech/models")));
++});
++
++test("normalizeModel aceita modalidades como string e como objeto", () => {
++  const fromStrings = normalizeModel({
++    id: "x/strings",
++    input_modalities: ["text"],
++    output_modalities: ["text", "image"],
++  });
++  assert.deepEqual(fromStrings.inputModalities, ["text"]);
++  assert.deepEqual(fromStrings.outputModalities, ["text", "image"]);
++
++  const fromObjects = normalizeModel({
++    id: "x/objetos",
++    input_modalities: [{ type: "text" }, { modality: "ignored-sem-type" }],
++    output_modalities: [{ type: "speech", voice: { values: ["onyx"] } }],
++  });
++  assert.deepEqual(fromObjects.inputModalities, ["text"]);
++  assert.deepEqual(fromObjects.outputModalities, ["speech"]);
++});
++
++test("normalizeModel normaliza supported_parameters tipados (objetos) para strings", () => {
++  const model = normalizeModel({
++    id: "x/typed",
++    supported_parameters: [{ type: "structured_outputs" }, { name: "tools" }, { id: "seed" }, "plain", { desconhecido: 1 }, 42],
++  });
++  assert.deepEqual(model.supportedParameters, ["structured_outputs", "tools", "seed", "plain"]);
++});
++
++test("normalizeModel extrai voz e formato de resposta do descritor speech", () => {
++  const model = normalizeModel(SPEECH_MODEL);
++  assert.deepEqual(model.speech.voiceValues, ["alloy", "nova"]);
++  assert.deepEqual(model.speech.responseFormatValues, ["mp3", "wav"]);
++  assert.deepEqual(model.outputModalities, ["speech"]);
++});
++
++test("normalizeModel sem descritores de voz devolve speech null", () => {
++  const model = normalizeModel(CHAT_MODEL);
++  assert.equal(model.speech, null);
++});
++
++test("normalizeModel tolera entrada malformada sem lan├ºar", () => {
++  const model = normalizeModel(null);
++  assert.equal(model.id, "");
++  assert.deepEqual(model.outputModalities, []);
++  assert.deepEqual(model.supportedParameters, []);
++});
++
++test("isChatCompatible exige sa├¡da de texto", () => {
++  const list = [normalizeModel(CHAT_MODEL), normalizeModel(SPEECH_MODEL)];
++  assert.equal(isChatCompatible(list[0]), true);
++  assert.equal(isChatCompatible(list[1]), false);
++});
++
++test("supportsStructured reconhece par├ómetros escritos ou tipados", () => {
++  assert.equal(supportsStructured(normalizeModel(CHAT_MODEL)), true);
++  assert.equal(supportsStructured(normalizeModel(SPEECH_MODEL)), true);
++  assert.equal(supportsStructured(normalizeModel(IMAGE_MODEL)), false);
++});
++
++test("supportsImageEdit aceita refer├¬ncias de entrada declaradas (string ou objeto) ou entrada de imagem", () => {
++  const byTypedParam = normalizeModel({
++    id: "x/edit-1",
++    input_modalities: ["text"],
++    output_modalities: ["image"],
++    supported_parameters: [{ name: "input_references" }],
++  });
++  assert.equal(supportsImageEdit(byTypedParam), true);
++
++  const byInputImage = normalizeModel({
++    id: "x/edit-2",
++    input_modalities: ["text", "image"],
++    output_modalities: ["image"],
++    supported_parameters: [],
++  });
++  assert.equal(supportsImageEdit(byInputImage), true);
++
++  const textOnly = normalizeModel({
++    id: "x/gen-only",
++    input_modalities: ["text"],
++    output_modalities: ["image"],
++    supported_parameters: ["seed"],
++  });
++  assert.equal(supportsImageEdit(textOnly), false);
++});
++
++test("supportsVoice filtra por voz declarada; sem voz espec├¡fica aceita qualquer modelo de fala", () => {
++  const voice = normalizeModel(SPEECH_MODEL);
++  assert.equal(supportsVoice(voice, "alloy"), true);
++  assert.equal(supportsVoice(voice, "fenrir"), false);
++  assert.equal(supportsVoice(voice), true);
++  assert.equal(supportsVoice(normalizeModel(CHAT_MODEL), "alloy"), false);
++});
++
++test("supportsResponseFormat filtra por formato declarado; sem formato aceita qualquer modelo de fala", () => {
++  const voice = normalizeModel(SPEECH_MODEL);
++  assert.equal(supportsResponseFormat(voice, "mp3"), true);
++  assert.equal(supportsResponseFormat(voice, "flac"), false);
++  assert.equal(supportsResponseFormat(voice), true);
++  assert.equal(supportsResponseFormat(normalizeModel(CHAT_MODEL), "mp3"), false);
++});
++
++test("searchModels filtra por nome, id e descri├º├úo", () => {
++  const list = [normalizeModel(CHAT_MODEL), normalizeModel(IMAGE_MODEL)];
++  assert.deepEqual(searchModels(list, "chat").map((m) => m.id), ["acme/chat-1"]);
++  assert.deepEqual(searchModels(list, "imagens").map((m) => m.id), ["acme/image-1"]);
++  assert.equal(searchModels(list, "").length, 2);
++});
+diff --git a/src/services/openrouterRouting.js b/src/services/openrouterRouting.js
+index 48c0f71..d61ce61 100644
+--- a/src/services/openrouterRouting.js
++++ b/src/services/openrouterRouting.js
+@@ -1,35 +1,37 @@
+ // Montagem pura dos campos de roteamento do OpenRouter. Sem imports nem acesso a window: test├ível no node.
+ 
++export const MAX_FALLBACKS = 3;
++
+ export const DEFAULT_ROUTING = {
+   sort: null, // null | "price" | "throughput" | "latency"
+   partition: "model", // "model" | "none" (apenas Chat/Canvas com v├írios modelos)
+   order: [],
+   only: [],
+   ignore: [],
+   allowFallbacks: true,
+   requireParameters: false,
+   dataCollection: "allow", // "allow" | "deny"
+   zdr: false,
+   maxPrice: { prompt: "", completion: "", image: "", request: "" },
+ };
+ 
+ /** Normaliza uma lista de slugs: aceita string separada por v├¡rgula ou array, remove vazios e duplicados. */
+ export function normalizeSlugs(value) {
+   const list = Array.isArray(value) ? value : String(value || "").split(",");
+   return [...new Set(list.map((s) => String(s).trim()).filter(Boolean))];
+ }
+ 
+-/** Lista de modelos ├║nicos para o campo `models`: principal primeiro, depois fallbacks. */
++/** Lista de modelos ├║nicos para o campo `models`: principal primeiro, depois fallbacks (m├íx. 3). */
+ export function buildModelFields(prefs) {
+   const model = prefs.model;
+-  const fallbacks = [...new Set((prefs.fallbacks || []).filter((id) => id && id !== model))];
++  const fallbacks = [...new Set((prefs.fallbacks || []).filter((id) => id && id !== model))].slice(0, MAX_FALLBACKS);
+   return fallbacks.length ? { model, models: [model, ...fallbacks] } : { model };
+ }
+ 
+ /** Objeto `provider` das requisi├º├Áes. `chat` = Chat Completions (Chat e Canvas). */
+ export function buildProvider(routing, { chat = false, models = [] } = {}) {
+   const provider = {};
+   if (routing.order?.length) {
+     provider.order = normalizeSlugs(routing.order);
+   } else if (routing.sort) {
+     // Parti├º├úo "none" s├│ faz sentido com v├írios modelos no array `models`.
+@@ -51,10 +53,66 @@ export function buildProvider(routing, { chat = false, models = [] } = {}) {
+     for (const key of ["prompt", "completion", "image", "request"]) {
+       const value = Number(routing.maxPrice?.[key]);
+       if (routing.maxPrice?.[key] !== "" && routing.maxPrice?.[key] != null && Number.isFinite(value) && value >= 0) {
+         maxPrice[key] = value;
+       }
+     }
+     if (Object.keys(maxPrice).length) provider.max_price = maxPrice;
+   }
+   return provider;
+ }
++
++// Status HTTP que autorizam tentar o pr├│ximo candidato (limites, conflitos e erros de servidor).
++const RETRYABLE_STATUS = new Set([400, 402, 403, 404, 408, 409, 413, 422, 429]);
++
++export function isRetryableStatus(status) {
++  if (!Number.isFinite(status)) return false;
++  return RETRYABLE_STATUS.has(status) || (status >= 500 && status < 600);
++}
++
++function isAbortError(err) {
++  return err?.name === "AbortError" || err?.code === 20 || err?.code === "ABORT_ERR";
++}
++
++/**
++ * Executa `request(modelId)` na ordem dos candidatos, pulando os incompat├¡veis.
++ * - AbortError e HTTP 401 interrompem imediatamente (nunca tentam o pr├│ximo).
++ * - 400/402/403/404/408/409/413/422/429 e 5xx tentam o pr├│ximo candidato.
++ * - Qualquer outro erro (ou erro sem `status`) encerra a cadeia com esse erro.
++ * - Devolve `{ result, model, attempts }`, onde `result` ├® exatamente o valor devolvido por
++ *   `request` e `attempts` lista os candidatos efetivamente chamados (incompat├¡veis ficam de fora).
++ * - Se nenhum candidato funcionar, lan├ºa o ├║ltimo erro. Sem candidato utiliz├ível, lan├ºa erro pr├│prio.
++ */
++export async function runWithModelFallback({ modelIds, request, isCompatible, signal } = {}) {
++  if (typeof request !== "function") {
++    throw new TypeError("runWithModelFallback: `request` ├® obrigat├│rio.");
++  }
++  const candidates = [...new Set((Array.isArray(modelIds) ? modelIds : []).filter((id) => typeof id === "string" && id))];
++  const attempts = [];
++  let lastError = null;
++  for (const modelId of candidates) {
++    if (isCompatible && !isCompatible(modelId)) continue;
++    if (signal?.aborted) {
++      const abort = new Error("A requisi├º├úo foi cancelada.");
++      abort.name = "AbortError";
++      throw abort;
++    }
++    attempts.push(modelId);
++    try {
++      const result = await request(modelId);
++      return { result, model: modelId, attempts };
++    } catch (err) {
++      if (isAbortError(err)) throw err;
++      const status = err?.status;
++      if (status === 401) throw err;
++      if (isRetryableStatus(status)) {
++        lastError = err;
++        continue;
++      }
++      throw err;
++    }
++  }
++  if (lastError) throw lastError;
++  const err = new Error("Nenhum modelo compat├¡vel dispon├¡vel para esta opera├º├úo.");
++  err.code = "NO_COMPATIBLE_MODEL";
++  throw err;
++}
+diff --git a/src/services/openrouterRouting.test.js b/src/services/openrouterRouting.test.js
+index f5164d2..393ced4 100644
+--- a/src/services/openrouterRouting.test.js
++++ b/src/services/openrouterRouting.test.js
+@@ -1,13 +1,13 @@
+ import { test } from "node:test";
+ import assert from "node:assert/strict";
+-import { buildModelFields, buildProvider, normalizeSlugs, DEFAULT_ROUTING } from "./openrouterRouting.js";
++import { buildModelFields, buildProvider, normalizeSlugs, DEFAULT_ROUTING, runWithModelFallback } from "./openrouterRouting.js";
+ 
+ test("normalizeSlugs remove vazios e duplicados", () => {
+   assert.deepEqual(normalizeSlugs(" a, b ,a,, c "), ["a", "b", "c"]);
+ });
+ 
+ test("buildModelFields envia models s├│ quando h├í fallbacks, sem repetir o principal", () => {
+   assert.deepEqual(buildModelFields({ model: "m1", fallbacks: [] }), { model: "m1" });
+   assert.deepEqual(buildModelFields({ model: "m1", fallbacks: ["m1", "m2", "m2"] }), { model: "m1", models: ["m1", "m2"] });
+ });
+ 
+@@ -33,10 +33,183 @@ test("max_price e require_parameters ficam fora de imagem e voz", () => {
+   assert.equal(other.require_parameters, undefined);
+   assert.equal(other.max_price, undefined);
+ });
+ 
+ test("only e ignore s├úo normalizados e allow_fallbacks padr├úo ├® verdadeiro", () => {
+   const p = buildProvider({ ...DEFAULT_ROUTING, only: "x, y,x", ignore: ["z"] }, { chat: true });
+   assert.deepEqual(p.only, ["x", "y"]);
+   assert.deepEqual(p.ignore, ["z"]);
+   assert.equal(p.allow_fallbacks, true);
+ });
++
++test("buildModelFields limita a 3 fallbacks ├║nicos sem repetir o principal", () => {
++  assert.deepEqual(
++    buildModelFields({ model: "m", fallbacks: ["a", "b", "c", "d", "e", "a", "m"] }),
++    { model: "m", models: ["m", "a", "b", "c"] },
++  );
++});
++
++test("data_collection, zdr e allow_fallbacks s├úo serializados", () => {
++  const p = buildProvider({ ...DEFAULT_ROUTING, dataCollection: "deny", zdr: true, allowFallbacks: false }, { chat: true });
++  assert.equal(p.data_collection, "deny");
++  assert.equal(p.zdr, true);
++  assert.equal(p.allow_fallbacks, false);
++  const permissive = buildProvider({ ...DEFAULT_ROUTING, dataCollection: "allow", zdr: false }, { chat: true });
++  assert.equal(permissive.data_collection, undefined);
++  assert.equal(permissive.zdr, undefined);
++  assert.equal(permissive.allow_fallbacks, true);
++});
++
++test("order suprime sort tamb├®m quando partition ├® none", () => {
++  const p = buildProvider({ ...DEFAULT_ROUTING, sort: "latency", partition: "none", order: ["openai"] }, { chat: true, models: ["a", "b"] });
++  assert.deepEqual(p.order, ["openai"]);
++  assert.equal(p.sort, undefined);
++});
++
++test("runWithModelFallback retorna o resultado exato do request e as tentativas", async () => {
++  const marker = { id: "resposta" };
++  const outcome = await runWithModelFallback({
++    modelIds: ["m1"],
++    request: async () => marker,
++  });
++  assert.equal(outcome.result, marker);
++  assert.equal(outcome.model, "m1");
++  assert.deepEqual(outcome.attempts, ["m1"]);
++});
++
++test("runWithModelFallback ignora incompat├¡veis antes de chamar request", async () => {
++  const requested = [];
++  const outcome = await runWithModelFallback({
++    modelIds: ["no", "yes"],
++    isCompatible: (id) => id === "yes",
++    request: async (id) => {
++      requested.push(id);
++      return "ok";
++    },
++  });
++  assert.deepEqual(requested, ["yes"]);
++  assert.deepEqual(outcome.attempts, ["yes"]);
++  assert.equal(outcome.model, "yes");
++});
++
++test("runWithModelFallback sem candidatos compat├¡veis lan├ºa e n├úo chama request", async () => {
++  let called = 0;
++  await assert.rejects(
++    () => runWithModelFallback({ modelIds: ["a"], isCompatible: () => false, request: async () => { called += 1; } }),
++    /compat├¡vel/i,
++  );
++  assert.equal(called, 0);
++});
++
++test("runWithModelFallback tenta o pr├│ximo candidato em 429 e devolve o sucesso", async () => {
++  const err429 = Object.assign(new Error("rate limited"), { status: 429 });
++  const requested = [];
++  const outcome = await runWithModelFallback({
++    modelIds: ["m1", "m2", "m3"],
++    request: async (id) => {
++      requested.push(id);
++      if (id !== "m3") throw err429;
++      return "recuperou";
++    },
++  });
++  assert.equal(outcome.result, "recuperou");
++  assert.equal(outcome.model, "m3");
++  assert.deepEqual(outcome.attempts, ["m1", "m2", "m3"]);
++});
++
++test("runWithModelFallback propaga 401 sem tentar o pr├│ximo modelo", async () => {
++  const err401 = Object.assign(new Error("unauthorized"), { status: 401 });
++  const requested = [];
++  await assert.rejects(
++    () =>
++      runWithModelFallback({
++        modelIds: ["m1", "m2"],
++        request: async (id) => {
++          requested.push(id);
++          throw err401;
++        },
++      }),
++    (err) => err === err401,
++  );
++  assert.deepEqual(requested, ["m1"]);
++});
++
++test("runWithModelFallback propaga AbortError sem tentar o pr├│ximo modelo", async () => {
++  const abort = new Error("aborted");
++  abort.name = "AbortError";
++  const requested = [];
++  await assert.rejects(
++    () =>
++      runWithModelFallback({
++        modelIds: ["m1", "m2"],
++        request: async (id) => {
++          requested.push(id);
++          throw abort;
++        },
++      }),
++    (err) => err === abort,
++  );
++  assert.deepEqual(requested, ["m1"]);
++});
++
++test("runWithModelFallback tenta de novo em 5xx e outros c├│digos retent├íveis", async () => {
++  for (const status of [400, 402, 403, 404, 408, 409, 413, 422, 500, 502, 503]) {
++    const requested = [];
++    const outcome = await runWithModelFallback({
++      modelIds: ["m1", "m2"],
++      request: async (id) => {
++        requested.push(id);
++        if (id === "m1") throw Object.assign(new Error("falha"), { status });
++        return "ok";
++      },
++    });
++    assert.equal(outcome.result, "ok", `status ${status} deveria tentar o pr├│ximo`);
++    assert.deepEqual(requested, ["m1", "m2"]);
++  }
++});
++
++test("runWithModelFallback para em erro n├úo retent├ível (ex.: 418)", async () => {
++  const requested = [];
++  const err418 = Object.assign(new Error("teapot"), { status: 418 });
++  await assert.rejects(
++    () =>
++      runWithModelFallback({
++        modelIds: ["m1", "m2"],
++        request: async (id) => {
++          requested.push(id);
++          throw err418;
++        },
++      }),
++    (err) => err === err418,
++  );
++  assert.deepEqual(requested, ["m1"]);
++});
++
++test("runWithModelFallback lan├ºa o ├║ltimo erro quando nada funciona", async () => {
++  const err1 = Object.assign(new Error("e1"), { status: 429 });
++  const err2 = Object.assign(new Error("e2"), { status: 500 });
++  const errors = [err1, err2];
++  await assert.rejects(
++    () =>
++      runWithModelFallback({
++        modelIds: ["m1", "m2"],
++        request: async () => {
++          throw errors.shift();
++        },
++      }),
++    (err) => err === err2,
++  );
++});
++
++test("runWithModelFallback sem isCompatible tenta todos os candidatos at├® um funcionar", async () => {
++  const requested = [];
++  const outcome = await runWithModelFallback({
++    modelIds: ["a", "b"],
++    request: async (id) => {
++      requested.push(id);
++      if (id === "a") throw Object.assign(new Error("rate limited"), { status: 429 });
++      return "ok";
++    },
++  });
++  assert.deepEqual(requested, ["a", "b"]);
++  assert.equal(outcome.result, "ok");
++});

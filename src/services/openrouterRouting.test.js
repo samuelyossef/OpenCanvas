@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildModelFields, buildProvider, normalizeSlugs, DEFAULT_ROUTING } from "./openrouterRouting.js";
+import { buildModelFields, buildProvider, normalizeSlugs, DEFAULT_ROUTING, runWithModelFallback } from "./openrouterRouting.js";
 
 test("normalizeSlugs remove vazios e duplicados", () => {
   assert.deepEqual(normalizeSlugs(" a, b ,a,, c "), ["a", "b", "c"]);
@@ -39,4 +39,177 @@ test("only e ignore são normalizados e allow_fallbacks padrão é verdadeiro", 
   assert.deepEqual(p.only, ["x", "y"]);
   assert.deepEqual(p.ignore, ["z"]);
   assert.equal(p.allow_fallbacks, true);
+});
+
+test("buildModelFields limita a 3 fallbacks únicos sem repetir o principal", () => {
+  assert.deepEqual(
+    buildModelFields({ model: "m", fallbacks: ["a", "b", "c", "d", "e", "a", "m"] }),
+    { model: "m", models: ["m", "a", "b", "c"] },
+  );
+});
+
+test("data_collection, zdr e allow_fallbacks são serializados", () => {
+  const p = buildProvider({ ...DEFAULT_ROUTING, dataCollection: "deny", zdr: true, allowFallbacks: false }, { chat: true });
+  assert.equal(p.data_collection, "deny");
+  assert.equal(p.zdr, true);
+  assert.equal(p.allow_fallbacks, false);
+  const permissive = buildProvider({ ...DEFAULT_ROUTING, dataCollection: "allow", zdr: false }, { chat: true });
+  assert.equal(permissive.data_collection, undefined);
+  assert.equal(permissive.zdr, undefined);
+  assert.equal(permissive.allow_fallbacks, true);
+});
+
+test("order suprime sort também quando partition é none", () => {
+  const p = buildProvider({ ...DEFAULT_ROUTING, sort: "latency", partition: "none", order: ["openai"] }, { chat: true, models: ["a", "b"] });
+  assert.deepEqual(p.order, ["openai"]);
+  assert.equal(p.sort, undefined);
+});
+
+test("runWithModelFallback retorna o resultado exato do request e as tentativas", async () => {
+  const marker = { id: "resposta" };
+  const outcome = await runWithModelFallback({
+    modelIds: ["m1"],
+    request: async () => marker,
+  });
+  assert.equal(outcome.result, marker);
+  assert.equal(outcome.model, "m1");
+  assert.deepEqual(outcome.attempts, ["m1"]);
+});
+
+test("runWithModelFallback ignora incompatíveis antes de chamar request", async () => {
+  const requested = [];
+  const outcome = await runWithModelFallback({
+    modelIds: ["no", "yes"],
+    isCompatible: (id) => id === "yes",
+    request: async (id) => {
+      requested.push(id);
+      return "ok";
+    },
+  });
+  assert.deepEqual(requested, ["yes"]);
+  assert.deepEqual(outcome.attempts, ["yes"]);
+  assert.equal(outcome.model, "yes");
+});
+
+test("runWithModelFallback sem candidatos compatíveis lança e não chama request", async () => {
+  let called = 0;
+  await assert.rejects(
+    () => runWithModelFallback({ modelIds: ["a"], isCompatible: () => false, request: async () => { called += 1; } }),
+    /compatível/i,
+  );
+  assert.equal(called, 0);
+});
+
+test("runWithModelFallback tenta o próximo candidato em 429 e devolve o sucesso", async () => {
+  const err429 = Object.assign(new Error("rate limited"), { status: 429 });
+  const requested = [];
+  const outcome = await runWithModelFallback({
+    modelIds: ["m1", "m2", "m3"],
+    request: async (id) => {
+      requested.push(id);
+      if (id !== "m3") throw err429;
+      return "recuperou";
+    },
+  });
+  assert.equal(outcome.result, "recuperou");
+  assert.equal(outcome.model, "m3");
+  assert.deepEqual(outcome.attempts, ["m1", "m2", "m3"]);
+});
+
+test("runWithModelFallback propaga 401 sem tentar o próximo modelo", async () => {
+  const err401 = Object.assign(new Error("unauthorized"), { status: 401 });
+  const requested = [];
+  await assert.rejects(
+    () =>
+      runWithModelFallback({
+        modelIds: ["m1", "m2"],
+        request: async (id) => {
+          requested.push(id);
+          throw err401;
+        },
+      }),
+    (err) => err === err401,
+  );
+  assert.deepEqual(requested, ["m1"]);
+});
+
+test("runWithModelFallback propaga AbortError sem tentar o próximo modelo", async () => {
+  const abort = new Error("aborted");
+  abort.name = "AbortError";
+  const requested = [];
+  await assert.rejects(
+    () =>
+      runWithModelFallback({
+        modelIds: ["m1", "m2"],
+        request: async (id) => {
+          requested.push(id);
+          throw abort;
+        },
+      }),
+    (err) => err === abort,
+  );
+  assert.deepEqual(requested, ["m1"]);
+});
+
+test("runWithModelFallback tenta de novo em 5xx e outros códigos retentáveis", async () => {
+  for (const status of [400, 402, 403, 404, 408, 409, 413, 422, 500, 502, 503]) {
+    const requested = [];
+    const outcome = await runWithModelFallback({
+      modelIds: ["m1", "m2"],
+      request: async (id) => {
+        requested.push(id);
+        if (id === "m1") throw Object.assign(new Error("falha"), { status });
+        return "ok";
+      },
+    });
+    assert.equal(outcome.result, "ok", `status ${status} deveria tentar o próximo`);
+    assert.deepEqual(requested, ["m1", "m2"]);
+  }
+});
+
+test("runWithModelFallback para em erro não retentável (ex.: 418)", async () => {
+  const requested = [];
+  const err418 = Object.assign(new Error("teapot"), { status: 418 });
+  await assert.rejects(
+    () =>
+      runWithModelFallback({
+        modelIds: ["m1", "m2"],
+        request: async (id) => {
+          requested.push(id);
+          throw err418;
+        },
+      }),
+    (err) => err === err418,
+  );
+  assert.deepEqual(requested, ["m1"]);
+});
+
+test("runWithModelFallback lança o último erro quando nada funciona", async () => {
+  const err1 = Object.assign(new Error("e1"), { status: 429 });
+  const err2 = Object.assign(new Error("e2"), { status: 500 });
+  const errors = [err1, err2];
+  await assert.rejects(
+    () =>
+      runWithModelFallback({
+        modelIds: ["m1", "m2"],
+        request: async () => {
+          throw errors.shift();
+        },
+      }),
+    (err) => err === err2,
+  );
+});
+
+test("runWithModelFallback sem isCompatible tenta todos os candidatos até um funcionar", async () => {
+  const requested = [];
+  const outcome = await runWithModelFallback({
+    modelIds: ["a", "b"],
+    request: async (id) => {
+      requested.push(id);
+      if (id === "a") throw Object.assign(new Error("rate limited"), { status: 429 });
+      return "ok";
+    },
+  });
+  assert.deepEqual(requested, ["a", "b"]);
+  assert.equal(outcome.result, "ok");
 });

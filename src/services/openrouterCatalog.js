@@ -1,5 +1,5 @@
 // Catálogos oficiais do OpenRouter, buscados na hora (sem lista fixa no código).
-// Cada aba usa o catálogo que descreve a rota dela. Respostas ficam em cache por sessão.
+// Cada aba usa o catálogo que descreve a rota dela. Respostas ficam em cache por sessão (memória).
 const BASE = "https://openrouter.ai/api/v1";
 const CATALOG_URLS = {
   chat: `${BASE}/models?output_modalities=text`,
@@ -11,35 +11,120 @@ const CATALOG_URLS = {
 
 const cache = new Map();
 
+function asPlainObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function asString(value) {
+  return typeof value === "string" ? value : "";
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+// Aceita descritores como string ("text") ou objeto ({ type: "text", ... }).
+function modalityName(descriptor) {
+  if (typeof descriptor === "string") return descriptor;
+  if (descriptor && typeof descriptor === "object" && !Array.isArray(descriptor)) {
+    return asString(descriptor.type);
+  }
+  return "";
+}
+
+// supported_parameters pode vir como ["tools"] ou como objetos tipados ({ type|name|id }).
+function parameterName(descriptor) {
+  if (typeof descriptor === "string") return descriptor;
+  if (descriptor && typeof descriptor === "object" && !Array.isArray(descriptor)) {
+    return asString(descriptor.type) || asString(descriptor.name) || asString(descriptor.id);
+  }
+  return "";
+}
+
+function uniqueStrings(values) {
+  const seen = new Set();
+  const out = [];
+  for (const value of values) {
+    const clean = asString(value).trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+}
+
+// Descritores de voz/formato em output_modalities[speech]: { voice: { values: [...] }, response_format: { values: [...] } }
+function descriptorValues(source) {
+  if (!source) return [];
+  if (Array.isArray(source)) return uniqueStrings(source.map(String));
+  const values = asPlainObject(source).values;
+  return Array.isArray(values) ? uniqueStrings(values.map(String)) : [];
+}
+
 /** Normaliza um item do catálogo para o formato da interface. Campos ausentes viram null. */
 export function normalizeModel(raw) {
-  const arch = raw.architecture || {};
-  const outputs = raw.output_modalities || arch.output_modalities || [];
-  const inputs = raw.input_modalities || arch.input_modalities || [];
-  const pricing = raw.pricing || {};
+  const source = asPlainObject(raw);
+  const arch = asPlainObject(source.architecture);
+  const outputsRaw = asArray(source.output_modalities ?? arch.output_modalities);
+  const inputsRaw = asArray(source.input_modalities ?? arch.input_modalities);
+  const pricing = asPlainObject(source.pricing);
+  const outputModalities = uniqueStrings(outputsRaw.map(modalityName));
+  const inputModalities = uniqueStrings(inputsRaw.map(modalityName));
+  const supportedParameters = uniqueStrings(asArray(source.supported_parameters).map(parameterName));
+  const speechDescriptor = outputsRaw.find(
+    (o) => o && typeof o === "object" && !Array.isArray(o) && o.type === "speech",
+  ) || null;
+  const id = asString(source.id) || asString(source.slug);
   return {
-    id: raw.id || raw.slug || "",
-    name: raw.name || raw.id || raw.slug || "",
-    description: raw.description || "",
-    contextLength: raw.context_length ?? raw.contextLength ?? null,
-    inputModalities: inputs,
-    outputModalities: outputs.map((o) => (typeof o === "string" ? o : o.type)).filter(Boolean),
-    supportedParameters: raw.supported_parameters || [],
+    id,
+    name: asString(source.name) || id,
+    description: asString(source.description),
+    contextLength: source.context_length ?? source.contextLength ?? null,
+    inputModalities,
+    outputModalities,
+    supportedParameters,
     pricing,
     // Descritores de voz/formatos ficam em output_modalities[type=speech].
-    speech: Array.isArray(outputs) ? outputs.find((o) => o && o.type === "speech") || null : null,
+    speech: speechDescriptor
+      ? {
+          voiceValues: descriptorValues(speechDescriptor.voice),
+          responseFormatValues: descriptorValues(speechDescriptor.response_format),
+        }
+      : null,
   };
 }
 
-export async function fetchCatalog(kind, { signal, force = false } = {}) {
-  if (!CATALOG_URLS[kind]) throw new Error(`Catálogo desconhecido: ${kind}`);
-  if (!force && cache.has(kind)) return cache.get(kind);
-  const res = await fetch(CATALOG_URLS[kind], { signal });
+function bearerHeaders(apiKey) {
+  const key = asString(apiKey).trim();
+  return key ? { Authorization: `Bearer ${key}` } : undefined;
+}
+
+/**
+ * Busca um catálogo. Cache em memória por sessão, com metadados de carregamento
+ * (`loadedAt` ISO) visíveis no array devolvido. A chave, se fornecida, só viaja
+ * no header Authorization — nunca na URL nem no cache.
+ */
+export async function fetchCatalog(kind, { signal, force = false, apiKey } = {}) {
+  const url = CATALOG_URLS[kind];
+  if (!url) throw new Error(`Catálogo desconhecido: ${kind}`);
+  if (!force && cache.has(kind)) return cache.get(kind).list;
+  const res = await fetch(url, { signal, headers: bearerHeaders(apiKey) });
   if (!res.ok) throw new Error(`Não foi possível carregar o catálogo (${res.status}).`);
   const json = await res.json();
-  const list = (json.data || []).map(normalizeModel).filter((m) => m.id);
-  cache.set(kind, list);
+  const data = asArray(asPlainObject(json).data);
+  const list = data.map(normalizeModel).filter((m) => m.id);
+  const loadedAt = new Date().toISOString();
+  list.loadedAt = loadedAt;
+  cache.set(kind, { list, loadedAt });
   return list;
+}
+
+/** Busca os catálogos principais em paralelo (completo + dedicados de imagem e voz). */
+export async function fetchAllCatalogs({ signal, force = false, apiKey } = {}) {
+  const [all, image, speech] = await Promise.all(
+    ["all", "image", "speech"].map((kind) => fetchCatalog(kind, { signal, force, apiKey })),
+  );
+  return { all, image, speech };
 }
 
 /** Filtra por nome, ID ou descrição. */
@@ -90,4 +175,22 @@ export function supportsStructured(m) {
 /** Para imagem: edição só quando o modelo declara referências de entrada. */
 export function supportsImageEdit(m) {
   return m.supportedParameters.includes("input_references") || m.inputModalities.includes("image");
+}
+
+// Compatibilidade de voz/formato: sem restrição declarada no modelo, aceita qualquer valor.
+function supportsDeclared(values, wanted) {
+  if (!wanted) return true;
+  if (!values || values.length === 0) return true;
+  return values.includes(String(wanted));
+}
+
+/** O modelo fala (output speech) e cobre a voz pedida, quando o catálogo declara as vozes suportadas. */
+export function supportsVoice(m, voice) {
+  if (!m?.outputModalities?.includes("speech")) return false;
+  return supportsDeclared(m?.speech?.voiceValues, voice);
+}
+/** O modelo fala (output speech) e cobre o formato pedido, quando o catálogo declara os formatos. */
+export function supportsResponseFormat(m, format) {
+  if (!m?.outputModalities?.includes("speech")) return false;
+  return supportsDeclared(m?.speech?.responseFormatValues, format);
 }
