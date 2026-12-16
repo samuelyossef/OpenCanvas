@@ -83,7 +83,10 @@ import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from ".
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_SERVERS } from "./mcp/googleMcp";
-import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI } from "./services/gemini";
+import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
+import { GeminiQuotaError } from "./services/geminiQuota";
+import { getOpenRouterApiKey } from "./config/apiKey";
+import { getFunctionPrefs } from "./config/openrouterPrefs";
 
 // ============================================================================
 // 7. COMPONENTE RAIZ DA APLICAÇÃO (App)
@@ -348,7 +351,7 @@ export function App() {
   }, [notificationPrefs]);
 
   const addNotification = useCallback(
-    (title, detail = "", type = "message", actionTarget = null, category = null) => {
+    (title, detail = "", type = "message", actionTarget = null, category = null, action = null) => {
       const cat = category || defaultCategoryFor(type);
       const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
       const permission =
@@ -367,6 +370,7 @@ export function App() {
             category: cat,
             unread: true,
             actionTarget,
+            action,
           },
           ...prev.slice(0, 29),
         ]);
@@ -1005,6 +1009,8 @@ export function App() {
         }));
       }
 
+      // Última tentativa de imagem no Gemini: guarda o pedido para oferecer nova tentativa pelo OpenRouter.
+      let imageAttempt = null;
       try {
         // A Decisions API só roda para tarefas. Conversa simples segue sem essa chamada extra.
         const decisionInsights = isDecisionsEnabled() && isTaskRequest(promptText, files)
@@ -1033,11 +1039,14 @@ export function App() {
             .reverse()
             .find((m) => m.role === "assistant" && m.generatedImageBase64);
 
-          const imgResult = await callNanoBananaImageAPI({
+          imageAttempt = {
             prompt: promptText,
             files,
             previousImageBase64: prevImgMsg?.generatedImageBase64 || null,
             previousImageMimeType: prevImgMsg?.generatedImageMimeType || "image/png",
+          };
+          const imgResult = await callNanoBananaImageAPI({
+            ...imageAttempt,
             imageModel: options.imageModel || getDefaultImageModel(),
             signal: controller.signal,
           });
@@ -1127,7 +1136,49 @@ export function App() {
         if (err?.name === "AbortError") {
           addNotification("Geração interrompida", "", "message", null, "responses");
         } else {
-          addNotification("Erro na geração", err?.message || "Falha na comunicação com a API", "error");
+          // Cota de imagem no Gemini: oferece (sem trocar de provedor) repetir pelo OpenRouter, se houver chave e modelo.
+          const canRetryWithOpenRouter =
+            err instanceof GeminiQuotaError && imageAttempt && getOpenRouterApiKey() && getFunctionPrefs("image").model;
+          const openRouterAction = canRetryWithOpenRouter
+            ? {
+                label: "Tentar com OpenRouter",
+                run: async () => {
+                  addNotification("Gerando imagem com OpenRouter…", "Uma tentativa só, sem trocar o provedor ativo.");
+                  try {
+                    const imgResult = await generateImageWithOpenRouter(imageAttempt);
+                    updateChatById(targetChatId, (prev) => ({
+                      ...prev,
+                      messages: [
+                        ...(prev.messages || []),
+                        {
+                          id: `msg-a-${Date.now()}`,
+                          role: "assistant",
+                          text: imgResult.caption,
+                          modelUsed: imgResult.modelName,
+                          generatedImageUrl: imgResult.imageUrl,
+                          generatedImageBase64: imgResult.rawBase64,
+                          generatedImageMimeType: imgResult.mimeType,
+                          canvasTitle: extractDocumentTitle(imageAttempt.prompt, imgResult.caption),
+                          isDocument: true,
+                          timestamp: Date.now(),
+                        },
+                      ],
+                    }));
+                    soundEngine.play("receive");
+                  } catch (retryErr) {
+                    addNotification("Erro com OpenRouter", retryErr?.message || "Falha na comunicação com o OpenRouter", "error");
+                  }
+                },
+              }
+            : null;
+          addNotification(
+            "Erro na geração",
+            err?.message || "Falha na comunicação com a API",
+            "error",
+            null,
+            null,
+            openRouterAction
+          );
         }
       } finally {
         setIsGenerating(false);
@@ -1768,6 +1819,23 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                                   )}
                                 </div>
                               </button>
+                              {n.action && (
+                                <div className="px-4 pb-3">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const run = n.action.run;
+                                      setNotifications((prev) =>
+                                        prev.map((x) => (x.id === n.id ? { ...x, action: null } : x))
+                                      );
+                                      run();
+                                    }}
+                                    className="cursor-pointer rounded-full bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
+                                  >
+                                    {n.action.label}
+                                  </button>
+                                </div>
+                              )}
                             </li>
                           ))}
                         </ul>

@@ -63,6 +63,12 @@ import {
 } from "lucide-react";
 
 import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants.js";
+import {
+  analyzeGeminiQuotaError,
+  cleanGeminiErrorMessage,
+  geminiQuotaErrorFrom,
+  shouldTryFallbackModel,
+} from "./geminiQuota.js";
 import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
 import { isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
@@ -909,6 +915,13 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
   return URL.createObjectURL(wavBlob);
 }
 
+/** Lança o erro da imagem: cota (429) vira GeminiQuotaError; o resto sai sem JSON bruto. */
+function throwNanoBananaError(status, errText, modelId) {
+  const quotaError = geminiQuotaErrorFrom(status, errText, modelId);
+  if (quotaError) throw quotaError;
+  throw new Error(`Erro Nano Banana (${status}): ${cleanGeminiErrorMessage(errText) || "Falha ao gerar imagem"}`);
+}
+
 /**
  * Gera ou edita imagens utilizando os modelos Nano Banana (multimodal TEXT + IMAGE),
  * aceitando imagens de referência anexadas ou a imagem anterior do histórico.
@@ -949,31 +962,27 @@ export async function callNanoBananaImageAPI({
   };
 
   const modelMeta = NANO_BANANA_MODELS.find((m) => m.id === imageModel) || NANO_BANANA_MODELS[0];
-  let response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${modelMeta.id}:generateContent`,
-    {
+  const postImage = (modelId) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`, {
       method: "POST",
       headers: geminiHeaders(),
       body: JSON.stringify(payload),
       signal,
-    }
-  );
+    });
 
-  if (!response.ok && modelMeta.fallbackId && modelMeta.fallbackId !== modelMeta.id) {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelMeta.fallbackId}:generateContent`,
-      {
-        method: "POST",
-        headers: geminiHeaders(),
-        body: JSON.stringify(payload),
-        signal,
-      }
-    );
-  }
-
+  let response = await postImage(modelMeta.id);
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
-    throw new Error(`Erro Nano Banana (${response.status}): ${errText || "Falha ao gerar imagem"}`);
+    const quota = analyzeGeminiQuotaError(response.status, errText, modelMeta.id);
+    const hasFallback = Boolean(modelMeta.fallbackId) && modelMeta.fallbackId !== modelMeta.id;
+    // Cota zero no plano: o reserva também não tem, então não repete.
+    if (!shouldTryFallbackModel({ quota, hasFallback })) throwNanoBananaError(response.status, errText, modelMeta.id);
+
+    response = await postImage(modelMeta.fallbackId);
+    if (!response.ok) {
+      const fallbackErrText = await response.text().catch(() => "");
+      throwNanoBananaError(response.status, fallbackErrText, modelMeta.fallbackId);
+    }
   }
 
   const data = await response.json();
@@ -1012,7 +1021,7 @@ export async function callNanoBananaImageAPI({
  * Tenta o principal e depois os fallbacks escolhidos, mas nunca passa por cima de autenticação,
  * crédito ou privacidade: esses erros aparecem com a mensagem real.
  */
-async function generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal }) {
+export async function generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal }) {
   const imagePrefs = getFunctionPrefs("image");
   const references = [];
   for (const f of files.filter((f) => String(f.type || "").startsWith("image/"))) {
