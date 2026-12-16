@@ -189,7 +189,12 @@ test("imagem: não envia max_price nem require_parameters", async () => {
 
 test("imagem: referências vão em input_references", async () => {
   scriptFetch([jsonResponse(200, { data: [{ b64_json: "AAAA" }] })]);
-  await openrouter.openRouterImage({ model: "img/a", prompt: "editar", inputReferences: ["data:image/png;base64,QUJD"] });
+  await openrouter.openRouterImage({
+    model: "img/a",
+    prompt: "editar",
+    inputReferences: ["data:image/png;base64,QUJD"],
+    catalog: [{ id: "img/a", inputModalities: ["text", "image"], outputModalities: ["image"], supportedParameters: ["input_references"] }],
+  });
   assert.deepEqual(calls[0].body.input_references, [{ type: "image_url", image_url: { url: "data:image/png;base64,QUJD" } }]);
 });
 
