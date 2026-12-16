@@ -84,7 +84,7 @@ import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumen
 import { hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_SERVERS } from "./mcp/googleMcp";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
-import { GeminiQuotaError } from "./services/geminiQuota";
+import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
 import { getOpenRouterApiKey } from "./config/apiKey";
 import { getFunctionPrefs } from "./config/openrouterPrefs";
 
@@ -351,7 +351,7 @@ export function App() {
   }, [notificationPrefs]);
 
   const addNotification = useCallback(
-    (title, detail = "", type = "message", actionTarget = null, category = null, action = null) => {
+    (title, detail = "", type = "message", actionTarget = null, category = null, actions = null) => {
       const cat = category || defaultCategoryFor(type);
       const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
       const permission =
@@ -370,7 +370,7 @@ export function App() {
             category: cat,
             unread: true,
             actionTarget,
-            action,
+            actions,
           },
           ...prev.slice(0, 29),
         ]);
@@ -1011,6 +1011,28 @@ export function App() {
 
       // Última tentativa de imagem no Gemini: guarda o pedido para oferecer nova tentativa pelo OpenRouter.
       let imageAttempt = null;
+      // Grava a imagem gerada no chat (usado pelas nova tentativas).
+      const commitGeneratedImage = (imgResult, prompt, chatId) => {
+        updateChatById(chatId, (prev) => ({
+          ...prev,
+          messages: [
+            ...(prev.messages || []),
+            {
+              id: `msg-a-${Date.now()}`,
+              role: "assistant",
+              text: imgResult.caption,
+              modelUsed: imgResult.modelName,
+              generatedImageUrl: imgResult.imageUrl,
+              generatedImageBase64: imgResult.rawBase64,
+              generatedImageMimeType: imgResult.mimeType,
+              canvasTitle: extractDocumentTitle(prompt, imgResult.caption),
+              isDocument: true,
+              timestamp: Date.now(),
+            },
+          ],
+        }));
+        soundEngine.play("receive");
+      };
       try {
         // A Decisions API só roda para tarefas. Conversa simples segue sem essa chamada extra.
         const decisionInsights = isDecisionsEnabled() && isTaskRequest(promptText, files)
@@ -1044,10 +1066,10 @@ export function App() {
             files,
             previousImageBase64: prevImgMsg?.generatedImageBase64 || null,
             previousImageMimeType: prevImgMsg?.generatedImageMimeType || "image/png",
+            imageModel: options.imageModel || getDefaultImageModel(),
           };
           const imgResult = await callNanoBananaImageAPI({
             ...imageAttempt,
-            imageModel: options.imageModel || getDefaultImageModel(),
             signal: controller.signal,
           });
 
@@ -1136,9 +1158,10 @@ export function App() {
         if (err?.name === "AbortError") {
           addNotification("Geração interrompida", "", "message", null, "responses");
         } else {
-          // Cota de imagem no Gemini: oferece (sem trocar de provedor) repetir pelo OpenRouter, se houver chave e modelo.
+          const isImageError = err instanceof GeminiQuotaError || err instanceof GeminiBusyError;
+          // Erro de imagem no Gemini: oferece nova tentativa (503) e a alternativa pelo OpenRouter (cota), sem trocar o provedor.
           const canRetryWithOpenRouter =
-            err instanceof GeminiQuotaError && imageAttempt && getOpenRouterApiKey() && getFunctionPrefs("image").model;
+            isImageError && imageAttempt && getOpenRouterApiKey() && getFunctionPrefs("image").model;
           const openRouterAction = canRetryWithOpenRouter
             ? {
                 label: "Tentar com OpenRouter",
@@ -1146,38 +1169,38 @@ export function App() {
                   addNotification("Gerando imagem com OpenRouter…", "Uma tentativa só, sem trocar o provedor ativo.");
                   try {
                     const imgResult = await generateImageWithOpenRouter(imageAttempt);
-                    updateChatById(targetChatId, (prev) => ({
-                      ...prev,
-                      messages: [
-                        ...(prev.messages || []),
-                        {
-                          id: `msg-a-${Date.now()}`,
-                          role: "assistant",
-                          text: imgResult.caption,
-                          modelUsed: imgResult.modelName,
-                          generatedImageUrl: imgResult.imageUrl,
-                          generatedImageBase64: imgResult.rawBase64,
-                          generatedImageMimeType: imgResult.mimeType,
-                          canvasTitle: extractDocumentTitle(imageAttempt.prompt, imgResult.caption),
-                          isDocument: true,
-                          timestamp: Date.now(),
-                        },
-                      ],
-                    }));
-                    soundEngine.play("receive");
+                    commitGeneratedImage(imgResult, imageAttempt.prompt, targetChatId);
                   } catch (retryErr) {
                     addNotification("Erro com OpenRouter", retryErr?.message || "Falha na comunicação com o OpenRouter", "error");
                   }
                 },
               }
             : null;
+          const retryAction =
+            err instanceof GeminiBusyError && imageAttempt
+              ? {
+                  label: "Tentar de novo",
+                  run: async () => {
+                    addNotification("Tentando gerar a imagem de novo…", "");
+                    try {
+                      const imgResult = await callNanoBananaImageAPI({ ...imageAttempt, signal: undefined });
+                      commitGeneratedImage(imgResult, imageAttempt.prompt, targetChatId);
+                    } catch (retryErr) {
+                      addNotification("Erro na geração", retryErr?.message || "Falha na geração de imagem", "error", null, null, [
+                        retryAction,
+                      ].filter(Boolean));
+                    }
+                  },
+                }
+              : null;
+          const imageActions = [retryAction, openRouterAction].filter(Boolean);
           addNotification(
             "Erro na geração",
             err?.message || "Falha na comunicação com a API",
             "error",
             null,
             null,
-            openRouterAction
+            isImageError && imageActions.length ? imageActions : null
           );
         }
       } finally {
@@ -1819,21 +1842,23 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                                   )}
                                 </div>
                               </button>
-                              {n.action && (
-                                <div className="px-4 pb-3">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const run = n.action.run;
-                                      setNotifications((prev) =>
-                                        prev.map((x) => (x.id === n.id ? { ...x, action: null } : x))
-                                      );
-                                      run();
-                                    }}
-                                    className="cursor-pointer rounded-full bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
-                                  >
-                                    {n.action.label}
-                                  </button>
+                              {n.actions?.length > 0 && (
+                                <div className="flex flex-wrap gap-2 px-4 pb-3">
+                                  {n.actions.map((act) => (
+                                    <button
+                                      key={act.label}
+                                      type="button"
+                                      onClick={() => {
+                                        setNotifications((prev) =>
+                                          prev.map((x) => (x.id === n.id ? { ...x, actions: null } : x))
+                                        );
+                                        act.run();
+                                      }}
+                                      className="cursor-pointer rounded-full bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
+                                    >
+                                      {act.label}
+                                    </button>
+                                  ))}
                                 </div>
                               )}
                             </li>

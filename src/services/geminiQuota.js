@@ -16,6 +16,21 @@ export class GeminiQuotaError extends Error {
   }
 }
 
+/** Erro 503 (alta demanda, temporário) da imagem. */
+export class GeminiBusyError extends Error {
+  constructor() {
+    super(
+      "O modelo de imagem do Gemini está com alta demanda agora. É temporário: o app tentou de novo algumas vezes e não conseguiu. Aguarde um pouco e tente de novo."
+    );
+    this.name = "GeminiBusyError";
+    this.code = "busy";
+    this.status = 503;
+  }
+}
+
+/** Espera de repetição para 503, em ms, crescente. Só 503 repete; 429 nunca passa por aqui. */
+export const BUSY_RETRY_DELAYS_MS = [3000, 8000];
+
 /** Extrai o objeto `error` do corpo JSON da API. Devolve null se o corpo não for JSON com erro. */
 export function parseGeminiErrorBody(bodyText) {
   if (!bodyText || typeof bodyText !== "string") return null;
@@ -98,4 +113,9 @@ export function geminiQuotaErrorFrom(status, bodyText, modelFallback = "") {
  */
 export function shouldTryFallbackModel({ quota, hasFallback }) {
   return Boolean(hasFallback) && !quota?.limitZero;
+}
+
+/** Erro pronto para lançar quando a resposta é 503; senão null. */
+export function geminiBusyErrorFrom(status) {
+  return status === 503 ? new GeminiBusyError() : null;
 }
