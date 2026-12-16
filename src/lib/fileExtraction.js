@@ -3,6 +3,7 @@
 import * as XLSX from "xlsx";
 import { strFromU8, unzipSync } from "fflate";
 import { getExtension, OFFICE_FORMATS } from "./fileFormats.js";
+import { attachmentMeta, traced } from "./activityLog.js";
 
 // Nomes de diretórios e fluxos do contêiner OLE2 que aparecem como texto em todo .doc.
 const OLE_STREAM_NAMES = new Set([
@@ -30,7 +31,7 @@ const cache = new WeakMap();
  */
 export function extractFileText(file) {
   if (!cache.has(file)) {
-    const pending = extractUncached(file);
+    const pending = traced("anexo", "Leitura do anexo", () => extractUncached(file), attachmentMeta([file])[0]);
     cache.set(file, pending);
     // Não guarda falhas: uma nova tentativa com o mesmo objeto pode funcionar.
     pending.catch(() => cache.delete(file));
