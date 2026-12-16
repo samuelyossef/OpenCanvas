@@ -70,7 +70,8 @@ import { splitChatContent } from "../lib/dataParsers.js";
 
 // Oferece ver um anexo CSV/TSV/JSON/XML como tabela (com gráfico) no próprio chat.
 function AttachmentTablePreview({ attachment }) {
-  const [open, setOpen] = useState(false);
+  // Abre já com o gráfico, como no original: tabela e gráfico aparecem sem clique extra.
+  const [open, setOpen] = useState(true);
   const { table } = attachment;
   const note =
     table.totalRows > table.rows.length
@@ -87,7 +88,7 @@ function AttachmentTablePreview({ attachment }) {
         <span>{open ? "Ocultar tabela" : `Ver ${attachment.name} como tabela`}</span>
         <span className="text-neutral-400">· {note}</span>
       </button>
-      {open && <DataTableBlockView headers={table.headers} rows={table.rows} />}
+      {open && <DataTableBlockView headers={table.headers} rows={table.rows} defaultShowChart />}
     </div>
   );
 }
