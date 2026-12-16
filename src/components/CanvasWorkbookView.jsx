@@ -15,7 +15,6 @@ const SAVE_DELAY_MS = 400;
 export default function CanvasWorkbookView({ workbookId, title, readOnly = false }) {
   const [src, setSrc] = useState(null);
   const [missing, setMissing] = useState(false);
-  const [isDark, setIsDark] = useState(false);
   const pendingRef = useRef(null);
   // Última versão editada, usada pelo botão de exportar (o download do viewer usa o arquivo original).
   const latestBytesRef = useRef(null);
@@ -127,8 +126,6 @@ export default function CanvasWorkbookView({ workbookId, title, readOnly = false
           key={src}
           src={src}
           fileName={workbookExportName(title)}
-          isDark={isDark}
-          onIsDarkChange={setIsDark}
           onWorkbookChange={readOnly ? undefined : handleWorkbookChange}
           readOnly={readOnly}
           showDownload={false}

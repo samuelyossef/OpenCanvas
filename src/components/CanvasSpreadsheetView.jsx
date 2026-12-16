@@ -27,7 +27,6 @@ export default function CanvasSpreadsheetView({
 }) {
   const [workbook, setWorkbook] = useState(null);
   const [src, setSrc] = useState(null);
-  const [isDark, setIsDark] = useState(false);
   const contentRef = useRef(content);
   const baseContentRef = useRef(content);
   const workbookCanvasIdRef = useRef(canvasId);
@@ -120,8 +119,6 @@ export default function CanvasSpreadsheetView({
       key={editable ? "editable" : "preview"}
       src={src}
       fileName={toFileName(title)}
-      isDark={isDark}
-      onIsDarkChange={setIsDark}
       onWorkbookChange={editable ? handleWorkbookChange : undefined}
       readOnly={!editable}
       showDownload
