@@ -140,6 +140,15 @@ const priceFormatter = new Intl.NumberFormat("pt-BR", {
 });
 
 /** Janela de contexto em tokens, legível (ex.: "128K tokens"). Vazio se o catálogo não informar. */
+/** Opções do seletor de Chat: só modelos que geram texto, com a janela de contexto como nota. */
+export function chatComposerOptions(list) {
+  return (Array.isArray(list) ? list : []).filter(isChatCompatible).map((m) => ({
+    id: m.id,
+    name: m.name || m.id,
+    note: formatContextWindow(m.contextLength),
+  }));
+}
+
 export function formatContextWindow(contextLength) {
   const n = Number(contextLength);
   if (!Number.isFinite(n) || n <= 0) return "";
