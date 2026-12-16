@@ -3,6 +3,7 @@
 import { getOpenRouterApiKey } from "../config/apiKey.js";
 import { logEvent } from "../lib/activityLog.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
+import { fetchWithAttemptTimeout } from "./requestAttempt.js";
 import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
 import { DEFAULT_ROUTING } from "../config/openrouterPrefs.js";
 import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog.js";
@@ -292,12 +293,17 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
     const fullBody = toOpenRouterBody(payload, modelId, { ...opts, fallbacks });
     const leaned = useLean ? leanChatBody(fullBody) : fullBody;
     const body = mergeSystem || rejectsSystemRole(modelId) ? mergeSystemIntoUser(leaned) : leaned;
-    const res = await fetch(URL_CHAT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
-      body: JSON.stringify(body),
-      signal,
-    });
+    // Tempo limite por tentativa: sem resposta, o runner abaixo passa ao próximo modelo.
+    const res = await fetchWithAttemptTimeout(
+      fetch,
+      URL_CHAT,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
+        body: JSON.stringify(body),
+      },
+      { signal }
+    );
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       let detail = "";
