@@ -64,7 +64,33 @@ import {
 
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
-import { cn, extractMarkdownTables } from "../lib/utils";
+import { cn } from "../lib/utils";
+import { DataChartBlockView, DataTableBlockView } from "./DataElements.jsx";
+import { splitChatContent } from "../lib/dataParsers.js";
+
+// Oferece ver um anexo CSV/TSV/JSON/XML como tabela (com gráfico) no próprio chat.
+function AttachmentTablePreview({ attachment }) {
+  const [open, setOpen] = useState(false);
+  const { table } = attachment;
+  const note =
+    table.totalRows > table.rows.length
+      ? `${table.rows.length} de ${table.totalRows} linhas`
+      : `${table.rows.length} linha(s)`;
+  return (
+    <div className="mt-2 text-neutral-800">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
+      >
+        <Table2 className="size-3" />
+        <span>{open ? "Ocultar tabela" : `Ver ${attachment.name} como tabela`}</span>
+        <span className="text-neutral-400">· {note}</span>
+      </button>
+      {open && <DataTableBlockView headers={table.headers} rows={table.rows} />}
+    </div>
+  );
+}
 
 export const ChatMessageBubble = memo(function ChatMessageBubble({
   message,
@@ -82,14 +108,14 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   const [isEditing, setIsEditing] = useState(false);
   const [draftText, setDraftText] = useState(message.text || "");
   const [showThoughts, setShowThoughts] = useState(false);
-  const [copiedTableIdx, setCopiedTableIdx] = useState(null);
   const isSpeakingThis = speakingId === message.id;
   const isLoadingTtsThis = loadingTtsId === message.id;
   const hasAgentTelemetry = Boolean(message.thoughts || message.agentTrace?.length > 0);
-  const extractedTables = useMemo(
-    () => (!isUser && !message.generatedImageUrl ? extractMarkdownTables(message.text || "") : []),
-    [isUser, message.generatedImageUrl, message.text]
-  );
+  const richSegments = useMemo(() => {
+    if (isUser || message.generatedImageUrl) return null;
+    const segments = splitChatContent(message.text || "");
+    return segments.some((seg) => seg.type === "table" || seg.type === "chart") ? segments : null;
+  }, [isUser, message.generatedImageUrl, message.text]);
 
   useEffect(() => {
     setDraftText(message.text || "");
@@ -100,22 +126,6 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
     if (!text || isGenerating) return;
     setIsEditing(false);
     onEditCommand?.(message.id, text);
-  };
-
-  const handleCopyExtractedCsv = (table, idx) => {
-    navigator.clipboard?.writeText(table.csv);
-    setCopiedTableIdx(idx);
-    window.setTimeout(() => setCopiedTableIdx(null), 1600);
-  };
-
-  const handleDownloadExtractedCsv = (table) => {
-    const blob = new Blob(["\uFEFF" + table.csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `tabela-${table.index}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
   };
 
   if (isUser) {
@@ -182,6 +192,9 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 </div>
               )}
               <p className="whitespace-pre-line">{message.text}</p>
+              {message.attachments?.filter((att) => att.table).map((att, idx) => (
+                <AttachmentTablePreview key={`${att.name}-${idx}`} attachment={att} />
+              ))}
             </div>
 
             <div className="flex items-center gap-1 pr-1 opacity-75 transition-opacity group-hover:opacity-100">
@@ -321,47 +334,26 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             </div>
           </div>
         ) : (
-          <FormattedText text={message.text} />
-        )}
-
-        {extractedTables.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-neutral-200/80 bg-neutral-50/80 px-3 py-2 text-[11px]">
-            <span className="inline-flex items-center gap-1 font-medium text-neutral-600">
-              <FileSpreadsheet className="size-3.5 text-neutral-500" />
-              <span>
-                {extractedTables.length === 1
-                  ? "1 tabela extraída"
-                  : `${extractedTables.length} tabelas extraídas`}
-              </span>
-            </span>
-            <div className="ml-auto flex flex-wrap items-center gap-1">
-              {extractedTables.map((tbl, idx) => (
-                <div key={idx} className="inline-flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => handleCopyExtractedCsv(tbl, idx)}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 bg-white px-2 py-0.5 font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
-                  >
-                    {copiedTableIdx === idx ? (
-                      <Check className="size-2.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="size-2.5" />
-                    )}
-                    <span>{extractedTables.length > 1 ? `CSV #${tbl.index}` : "Copiar CSV"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadExtractedCsv(tbl)}
-                    title={`Baixar Tabela ${tbl.index} em CSV`}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 bg-white px-2 py-0.5 font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
-                  >
-                    <Download className="size-2.5" />
-                    <span>.csv</span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
+          richSegments ? (
+            richSegments.map((seg, idx) => {
+              if (seg.type === "table") {
+                return (
+                  <DataTableBlockView
+                    key={idx}
+                    headers={seg.table.headers}
+                    rows={seg.table.rows}
+                    alignments={seg.table.alignments}
+                  />
+                );
+              }
+              if (seg.type === "chart") {
+                return <DataChartBlockView key={idx} config={seg.config} />;
+              }
+              return <FormattedText key={idx} text={seg.text} />;
+            })
+          ) : (
+            <FormattedText text={message.text} />
+          )
         )}
 
         {message.sources?.length > 0 && (

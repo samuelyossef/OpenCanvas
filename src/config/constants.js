@@ -118,7 +118,13 @@ export const GEMINI_CONTENT_RULES = `Você é um assistente editorial inteligent
 - Abra com um resumo executivo curto e organize os principais achados e métricas em **negrito**.
 
 8. COMUNICAÇÃO PROFISSIONAL E REDAÇÃO CORPORATIVA:
-- Adote tom polido, escaneável e finalize com uma chamada para ação clara.`;
+- Adote tom polido, escaneável e finalize com uma chamada para ação clara.
+
+9. TABELAS E GRÁFICOS NO CHAT:
+- Quando o usuário pedir tabela, comparação com números, ranking ou gráfico, responda com tabela Markdown (linha de cabeçalho e linha separadora, com células curtas e sem quebras de linha).
+- Para gráfico, use um bloco de código cercado com a linguagem "chart" contendo apenas JSON válido, sem comentários e sem vírgula sobrando: {"type":"bar"|"line"|"area"|"pie"|"table","title":"título curto","xKey":"nome da coluna de categorias","series":["coluna numérica"],"data":[{"nomeDaColuna":"rótulo","valor":123}]}. Valores numéricos vão sem aspas e sem separador de milhar. Use no máximo 40 registros.
+- Nunca inclua HTML bruto, scripts ou imagens em Markdown na resposta.
+- Quando o usuário anexar dados tabulares (CSV, TSV, JSON, XML ou planilha), trate-os como tabela: responda com tabela ou gráfico conforme o pedido e cite as colunas exatamente como aparecem no arquivo.`;
 
 /** Opções de seleção de modelo de texto no chat (alinhado a Choosing a Model) */
 export const CHAT_MODELS = [
