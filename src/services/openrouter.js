@@ -2,9 +2,11 @@
 // nesse mesmo formato, para o chat, o Canvas e o loop MCP continuarem iguais.
 import { getOpenRouterApiKey } from "../config/apiKey";
 import { buildModelFields, buildProvider } from "./openrouterRouting";
+import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions";
 import { DEFAULT_ROUTING } from "../config/openrouterPrefs";
 
 const URL_CHAT = "https://openrouter.ai/api/v1/chat/completions";
+const URL_DECISIONS = "https://openrouter.ai/api/v1/decisions";
 
 /** O Gemini usa tipos em maiúsculas ("OBJECT"); o JSON Schema usa minúsculas. */
 function toJsonSchema(schema) {
@@ -240,4 +242,48 @@ export async function openRouterSpeech({ model, input, voice, responseFormat = "
   const bytes = await res.arrayBuffer();
   if (responseFormat === "pcm") return pcmToWav(bytes, sampleRate || 24000);
   return new Blob([bytes], { type: res.headers.get("content-type") || "audio/mpeg" });
+}
+
+/**
+ * Decisions em POST /api/v1/decisions. A rota aceita um `model`, então os fallbacks são
+ * tentados aqui, na ordem. 401 e cancelamento interrompem; falha de todos devolve o último erro.
+ */
+export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing, signal }) {
+  if (!model) throw new Error("Escolha um modelo de decisions nas Configurações.");
+  const modelIds = decisionCandidates(model, fallbacks);
+  const provider = providerFor(routing);
+  let lastError = null;
+
+  for (const modelId of modelIds) {
+    if (signal?.aborted) {
+      const abort = new Error("A requisição foi cancelada.");
+      abort.name = "AbortError";
+      throw abort;
+    }
+    const body = { model: modelId, state, questions };
+    if (Object.keys(provider).length) body.provider = provider;
+    try {
+      const res = await fetch(URL_DECISIONS, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (!res.ok) throw await openRouterError(res);
+      const json = await res.json();
+      if (!json?.answers) throw new Error("OpenRouter não devolveu decisões para este pedido.");
+      return { model: json.model || modelId, answers: json.answers };
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+      const status = err?.status;
+      if (status === 401) throw err;
+      if (isRetryableDecisionStatus(status)) {
+        lastError = err;
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw lastError || new Error("Nenhum modelo de decisions disponível para esta operação.");
 }
