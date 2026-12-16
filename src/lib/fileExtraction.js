@@ -1,0 +1,176 @@
+// Extração local de texto dos anexos. Tudo roda no navegador: nenhum conteúdo do arquivo sai daqui
+// para um serviço de extração. (PDF e imagens seguem como arquivo multimodal, tratados no serviço de IA.)
+import * as XLSX from "xlsx";
+import { strFromU8, unzipSync } from "fflate";
+import { getExtension, OFFICE_FORMATS } from "./fileFormats.js";
+
+// Nomes de diretórios e fluxos do contêiner OLE2 que aparecem como texto em todo .doc.
+const OLE_STREAM_NAMES = new Set([
+  "Root Entry",
+  "WordDocument",
+  "SummaryInformation",
+  "DocumentSummaryInformation",
+  "1Table",
+  "0Table",
+  "Data",
+  "CompObj",
+  "ObjectPool",
+]);
+
+const LEGACY_NOTICE =
+  "Extração aproximada de .doc antigo: o texto foi recuperado do arquivo binário. Formatação, tabelas e cabeçalhos podem se perder. Salve como .docx para uma leitura completa.";
+
+// Cache por objeto File: o compositor valida (e extrai) ao anexar, e o envio reutiliza o resultado.
+const cache = new WeakMap();
+
+/**
+ * Extrai o texto de um anexo.
+ * Resolve com { text, notice }. `notice` traz avisos (como a extração aproximada de .doc).
+ * Rejeita com Error quando o arquivo está corrompido ou não tem texto.
+ */
+export function extractFileText(file) {
+  if (!cache.has(file)) {
+    const pending = extractUncached(file);
+    cache.set(file, pending);
+    // Não guarda falhas: uma nova tentativa com o mesmo objeto pode funcionar.
+    pending.catch(() => cache.delete(file));
+  }
+  return cache.get(file);
+}
+
+async function extractUncached(file) {
+  const ext = getExtension(file?.name);
+  const office = OFFICE_FORMATS[ext];
+  let result;
+  if (office) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    try {
+      result = extractOffice(office.kind, bytes);
+    } catch (err) {
+      throw new Error(`não consegui ler este ${office.label} (${err.message || "arquivo inválido"}).`);
+    }
+  } else {
+    result = { text: await file.text(), notice: null };
+  }
+  if (!result.text.trim()) {
+    throw new Error("não há texto extraível neste arquivo.");
+  }
+  return result;
+}
+
+function extractOffice(kind, bytes) {
+  switch (kind) {
+    case "spreadsheet":
+      return { text: extractSpreadsheet(bytes), notice: null };
+    case "word":
+      return { text: extractDocx(bytes), notice: null };
+    case "slides":
+      return { text: extractPptx(bytes), notice: null };
+    case "word-legacy":
+      return { text: extractLegacyDoc(bytes), notice: LEGACY_NOTICE };
+    default:
+      throw new Error("formato sem extrator");
+  }
+}
+
+/** Cada aba vira um bloco CSV com título. Vale para .xlsx e .ods. */
+export function extractSpreadsheet(bytes) {
+  const workbook = XLSX.read(bytes, { type: "array" });
+  return workbook.SheetNames.map((name) => {
+    const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[name], { blankrows: false });
+    return `## Planilha: ${name}\n${csv.trim()}`.trimEnd();
+  }).join("\n\n");
+}
+
+/** Lê os parágrafos de word/document.xml. Tabelas viram linhas de texto na ordem do documento. */
+export function extractDocx(bytes) {
+  const entries = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
+  const xml = entries["word/document.xml"];
+  if (!xml) throw new Error("documento Word sem word/document.xml");
+  const paragraphs = strFromU8(xml).match(/<w:p[\s>][\s\S]*?<\/w:p>/g) || [];
+  // Um único passo: só o conteúdo de <w:t> é decodificado, e as tags nunca são apagadas depois.
+  const TOKEN = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br\/>|<[^>]+>/g;
+  return paragraphs
+    .map((p) =>
+      p.replace(TOKEN, (match, text) => {
+        if (text !== undefined) return decodeXml(text);
+        if (match === "<w:tab/>") return "\t";
+        if (match === "<w:br/>") return "\n";
+        return "";
+      })
+    )
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== "")
+    .join("\n");
+}
+
+/** Lê o texto de cada slide, em ordem numérica. Notas do apresentador não entram. */
+export function extractPptx(bytes) {
+  const entries = unzipSync(bytes, { filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) });
+  const slides = Object.keys(entries)
+    .map((name) => ({ number: Number(name.match(/slide(\d+)\.xml$/)[1]), name }))
+    .sort((a, b) => a.number - b.number);
+  if (slides.length === 0) throw new Error("apresentação sem slides");
+  return slides
+    .map(({ number, name }) => {
+      const xml = strFromU8(entries[name]);
+      const TOKEN = /<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>|<[^>]+>/g;
+      const lines = (xml.match(/<a:p[\s>][\s\S]*?<\/a:p>/g) || [])
+        .map((p) => p.replace(TOKEN, (_, text) => (text === undefined ? "" : decodeXml(text))))
+        .filter((line) => line.trim() !== "");
+      return [`--- Slide ${number} ---`, ...lines].join("\n");
+    })
+    .join("\n\n");
+}
+
+/**
+ * .doc binário (Word 97-2003): sem biblioteca leve confiável, recupera trechos de texto
+ * legíveis em ASCII e em UTF-16LE. Formatação e tabelas não são preservadas.
+ */
+export function extractLegacyDoc(bytes) {
+  const isOle = bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
+  if (!isOle) throw new Error("o arquivo não tem a estrutura binária do .doc antigo");
+
+  const found = [];
+  const isAsciiText = (c) => (c >= 0x20 && c <= 0x7e) || c === 0x09 || c === 0x0a || c === 0x0d;
+  const isWideText = (c) => isAsciiText(c) || (c >= 0xa0 && c <= 0x24f) || (c >= 0x2000 && c <= 0x206f);
+
+  // Passo 1: texto de 8 bits (cp1252 é aproximado como ASCII+Latin-1).
+  collectRuns(bytes, 1, (offset) => bytes[offset], isAsciiText, 16, found);
+  // Passo 2: texto em UTF-16LE, que é o formato mais comum no Word moderno.
+  collectRuns(bytes, 2, (offset) => bytes[offset] | (bytes[offset + 1] << 8), isWideText, 8, found);
+
+  return found
+    .sort((a, b) => a.offset - b.offset)
+    .map((run) => run.text.replace(/\s+/g, " ").trim())
+    .filter((line) => line && !OLE_STREAM_NAMES.has(line))
+    .join("\n");
+}
+
+function collectRuns(bytes, step, readUnit, isText, minLength, found) {
+  let start = -1;
+  let buffer = "";
+  for (let offset = 0; offset + step <= bytes.length; offset += step) {
+    const code = readUnit(offset);
+    if (isText(code)) {
+      if (start === -1) start = offset;
+      buffer += String.fromCharCode(code);
+    } else {
+      if (buffer.length >= minLength) found.push({ offset: start, text: buffer });
+      start = -1;
+      buffer = "";
+    }
+  }
+  if (buffer.length >= minLength) found.push({ offset: start, text: buffer });
+}
+
+function decodeXml(text) {
+  return text
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}

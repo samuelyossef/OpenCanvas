@@ -65,6 +65,9 @@ import {
 import { VoiceBars } from "./ui";
 import { CHAT_MODELS, DICTATION, NANO_BANANA_MODELS, PROMPTS, SPRING } from "../config/constants";
 import { cn, extractUrlsFromText, formatFileSize, getFileDescriptor } from "../lib/utils";
+import { ACCEPT_ATTRIBUTE, getAttachmentProblem } from "../lib/fileFormats";
+import { extractFileText } from "../lib/fileExtraction";
+import { toastStore } from "../lib/notifications";
 import { getOpenRouterApiKey } from "../config/apiKey";
 import { getFunctionPrefs, setFunctionPrefs } from "../config/openrouterPrefs";
 import { chatComposerOptions, fetchCatalog } from "../services/openrouterCatalog";
@@ -167,15 +170,34 @@ export const AIComposer = memo(function AIComposer({
     return () => all.forEach((u) => URL.revokeObjectURL(u));
   }, []);
 
-  const addFiles = (e) => {
-    const picked = Array.from(e.target.files || []).map((file) => {
+  const addFiles = async (e) => {
+    const candidates = Array.from(e.target.files || []);
+    e.target.value = "";
+
+    const accepted = [];
+    for (const file of candidates) {
+      // Recusa formato não suportado e arquivo acima do limite antes de mostrar o anexo.
+      const problem = getAttachmentProblem(file);
+      if (problem) {
+        toastStore.add({ text: problem, tone: "error", duration: 6000 });
+        continue;
+      }
       const descriptor = getFileDescriptor(file);
+      if (descriptor.category === "office") {
+        // Planilhas e documentos são lidos agora: arquivo corrompido vira erro na hora, não no envio.
+        try {
+          const { notice } = await extractFileText(file);
+          if (notice) toastStore.add({ text: `${file.name}: ${notice}`, tone: "warning", duration: 8000 });
+        } catch (err) {
+          toastStore.add({ text: `${file.name}: ${err.message}`, tone: "error", duration: 6000 });
+          continue;
+        }
+      }
       const url = descriptor.category === "image" ? URL.createObjectURL(file) : undefined;
       if (url) urls.current.add(url);
-      return { id: nextId.current++, file, url, descriptor };
-    });
-    setFiles((f) => [...f, ...picked]);
-    e.target.value = "";
+      accepted.push({ id: nextId.current++, file, url, descriptor });
+    }
+    if (accepted.length > 0) setFiles((f) => [...f, ...accepted]);
     inputRef.current?.focus();
   };
 
@@ -462,7 +484,7 @@ export const AIComposer = memo(function AIComposer({
             <input
               ref={fileRef}
               type="file"
-              accept=".pdf,.txt,.csv,.tsv,.json,.md,.markdown,.xml,.html,.css,.js,.jsx,.ts,.tsx,.py,.sql,.yaml,.yml,.log,image/*,audio/*"
+              accept={ACCEPT_ATTRIBUTE}
               multiple
               hidden
               onChange={addFiles}
