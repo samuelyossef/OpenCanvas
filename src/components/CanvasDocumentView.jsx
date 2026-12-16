@@ -57,8 +57,8 @@ import {
   Wand2,
   X,
   Bell,
-} from "ui-components";
-import { CanvasComparePanel } from "./CanvasComparePanel";
+} from "lucide-react";
+import CanvasComparePanel from "./CanvasComparePanel";
 
 const CanvasDocumentView = ({
   canvasChatId,
@@ -276,4 +276,5 @@ const CanvasDocumentView = ({
   );
 };
 
+export { CanvasDocumentView };
 export default CanvasDocumentView;
