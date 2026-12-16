@@ -271,6 +271,24 @@ const QUOTA_MESSAGE =
 const openRouterQuotaMessage =
   "Limite do OpenRouter atingido (429). Aguarde um pouco ou escolha outro modelo nas Configurações.";
 
+/** Mensagem clara para erro do OpenRouter: nomeia o modelo que falhou por último e o motivo, sem JSON bruto. */
+export async function openRouterFailureMessage(response) {
+  const model = response.headers?.get?.("x-openrouter-model") || "";
+  const text = await response.text().catch(() => "");
+  let detail = "";
+  try {
+    detail = JSON.parse(text)?.error?.message || "";
+  } catch {
+    /* corpo não é JSON */
+  }
+  const onModel = model ? ` no modelo ${model}` : "";
+  const reason = detail ? `: ${detail}` : ".";
+  if (response.status === 401) return "Chave do OpenRouter recusada (401). Confira a chave em Modelos e roteadores.";
+  if (response.status === 429) return `Limite do OpenRouter atingido (429)${onModel}. Aguarde um pouco ou escolha outro modelo nas Configurações.`;
+  if (response.status === 400) return `O OpenRouter recusou o pedido (400)${onModel}${reason}`;
+  return `OpenRouter respondeu ${response.status}${onModel}${reason}`;
+}
+
 /** Monta uma fonte a partir de um groundingChunk. Retorna null se não houver URL. */
 function buildSource(chunk, index) {
   const uri = chunk?.web?.uri;
@@ -532,8 +550,15 @@ export async function callGeminiTextAPI({
     ...(activeTools.length > 0 ? { tools: activeTools } : {}),
   };
 
+  const routeTrace = [];
   const sendWithRetry = async (payloadToSend, modelName) => {
-    if (useOpenRouter) return openRouterGenerate(payloadToSend, modelName, signal, { fallbacks: chatPrefs.fallbacks, routing: orRouting });
+    if (useOpenRouter) {
+      return openRouterGenerate(payloadToSend, modelName, signal, {
+        fallbacks: chatPrefs.fallbacks,
+        routing: orRouting,
+        onRoute: (label) => routeTrace.push(label),
+      });
+    }
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
       {
@@ -566,7 +591,8 @@ export async function callGeminiTextAPI({
 
   // Fallback do 400: primeiro remove só o thinkingConfig; se persistir, remove também
   // URL Context e Code Execution. O payload aceito é reutilizado no loop de ferramentas.
-  if (!response.ok && response.status === 400) {
+  // Com OpenRouter, o 400 já é tratado no próprio cliente (sem reasoning); repetir aqui refaria a cadeia inteira.
+  if (!useOpenRouter && !response.ok && response.status === 400) {
     const { thinkingConfig: _omitThinking, ...restGenConfig } = basePayload.generationConfig;
     payload = { ...basePayload, generationConfig: restGenConfig };
     response = await sendWithRetry(payload, activeEndpointModel);
@@ -581,7 +607,8 @@ export async function callGeminiTextAPI({
   }
 
   if (!response.ok) {
-    if (response.status === 429) throw new Error(useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE);
+    if (useOpenRouter) throw new Error(await openRouterFailureMessage(response));
+    if (response.status === 429) throw new Error(QUOTA_MESSAGE);
     const errText = await response.text().catch(() => "");
     throw new Error(`Erro na API (${response.status}): ${errText || "Falha ao gerar resposta"}`);
   }
@@ -592,7 +619,7 @@ export async function callGeminiTextAPI({
   let parts = candidate?.content?.parts || [];
   const executedMcpCalls = [];
   const collectedThoughts = [];
-  const agentTrace = [];
+  const agentTrace = routeTrace.map((title) => ({ type: "route", title }));
 
   if (activeSkill) {
     agentTrace.push({

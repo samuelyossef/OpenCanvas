@@ -218,59 +218,129 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
   return compatible;
 }
 
+/** Linha do chat para cada falha elegível: qual modelo falhou, por quê e para onde o app foi. */
+function routeLabel({ modelId, status, nextCandidate }) {
+  const why = Number.isFinite(status) ? String(status) : "falha de rede ou resposta inválida";
+  const next = nextCandidate ? `passou para ${nextCandidate}` : "não há mais modelos na lista";
+  return `Tentou ${modelId} (${why}), ${next}`;
+}
+
+/** Retry-After do OpenRouter, em segundos, limitado a 3 s: pausa curta antes do próximo candidato. */
+const MAX_RETRY_AFTER_MS = 3000;
+const DEFAULT_429_PAUSE_MS = 1000;
+function retryAfterMsFrom(res) {
+  const seconds = Number(res?.headers?.get?.("retry-after"));
+  if (!Number.isFinite(seconds) || seconds <= 0) return res?.status === 429 ? DEFAULT_429_PAUSE_MS : 0;
+  return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
+}
+
+/** Alguns modelos (ex.: Gemma no OpenRouter) recusam o papel `system`: junta a instrução no primeiro turno do usuário. */
+export function mergeSystemIntoUser(body) {
+  const systemTexts = body.messages.filter((m) => m.role === "system").map((m) => String(m.content || ""));
+  if (!systemTexts.length) return body;
+  const rest = body.messages.filter((m) => m.role !== "system");
+  const system = systemTexts.join("\n\n");
+  const firstUser = rest.findIndex((m) => m.role === "user");
+  if (firstUser === -1) return { ...body, messages: [{ role: "user", content: system }, ...rest] };
+  const user = rest[firstUser];
+  const merged = Array.isArray(user.content)
+    ? [{ type: "text", text: system }, ...user.content]
+    : `${system}\n\n${user.content ?? ""}`;
+  const messages = rest.map((m, i) => (i === firstUser ? { ...m, content: merged } : m));
+  return { ...body, messages };
+}
+
+/** Modelos que recusam instrução de sistema, identificados pelo ID. */
+export function rejectsSystemRole(modelId) {
+  return /gemma/i.test(String(modelId || ""));
+}
+
+/** Corpo sem os campos que um 400 costuma recusar: reasoning e require_parameters/max_price. */
+function leanChatBody(body) {
+  const { reasoning: _reasoning, ...rest } = body;
+  if (rest.provider) {
+    const { require_parameters: _rp, max_price: _mp, ...provider } = rest.provider;
+    return { ...rest, provider };
+  }
+  return rest;
+}
+
 /** Mesmo contrato de um fetch do generateContent: devolve um Response no formato Gemini. */
 export async function openRouterGenerate(payload, model, signal, opts = {}) {
   const modelIds = await resolveCompatibleModels(payload, model, opts, signal);
-  let firstRequest = true;
-  const sendChat = async (modelId, fallbacks) => {
-    {
-        const body = toOpenRouterBody(payload, modelId, { ...opts, fallbacks });
-        const res = await fetch(URL_CHAT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
-          body: JSON.stringify(body),
-          signal,
-        });
-        if (!res.ok) {
-          const error = new Error(`OpenRouter respondeu ${res.status}.`);
-          error.status = res.status;
-          error.response = res;
-          throw error;
-        }
-        const json = await res.json();
-        // O OpenRouter também devolve erros com HTTP 200.
-        const responseError = json.error || json.choices?.[0]?.error;
-        if (responseError) {
-          const code = Number(responseError?.code);
-          const status = Number.isInteger(code) && code >= 400 && code < 600 ? code : 502;
-          const error = new Error(`OpenRouter (${status}): ${responseError?.message || "Erro na geração"}`);
-          error.status = status;
-          error.response = Response.json({ error: responseError }, { status });
-          throw error;
-        }
-        return Response.json(fromOpenRouter(json));
+  // Uma requisição por modelo, na ordem da lista: sem `models`, para não haver dupla tentativa
+  // (o provedor não repete os fallbacks que o app já tenta).
+  // Depois de um 400, os pedidos seguintes saem sem os campos que o provedor recusou.
+  let lean = false;
+  // Depois de um 400 que cita instrução/sistema, a instrução vai no turno do usuário.
+  let mergeSystem = false;
+  const sendChat = async (modelId, fallbacks, useLean) => {
+    const fullBody = toOpenRouterBody(payload, modelId, { ...opts, fallbacks });
+    const leaned = useLean ? leanChatBody(fullBody) : fullBody;
+    const body = mergeSystem || rejectsSystemRole(modelId) ? mergeSystemIntoUser(leaned) : leaned;
+    const res = await fetch(URL_CHAT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      let detail = "";
+      try {
+        detail = JSON.parse(text)?.error?.message || "";
+      } catch {
+        /* corpo não é JSON */
+      }
+      const error = new Error(detail ? `OpenRouter (${res.status}): ${detail}` : `OpenRouter respondeu ${res.status}.`);
+      error.status = res.status;
+      error.modelId = modelId;
+      error.retryAfterMs = retryAfterMsFrom(res);
+      error.response = new Response(text, { status: res.status, headers: { "Content-Type": "application/json" } });
+      throw error;
     }
+    const json = await res.json();
+    // O OpenRouter também devolve erros com HTTP 200.
+    const responseError = json.error || json.choices?.[0]?.error;
+    if (responseError) {
+      const code = Number(responseError?.code);
+      const status = Number.isInteger(code) && code >= 400 && code < 600 ? code : 502;
+      const error = new Error(`OpenRouter (${status}): ${responseError?.message || "Erro na geração"}`);
+      error.status = status;
+      error.modelId = modelId;
+      error.retryAfterMs = 0;
+      error.response = Response.json({ error: responseError }, { status });
+      throw error;
+    }
+    return Response.json(fromOpenRouter(json));
   };
   try {
     const { result } = await runWithModelFallback({
       modelIds,
       signal,
+      onAttempt: (event) => opts.onRoute?.(routeLabel(event)),
       request: async (modelId) => {
-        const useModelsArray = firstRequest;
-        firstRequest = false;
         try {
-          return await sendChat(modelId, useModelsArray ? modelIds.slice(1) : []);
+          return await sendChat(modelId, [], lean);
         } catch (error) {
-          // 400 numa requisição com `models`: o problema pode ser a forma do corpo, não o modelo.
-          // Tenta o mesmo modelo sozinho antes de desistir dele ou passar ao próximo.
-          if (!useModelsArray || error?.status !== 400 || modelIds.length < 2) throw error;
-          return sendChat(modelId, []);
+          if (error?.status !== 400) throw error;
+          // 400 pode vir da forma do corpo (models, reasoning, require_parameters). Repete o mesmo
+          // modelo uma vez sem esses campos; se ainda falhar, o runner avança para o próximo.
+          lean = true;
+          if (/instruc|system|developer|sistema/i.test(error.message || "")) mergeSystem = true;
+          return sendChat(modelId, [], true);
         }
       },
     });
     return result;
   } catch (error) {
-    if (error.response) return error.response;
+    if (error.response) {
+      // O modelo que falhou por último vai no cabeçalho, para a mensagem dizer qual foi.
+      const text = await error.response.text().catch(() => "");
+      const headers = { "Content-Type": "application/json" };
+      if (error.modelId) headers["x-openrouter-model"] = error.modelId;
+      return new Response(text, { status: error.response.status, headers });
+    }
     throw error;
   }
 }

@@ -69,6 +69,22 @@ export function isRetryableStatus(status) {
   return RETRYABLE_STATUS.has(status) || (status >= 500 && status < 600);
 }
 
+function delay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        const abort = new Error("A requisição foi cancelada.");
+        abort.name = "AbortError";
+        reject(abort);
+      },
+      { once: true },
+    );
+  });
+}
+
 function isAbortError(err) {
   return err?.name === "AbortError" || err?.code === 20 || err?.code === "ABORT_ERR";
 }
@@ -82,14 +98,15 @@ function isAbortError(err) {
  *   `request` e `attempts` lista os candidatos efetivamente chamados (incompatíveis ficam de fora).
  * - Se nenhum candidato funcionar, lança o último erro. Sem candidato utilizável, lança erro próprio.
  */
-export async function runWithModelFallback({ modelIds, request, isCompatible, signal } = {}) {
+export async function runWithModelFallback({ modelIds, request, isCompatible, signal, onAttempt } = {}) {
   if (typeof request !== "function") {
     throw new TypeError("runWithModelFallback: `request` é obrigatório.");
   }
   const candidates = [...new Set((Array.isArray(modelIds) ? modelIds : []).filter((id) => typeof id === "string" && id))];
   const attempts = [];
   let lastError = null;
-  for (const modelId of candidates) {
+  for (let i = 0; i < candidates.length; i++) {
+    const modelId = candidates[i];
     if (isCompatible && !isCompatible(modelId)) continue;
     if (signal?.aborted) {
       const abort = new Error("A requisição foi cancelada.");
@@ -104,8 +121,13 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
       if (isAbortError(err)) throw err;
       const status = err?.status;
       if (status === 401) throw err;
-      if (isRetryableStatus(status)) {
+      // Sem resposta HTTP (queda de rede, JSON inválido) também passa ao próximo modelo.
+      if (!Number.isFinite(status) || isRetryableStatus(status)) {
         lastError = err;
+        // Cada falha elegível é reportada, com o próximo candidato, para o chat mostrar a ordem.
+        onAttempt?.({ modelId, status, message: err?.message || "", nextCandidate: candidates[i + 1] ?? null });
+        // Limite de taxa com Retry-After curto: espera antes do próximo candidato.
+        if (err?.retryAfterMs > 0) await delay(err.retryAfterMs, signal);
         continue;
       }
       throw err;

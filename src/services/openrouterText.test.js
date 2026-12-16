@@ -30,7 +30,7 @@ const {
   openRouterDecisions,
   pcmToWav,
 } = await import("./openrouter.js");
-const { callGeminiTextAPI, callGeminiStructuredCanvasAction } = await import("./gemini.js");
+const { callGeminiTextAPI, callGeminiStructuredCanvasAction, openRouterFailureMessage } = await import("./gemini.js");
 
 const textPayload = () => ({
   contents: [{ role: "user", parts: [{ text: "Olá" }] }],
@@ -334,7 +334,8 @@ test("filtro de imagem remove principal e fallbacks sem modalidade image antes d
 
   assert.equal(chatCalls().length, 1);
   assert.equal(chatCalls()[0].body.model, "image-ready");
-  assert.deepEqual(chatCalls()[0].body.models, ["image-ready", "image-fallback"]);
+  assert.equal(chatCalls()[0].body.model, "image-ready");
+  assert.equal(chatCalls()[0].body.models, undefined);
   assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "image_url");
 });
 
@@ -351,7 +352,8 @@ test("PDF exige modalidade file, document ou pdf e não vai a modelo só com ima
     ],
   });
 
-  assert.deepEqual(chatCalls()[0].body.models, ["document-ready", "file-ready"]);
+  assert.equal(chatCalls()[0].body.model, "document-ready");
+  assert.equal(chatCalls()[0].body.models, undefined);
   assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "file");
 });
 
@@ -457,7 +459,8 @@ test("Chat usa prefs chat e substitui o label pelo modelo efetivo da resposta", 
 
   assert.equal(calls.length, 1);
   assert.equal(chatCalls()[0].body.model, "acme/chat");
-  assert.deepEqual(chatCalls()[0].body.models, ["acme/chat", "acme/chat-multimodal"]);
+  assert.equal(chatCalls()[0].body.model, "acme/chat");
+  assert.equal(chatCalls()[0].body.models, undefined);
   assert.match(steps[0].label, /OpenRouter · acme\/chat/);
   assert.match(result.resolvedLabel, /^OpenRouter · acme\/served-model/);
   assert.doesNotMatch(result.resolvedLabel, /reserva|acme\/chat-multimodal/);
@@ -486,7 +489,8 @@ test("Canvas usa o catálogo all, filtra structured_outputs e reutiliza seu cach
   assert.equal(chatCalls().length, 2);
   for (const call of chatCalls()) {
     assert.equal(call.body.model, "acme/canvas");
-    assert.deepEqual(call.body.models, ["acme/canvas", "acme/canvas-fallback"]);
+    assert.equal(call.body.model, "acme/canvas");
+  assert.equal(call.body.models, undefined);
     assert.equal(call.body.response_format.type, "json_schema");
   }
 });
@@ -533,7 +537,8 @@ test("Chat com anexo e MCP filtra principal e fallbacks antes de enviar a refer�
 
   assert.equal(chatCalls().length, 1);
   assert.equal(chatCalls()[0].body.model, "acme/chat");
-  assert.deepEqual(chatCalls()[0].body.models, ["acme/chat", "acme/chat-multimodal"]);
+  assert.equal(chatCalls()[0].body.model, "acme/chat");
+  assert.equal(chatCalls()[0].body.models, undefined);
   assert.ok(chatCalls()[0].body.tools.some((tool) => tool.type === "function"));
   assert.ok(
     chatCalls()[0].body.messages.some((message) =>
@@ -559,7 +564,8 @@ for (const status of [400, 429, 503]) {
 
     assert.equal(response.status, 200);
     assert.equal(data.candidates[0].content.parts[0].text, "recuperado");
-    assert.deepEqual(chatCalls()[0].body.models, ["principal", "fallback"]);
+    assert.equal(chatCalls()[0].body.model, "principal");
+  assert.equal(chatCalls()[0].body.models, undefined);
     if (status === 400) {
       // 400 com `models` repete o principal sozinho antes de seguir ao fallback.
       assert.equal(chatCalls().length, 3);
@@ -574,10 +580,14 @@ for (const status of [400, 429, 503]) {
   });
 }
 
-test("400 que some ao enviar o principal sozinho não passa para o fallback", async () => {
+test("400 que some ao repetir o principal sem reasoning não passa para o fallback", async () => {
   configure({ openRouterKey: "sk-test" });
+  let first = true;
   installFetch((call) => {
-    if (call.body.models) return jsonResponse({ error: { code: 400, message: "forma do corpo" } });
+    if (first) {
+      first = false;
+      return jsonResponse({ error: { code: 400, message: "forma do corpo" } });
+    }
     return jsonResponse(openRouterResponse("principal ok", "principal"));
   });
 
@@ -654,5 +664,154 @@ test("cancelamento não gera nova tentativa no cliente", async () => {
     () => openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["fallback"] }),
     (error) => error === abort,
   );
+  assert.equal(chatCalls().length, 1);
+});
+
+test("400 com reasoning repete o mesmo modelo sem reasoning nem require_parameters", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.reasoning) return jsonResponse({ error: { message: "reasoning não suportado" } }, 400);
+    return jsonResponse(openRouterResponse("sem reasoning", "principal"));
+  });
+  const payload = { ...textPayload(), generationConfig: { thinkingConfig: { thinkingLevel: "HIGH" } } };
+
+  const response = await openRouterGenerate(payload, "principal", undefined, {
+    routing: { ...DEFAULT_ROUTING_FOR_TEST, requireParameters: true },
+  });
+  const data = await response.json();
+
+  assert.equal(data.candidates[0].content.parts[0].text, "sem reasoning");
+  assert.equal(chatCalls().length, 2);
+  assert.equal(chatCalls()[0].body.reasoning.effort, "high");
+  assert.equal(chatCalls()[1].body.reasoning, undefined);
+  assert.equal(chatCalls()[1].body.provider?.require_parameters, undefined);
+});
+
+test("429 final leva o último modelo no cabeçalho e a mensagem o nomeia", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }, 429));
+
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["fallback"] });
+
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("x-openrouter-model"), "fallback");
+  assert.match(await openRouterFailureMessage(response), /429\)? ?no modelo fallback|modelo fallback/);
+});
+
+test("Retry-After curto espera antes do próximo candidato", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "principal") {
+      return new Response(JSON.stringify({ error: { message: "limite" } }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "retry-after": "1" },
+      });
+    }
+    return jsonResponse(openRouterResponse("ok", "fallback"));
+  });
+  const started = Date.now();
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["fallback"] });
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "ok");
+  assert.ok(Date.now() - started >= 900, "deveria esperar cerca de 1 s");
+});
+
+const DEFAULT_ROUTING_FOR_TEST = { sort: null, partition: "model", order: [], only: [], ignore: [], allowFallbacks: true, requireParameters: false, dataCollection: "allow", zdr: false, maxPrice: { prompt: "", completion: "", image: "", request: "" } };
+
+const systemPayload = () => ({ ...textPayload(), systemInstruction: { parts: [{ text: "REGRAS DO SISTEMA" }] } });
+
+test("Gemma (:free) recebe a instrução de sistema no turno do usuário, sem papel system", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.messages.some((m) => m.role === "system")) {
+      return jsonResponse({ error: { message: "Developer instruction is not enabled for models/gemma" } }, 400);
+    }
+    return jsonResponse(openRouterResponse("ok gemma", "google/gemma-4-26b-a4b-it:free"));
+  });
+
+  const response = await openRouterGenerate(systemPayload(), "google/gemma-4-26b-a4b-it:free", undefined, {});
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "ok gemma");
+  assert.equal(chatCalls().length, 1);
+  const user = chatCalls()[0].body.messages.find((m) => m.role === "user");
+  assert.match(JSON.stringify(user.content), /REGRAS DO SISTEMA/);
+});
+
+test("400 que cita instrução de sistema repete sem papel system e com o texto no usuário", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.messages.some((m) => m.role === "system")) {
+      return jsonResponse({ error: { message: "Developer instruction is not enabled for this model" } }, 400);
+    }
+    return jsonResponse(openRouterResponse("ok sem system", "acme/modelo"));
+  });
+
+  const response = await openRouterGenerate(systemPayload(), "acme/modelo", undefined, {});
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "ok sem system");
+  assert.equal(chatCalls().length, 2);
+  assert.equal(chatCalls()[1].body.messages.some((m) => m.role === "system"), false);
+  assert.match(JSON.stringify(chatCalls()[1].body.messages.find((m) => m.role === "user").content), /REGRAS DO SISTEMA/);
+});
+
+test("lista [principal, f1, f2]: 429 e 503 passam pela ordem, cada tentativa aparece no trace e não há dupla tentativa", async () => {
+  configure({ openRouterKey: "sk-test" });
+  const status = { principal: 429, f1: 503, f2: 200 };
+  installFetch((call) => {
+    const code = status[call.body.model];
+    if (code === 200) return jsonResponse(openRouterResponse("de f2", "f2"));
+    return jsonResponse({ error: { code, message: `falha ${code}` } });
+  });
+  const routes = [];
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["f1", "f2"],
+    onRoute: (label) => routes.push(label),
+  });
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "de f2");
+  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1", "f2"]);
+  assert.ok(chatCalls().every((c) => c.body.models === undefined), "nenhuma requisição usa o campo models");
+  assert.equal(routes.length, 2);
+  assert.match(routes[0], /Tentou principal \(429\), passou para f1/);
+  assert.match(routes[1], /Tentou f1 \(503\), passou para f2/);
+});
+
+test("com todos falhando, o app tenta cada modelo uma vez e para na lista", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }));
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1", "f2"] });
+  assert.equal(response.status, 429);
+  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1", "f2"]);
+  assert.equal(response.headers.get("x-openrouter-model"), "f2");
+});
+
+test("queda de rede no principal passa para o próximo modelo e aparece no trace", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "principal") throw new TypeError("Failed to fetch");
+    return jsonResponse(openRouterResponse("de f1", "f1"));
+  });
+  const routes = [];
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["f1"],
+    onRoute: (label) => routes.push(label),
+  });
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "de f1");
+  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1"]);
+  assert.match(routes[0], /Tentou principal \(falha de rede ou resposta inválida\), passou para f1/);
+});
+
+test("resposta que não é JSON passa para o próximo modelo", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "principal") return new Response("<html>gateway</html>", { status: 200 });
+    return jsonResponse(openRouterResponse("de f1", "f1"));
+  });
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1"] });
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "de f1");
+  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1"]);
+});
+
+test("401 continua interrompendo e não tenta o próximo modelo", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse({ error: { message: "unauthorized" } }, 401));
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1"] });
+  assert.equal(response.status, 401);
   assert.equal(chatCalls().length, 1);
 });
