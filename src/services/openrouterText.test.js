@@ -1,0 +1,543 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const PREFS_KEY = "espaco-branco:openrouter-prefs";
+const OR_KEY = "espaco-branco:openrouter-api-key";
+const storage = new Map();
+
+globalThis.window = {
+  localStorage: {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: (key) => storage.delete(key),
+  },
+};
+
+globalThis.FileReader = class {
+  async readAsDataURL(file) {
+    const bytes = await file.arrayBuffer();
+    this.result = `data:${file.type};base64,${Buffer.from(bytes).toString("base64")}`;
+    this.onload();
+  }
+};
+
+const {
+  toOpenRouterBody,
+  fromOpenRouter,
+  openRouterGenerate,
+  openRouterImage,
+  openRouterSpeech,
+  openRouterDecisions,
+  pcmToWav,
+} = await import("./openrouter.js");
+const { callGeminiTextAPI, callGeminiStructuredCanvasAction } = await import("./gemini.js");
+
+const textPayload = () => ({
+  contents: [{ role: "user", parts: [{ text: "Olá" }] }],
+});
+
+const attachmentPayload = (mimeType) => ({
+  contents: [
+    {
+      role: "user",
+      parts: [
+        { inlineData: { mimeType, data: "Zml4dHVyZQ==" } },
+        { text: "Analise o anexo" },
+      ],
+    },
+  ],
+});
+
+const mcpPayload = () => ({
+  ...attachmentPayload("image/png"),
+  tools: [
+    {
+      functionDeclarations: [
+        {
+          name: "read_doc",
+          description: "Lê um documento",
+          parameters: { type: "OBJECT", properties: {} },
+        },
+      ],
+    },
+  ],
+});
+
+const catalogModel = (id, { inputs = ["text"], outputs = ["text"], params = [] } = {}) => ({
+  id,
+  name: id,
+  description: id,
+  contextLength: 128000,
+  inputModalities: inputs,
+  outputModalities: outputs,
+  supportedParameters: params,
+  pricing: {},
+  speech: null,
+});
+
+const rawCatalogModel = (id, { inputs = ["text"], outputs = ["text"], params = [] } = {}) => ({
+  id,
+  name: id,
+  description: id,
+  context_length: 128000,
+  architecture: { input_modalities: inputs, output_modalities: outputs },
+  supported_parameters: params,
+  pricing: { prompt: "0.000001", completion: "0.000002" },
+});
+
+const integrationCatalog = [
+  rawCatalogModel("acme/chat", {
+    inputs: ["text", "image", "file", "audio"],
+    params: ["tools", "structured_outputs"],
+  }),
+  rawCatalogModel("acme/chat-text"),
+  rawCatalogModel("acme/chat-multimodal", {
+    inputs: ["text", "image", "document", "audio"],
+    params: ["tools"],
+  }),
+  rawCatalogModel("acme/canvas", { params: ["structured_outputs"] }),
+  rawCatalogModel("acme/canvas-no-schema"),
+  rawCatalogModel("acme/canvas-fallback", { params: ["structured_outputs"] }),
+];
+
+let calls;
+
+function jsonResponse(value, status = 200) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function openRouterResponse(text = "resposta", model = "acme/effective") {
+  return {
+    id: "gen-test",
+    provider: "acme",
+    model,
+    choices: [
+      {
+        index: 0,
+        finish_reason: "stop",
+        message: { role: "assistant", content: text },
+      },
+    ],
+  };
+}
+
+function geminiResponse(text = "resposta") {
+  return { candidates: [{ content: { parts: [{ text }] } }] };
+}
+
+function installFetch(handler) {
+  globalThis.fetch = async (url, options = {}) => {
+    const call = {
+      url: String(url),
+      options,
+      body: options.body ? JSON.parse(options.body) : null,
+    };
+    calls.push(call);
+    return handler(call);
+  };
+}
+
+function configure({ openRouterKey = "", chat, canvas, routing } = {}) {
+  storage.clear();
+  storage.set("espaco-branco:gemini-api-key", "gemini-test");
+  if (openRouterKey) storage.set(OR_KEY, openRouterKey);
+  storage.set(
+    PREFS_KEY,
+    JSON.stringify({
+      functions: {
+        chat: chat || { model: "openrouter/auto", fallbacks: [] },
+        canvas: canvas || { model: "openrouter/auto", fallbacks: [] },
+      },
+      routing,
+    }),
+  );
+}
+
+const chatCalls = () => calls.filter((call) => call.url.endsWith("/chat/completions"));
+
+test.beforeEach(() => {
+  calls = [];
+  configure();
+  installFetch(() => {
+    throw new Error("fetch inesperado");
+  });
+});
+
+test("mantém os exports de texto, imagem, voz e Decisions consumidos pelo Gemini", () => {
+  for (const fn of [
+    toOpenRouterBody,
+    fromOpenRouter,
+    openRouterGenerate,
+    openRouterImage,
+    openRouterSpeech,
+    openRouterDecisions,
+    pcmToWav,
+  ]) {
+    assert.equal(typeof fn, "function");
+  }
+});
+
+test("monta model/models sem duplicatas e com no máximo três fallbacks", () => {
+  const withoutFallbacks = toOpenRouterBody(textPayload(), "principal");
+  assert.equal(withoutFallbacks.model, "principal");
+  assert.equal(withoutFallbacks.models, undefined);
+
+  const body = toOpenRouterBody(textPayload(), "principal", {
+    fallbacks: ["principal", "fallback-1", "fallback-1", "fallback-2", "fallback-3", "fallback-4"],
+  });
+  assert.equal(body.model, "principal");
+  assert.deepEqual(body.models, ["principal", "fallback-1", "fallback-2", "fallback-3"]);
+});
+
+test("provider segue o roteamento e order suprime sort no Chat Completions", () => {
+  const body = toOpenRouterBody(textPayload(), "principal", {
+    fallbacks: ["fallback"],
+    routing: {
+      sort: "price",
+      partition: "none",
+      order: ["openai", "azure"],
+      only: ["openai"],
+      ignore: ["azure"],
+      allowFallbacks: false,
+      requireParameters: true,
+      dataCollection: "deny",
+      zdr: true,
+      maxPrice: { prompt: "0.5", completion: "1.5", image: "", request: "2" },
+    },
+  });
+  assert.deepEqual(body.provider, {
+    order: ["openai", "azure"],
+    only: ["openai"],
+    ignore: ["azure"],
+    allow_fallbacks: false,
+    require_parameters: true,
+    data_collection: "deny",
+    zdr: true,
+    max_price: { prompt: 0.5, completion: 1.5, request: 2 },
+  });
+  assert.equal(body.provider.sort, undefined);
+});
+
+test("google_search vira uma única server tool Exa e permanece junto das funções MCP", () => {
+  const body = toOpenRouterBody(
+    {
+      ...textPayload(),
+      tools: [
+        {
+          functionDeclarations: [
+            { name: "read_doc", description: "Lê documento", parameters: { type: "OBJECT" } },
+          ],
+        },
+        { google_search: {} },
+        { google_search: {} },
+      ],
+    },
+    "principal",
+  );
+
+  assert.deepEqual(body.tools, [
+    {
+      type: "function",
+      function: { name: "read_doc", description: "Lê documento", parameters: { type: "object" } },
+    },
+    {
+      type: "openrouter:web_search",
+      parameters: { engine: "exa", max_uses: 3, max_results: 5 },
+    },
+  ]);
+  assert.equal(body.plugins, undefined);
+});
+
+test("fromOpenRouter preserva modelo efetivo, function calls e citações no contrato Gemini", () => {
+  const message = {
+    role: "assistant",
+    content: "Olá mundo",
+    reasoning: "pensamento",
+    tool_calls: [
+      { id: "call-1", type: "function", function: { name: "read_doc", arguments: '{"id":7}' } },
+    ],
+    annotations: [
+      { type: "url_citation", url_citation: { url: "https://example.com/fonte", title: "Fonte", end_index: 3 } },
+    ],
+  };
+  const result = fromOpenRouter({ model: "acme/effective", choices: [{ message }] });
+
+  assert.equal(result.model, "acme/effective");
+  const parts = result.candidates[0].content.parts;
+  assert.deepEqual(parts[0], { thought: true, text: "pensamento", openrouterMessage: message });
+  assert.deepEqual(parts[2], { functionCall: { name: "read_doc", args: { id: 7 } } });
+  assert.deepEqual(result.candidates[0].groundingMetadata, {
+    groundingChunks: [{ web: { uri: "https://example.com/fonte", title: "Fonte" } }],
+    groundingSupports: [{ segment: { endIndex: 4 }, groundingChunkIndices: [0] }],
+  });
+});
+
+test("sem catálogo para anexo especial usa só o principal e avisa compatibilidade não confirmada", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.url.includes("/models?")) return jsonResponse({}, 503);
+    return jsonResponse(openRouterResponse());
+  });
+  const steps = [];
+
+  const response = await openRouterGenerate(attachmentPayload("image/png"), "principal", undefined, {
+    fallbacks: ["fallback-1", "fallback-2"],
+    onAgentStep: (step) => steps.push(step),
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/models?output_modalities=text");
+  assert.equal(calls[0].options.headers.Authorization, "Bearer sk-test");
+  assert.equal(chatCalls().length, 1);
+  assert.equal(chatCalls()[0].body.model, "principal");
+  assert.equal(chatCalls()[0].body.models, undefined);
+  assert.ok(steps.some((step) => /compatibilidade não confirmada/i.test(step.label)));
+});
+
+test("filtro de imagem remove principal e fallbacks sem modalidade image antes do POST", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(openRouterResponse()));
+
+  await openRouterGenerate(attachmentPayload("image/png"), "text-only", undefined, {
+    fallbacks: ["image-ready", "text-fallback", "image-fallback"],
+    catalog: [
+      catalogModel("text-only"),
+      catalogModel("image-ready", { inputs: ["text", "image"] }),
+      catalogModel("text-fallback"),
+      catalogModel("image-fallback", { inputs: ["text", "image"] }),
+    ],
+  });
+
+  assert.equal(chatCalls().length, 1);
+  assert.equal(chatCalls()[0].body.model, "image-ready");
+  assert.deepEqual(chatCalls()[0].body.models, ["image-ready", "image-fallback"]);
+  assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "image_url");
+});
+
+test("PDF exige modalidade file, document ou pdf e não vai a modelo só com imagem", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(openRouterResponse()));
+
+  await openRouterGenerate(attachmentPayload("application/pdf"), "image-only", undefined, {
+    fallbacks: ["document-ready", "file-ready"],
+    catalog: [
+      catalogModel("image-only", { inputs: ["text", "image"] }),
+      catalogModel("document-ready", { inputs: ["text", "document"] }),
+      catalogModel("file-ready", { inputs: ["text", "file"] }),
+    ],
+  });
+
+  assert.deepEqual(chatCalls()[0].body.models, ["document-ready", "file-ready"]);
+  assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "file");
+});
+
+test("áudio exige modalidade audio antes de enviar input_audio", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(openRouterResponse()));
+
+  await openRouterGenerate(attachmentPayload("audio/mpeg"), "text-only", undefined, {
+    fallbacks: ["audio-ready", "image-ready"],
+    catalog: [
+      catalogModel("text-only"),
+      catalogModel("audio-ready", { inputs: ["text", "audio"] }),
+      catalogModel("image-ready", { inputs: ["text", "image"] }),
+    ],
+  });
+
+  assert.equal(chatCalls()[0].body.model, "audio-ready");
+  assert.equal(chatCalls()[0].body.models, undefined);
+  assert.deepEqual(chatCalls()[0].body.messages.at(-1).content[0], {
+    type: "input_audio",
+    input_audio: { data: "Zml4dHVyZQ==", format: "mp3" },
+  });
+});
+
+test("sem nenhum modelo compatível não envia anexo a um candidato incompatível", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(openRouterResponse()));
+
+  await assert.rejects(
+    () =>
+      openRouterGenerate(attachmentPayload("image/png"), "text-only", undefined, {
+        fallbacks: ["also-text"],
+        catalog: [catalogModel("text-only"), catalogModel("also-text")],
+      }),
+    /compatível/i,
+  );
+  assert.equal(chatCalls().length, 0);
+});
+
+test("Gemini sem chave OpenRouter mantém URLs, corpo e fallback do chat", async () => {
+  configure();
+  let attempt = 0;
+  installFetch(() => {
+    attempt += 1;
+    return attempt === 1 ? jsonResponse({ error: "indisponível" }, 403) : jsonResponse(geminiResponse("via Gemini"));
+  });
+
+  const result = await callGeminiTextAPI({ prompt: "Olá", modelChoice: "Flash" });
+
+  assert.equal(result.text, "via Gemini");
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent",
+    ],
+  );
+  assert.equal(calls[0].body.model, undefined);
+  assert.equal(calls[0].body.models, undefined);
+  assert.equal(calls[0].body.provider, undefined);
+  assert.equal(calls[0].body.contents.at(-1).parts[0].text, "Olá");
+});
+
+test("Gemini sem chave OpenRouter mantém fallback e schema do Canvas", async () => {
+  configure();
+  let attempt = 0;
+  installFetch(() => {
+    attempt += 1;
+    return attempt === 1
+      ? jsonResponse({ error: "indisponível" }, 404)
+      : jsonResponse(geminiResponse('{"title":"T","content":"C","summaryOfChanges":"S"}'));
+  });
+
+  const result = await callGeminiStructuredCanvasAction({ title: "A", content: "B", actionInstruction: "Revise" });
+
+  assert.deepEqual(result, { title: "T", content: "C", summaryOfChanges: "S" });
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent",
+    ],
+  );
+  assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
+  assert.equal(calls[0].body.generationConfig.responseSchema.type, "OBJECT");
+  assert.equal(calls[0].body.provider, undefined);
+});
+
+test("Chat usa prefs chat e substitui o label pelo modelo efetivo da resposta", async () => {
+  configure({
+    openRouterKey: "sk-test",
+    chat: { model: "acme/chat", fallbacks: ["acme/chat-multimodal"] },
+    canvas: { model: "acme/canvas", fallbacks: [] },
+  });
+  installFetch(() => jsonResponse(openRouterResponse("via OpenRouter", "acme/served-model")));
+  const steps = [];
+
+  const result = await callGeminiTextAPI({
+    prompt: "Olá",
+    modelChoice: "Flash",
+    onAgentStep: (step) => steps.push(step),
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(chatCalls()[0].body.model, "acme/chat");
+  assert.deepEqual(chatCalls()[0].body.models, ["acme/chat", "acme/chat-multimodal"]);
+  assert.match(steps[0].label, /OpenRouter · acme\/chat/);
+  assert.match(result.resolvedLabel, /^OpenRouter · acme\/served-model/);
+  assert.doesNotMatch(result.resolvedLabel, /reserva|acme\/chat-multimodal/);
+  assert.ok(steps.slice(1).some((step) => /OpenRouter · acme\/served-model/.test(step.label)));
+});
+
+test("Canvas usa prefs canvas e envia apenas modelos com texto e structured_outputs", async () => {
+  configure({
+    openRouterKey: "sk-test",
+    chat: { model: "acme/chat", fallbacks: [] },
+    canvas: { model: "acme/canvas", fallbacks: ["acme/canvas-no-schema", "acme/canvas-fallback"] },
+  });
+  installFetch((call) => {
+    if (call.url.includes("/models?")) return jsonResponse({ data: integrationCatalog });
+    return jsonResponse(openRouterResponse('{"title":"T","content":"C","summaryOfChanges":"S"}', "acme/canvas-effective"));
+  });
+
+  const result = await callGeminiStructuredCanvasAction({ title: "A", content: "B", actionInstruction: "Revise" });
+
+  assert.deepEqual(result, { title: "T", content: "C", summaryOfChanges: "S" });
+  assert.equal(calls[0].url, "https://openrouter.ai/api/v1/models?output_modalities=text");
+  assert.equal(chatCalls().length, 1);
+  assert.equal(chatCalls()[0].body.model, "acme/canvas");
+  assert.deepEqual(chatCalls()[0].body.models, ["acme/canvas", "acme/canvas-fallback"]);
+  assert.equal(chatCalls()[0].body.response_format.type, "json_schema");
+});
+
+test("modelo Canvas salvo ausente do catálogo falha antes de qualquer POST", async () => {
+  configure({
+    openRouterKey: "sk-test",
+    canvas: { model: "acme/missing", fallbacks: ["acme/canvas-fallback"] },
+  });
+  installFetch((call) => {
+    if (call.url.includes("/models?")) return jsonResponse({ data: integrationCatalog });
+    return jsonResponse(openRouterResponse());
+  });
+
+  await assert.rejects(
+    () => callGeminiStructuredCanvasAction({ title: "A", content: "B", actionInstruction: "Revise" }),
+    /acme\/missing.*catálogo|catálogo.*acme\/missing/i,
+  );
+  assert.equal(chatCalls().length, 0);
+});
+
+test("Chat com anexo e MCP filtra principal e fallbacks antes de enviar a referência", async () => {
+  configure({
+    openRouterKey: "sk-test",
+    chat: { model: "acme/chat-text", fallbacks: ["acme/chat", "acme/chat-multimodal"] },
+  });
+  installFetch((call) => {
+    if (call.url.includes("/models?")) return jsonResponse({ data: integrationCatalog });
+    return jsonResponse(openRouterResponse("analisado", "acme/served-multimodal"));
+  });
+  const file = {
+    name: "imagem.png",
+    size: 8,
+    type: "image/png",
+    arrayBuffer: async () => new TextEncoder().encode("fixture").buffer,
+  };
+
+  await callGeminiTextAPI({
+    prompt: "Leia a imagem",
+    files: [file],
+    mcpEnabledApps: { geminiDocs: true },
+    onAgentStep: () => {},
+  });
+
+  assert.equal(chatCalls().length, 1);
+  assert.equal(chatCalls()[0].body.model, "acme/chat");
+  assert.deepEqual(chatCalls()[0].body.models, ["acme/chat", "acme/chat-multimodal"]);
+  assert.ok(chatCalls()[0].body.tools.some((tool) => tool.type === "function"));
+  assert.ok(
+    chatCalls()[0].body.messages.some((message) =>
+      Array.isArray(message.content) && message.content.some((part) => part.type === "image_url"),
+    ),
+  );
+});
+
+test("401 não gera nova tentativa no cliente", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse({ error: { message: "unauthorized" } }, 401));
+
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["fallback"],
+  });
+
+  assert.equal(response.status, 401);
+  assert.equal(chatCalls().length, 1);
+});
+
+test("cancelamento não gera nova tentativa no cliente", async () => {
+  configure({ openRouterKey: "sk-test" });
+  const abort = new Error("cancelado");
+  abort.name = "AbortError";
+  installFetch(() => {
+    throw abort;
+  });
+
+  await assert.rejects(
+    () => openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["fallback"] }),
+    (error) => error === abort,
+  );
+  assert.equal(chatCalls().length, 1);
+});

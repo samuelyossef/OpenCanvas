@@ -62,14 +62,14 @@ import {
   CheckCheck,
 } from "lucide-react";
 
-import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants";
-import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey";
-import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs";
-import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter";
-import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions";
-import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog";
-import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp";
+import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants.js";
+import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
+import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
+import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
+import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions.js";
+import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog.js";
+import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -341,7 +341,14 @@ export async function callGeminiTextAPI({
   const orRouting = getOpenRouterPrefs().routing;
   const apiModel = useOpenRouter ? chatPrefs.model : selected.apiModel;
   const fallbackApiModel = useOpenRouter ? null : selected.fallbackApiModel;
-  const resolvedLabel = useOpenRouter ? `OpenRouter · ${apiModel}` : selected.resolvedLabel;
+  let resolvedLabel = useOpenRouter ? `OpenRouter · ${apiModel}` : selected.resolvedLabel;
+  let reportedEffectiveModel = null;
+  const applyEffectiveModel = (data) => {
+    if (!useOpenRouter || !data?.model || data.model === reportedEffectiveModel) return;
+    reportedEffectiveModel = data.model;
+    resolvedLabel = `OpenRouter · ${data.model}`;
+    onAgentStep?.({ type: "route", label: `Modelo utilizado: ${resolvedLabel}` });
+  };
 
   onAgentStep?.({
     type: "route",
@@ -499,7 +506,13 @@ export async function callGeminiTextAPI({
   };
 
   const sendWithRetry = async (payloadToSend, modelName) => {
-    if (useOpenRouter) return openRouterGenerate(payloadToSend, modelName, signal, { fallbacks: chatPrefs.fallbacks, routing: orRouting });
+    if (useOpenRouter) {
+      return openRouterGenerate(payloadToSend, modelName, signal, {
+        fallbacks: chatPrefs.fallbacks,
+        routing: orRouting,
+        onAgentStep,
+      });
+    }
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
       {
@@ -553,6 +566,7 @@ export async function callGeminiTextAPI({
   }
 
   let data = await response.json();
+  applyEffectiveModel(data);
   let candidate = data?.candidates?.[0];
   let parts = candidate?.content?.parts || [];
   const executedMcpCalls = [];
@@ -644,6 +658,7 @@ export async function callGeminiTextAPI({
     const followUpRes = await sendWithRetry({ ...payload, contents }, activeEndpointModel);
     if (!followUpRes.ok) break;
     data = await followUpRes.json();
+    applyEffectiveModel(data);
     candidate = data?.candidates?.[0];
     parts = candidate?.content?.parts || [];
     extractThoughtsFromParts(parts);
