@@ -220,8 +220,9 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
 
 /** Linha do chat para cada falha elegível: qual modelo falhou, por quê e para onde o app foi. */
 function routeLabel({ modelId, status, nextCandidate }) {
+  const why = Number.isFinite(status) ? String(status) : "falha de rede ou resposta inválida";
   const next = nextCandidate ? `passou para ${nextCandidate}` : "não há mais modelos na lista";
-  return `Tentou ${modelId} (${status}), ${next}`;
+  return `Tentou ${modelId} (${why}), ${next}`;
 }
 
 /** Retry-After do OpenRouter, em segundos, limitado a 3 s: pausa curta antes do próximo candidato. */

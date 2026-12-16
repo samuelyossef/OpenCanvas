@@ -121,7 +121,8 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
       if (isAbortError(err)) throw err;
       const status = err?.status;
       if (status === 401) throw err;
-      if (isRetryableStatus(status)) {
+      // Sem resposta HTTP (queda de rede, JSON inválido) também passa ao próximo modelo.
+      if (!Number.isFinite(status) || isRetryableStatus(status)) {
         lastError = err;
         // Cada falha elegível é reportada, com o próximo candidato, para o chat mostrar a ordem.
         onAttempt?.({ modelId, status, message: err?.message || "", nextCandidate: candidates[i + 1] ?? null });

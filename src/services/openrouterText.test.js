@@ -780,3 +780,38 @@ test("com todos falhando, o app tenta cada modelo uma vez e para na lista", asyn
   assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1", "f2"]);
   assert.equal(response.headers.get("x-openrouter-model"), "f2");
 });
+
+test("queda de rede no principal passa para o próximo modelo e aparece no trace", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "principal") throw new TypeError("Failed to fetch");
+    return jsonResponse(openRouterResponse("de f1", "f1"));
+  });
+  const routes = [];
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["f1"],
+    onRoute: (label) => routes.push(label),
+  });
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "de f1");
+  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1"]);
+  assert.match(routes[0], /Tentou principal \(falha de rede ou resposta inválida\), passou para f1/);
+});
+
+test("resposta que não é JSON passa para o próximo modelo", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "principal") return new Response("<html>gateway</html>", { status: 200 });
+    return jsonResponse(openRouterResponse("de f1", "f1"));
+  });
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1"] });
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "de f1");
+  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1"]);
+});
+
+test("401 continua interrompendo e não tenta o próximo modelo", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse({ error: { message: "unauthorized" } }, 401));
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1"] });
+  assert.equal(response.status, 401);
+  assert.equal(chatCalls().length, 1);
+});
