@@ -55,7 +55,7 @@ function KeyStatus({ configured }) {
   );
 }
 
-export function ApiKeyField() {
+export function ApiKeyField({ onSaved }) {
   const [value, setValue] = useState(getGeminiApiKey());
   const [saved, setSaved] = useState(Boolean(getGeminiApiKey()));
   const [checking, setChecking] = useState(false);
@@ -65,6 +65,7 @@ export function ApiKeyField() {
     setGeminiApiKey(value);
     setSaved(Boolean(value.trim()));
     setResult(null);
+    onSaved?.(Boolean(value.trim()));
   };
 
   const validate = async () => {
@@ -121,16 +122,17 @@ export function ApiKeyField() {
           {result.message}
         </p>
       )}
-      {!saved && !result && !getOpenRouterApiKey() && (
+      {!saved && !result && (
         <p className="mt-2 text-xs text-amber-700">
-          Sem chave, as respostas não funcionam. Cadastre uma para começar.
+          Sem chave do Gemini, os modelos Gemini não funcionam. Use a aba OpenRouter como
+          alternativa.
         </p>
       )}
     </div>
   );
 }
 
-export function OpenRouterField() {
+export function OpenRouterField({ onSaved }) {
   const [key, setKey] = useState(getOpenRouterApiKey());
   const [configured, setConfigured] = useState(Boolean(getOpenRouterApiKey()));
   const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -141,6 +143,7 @@ export function OpenRouterField() {
     setConfigured(Boolean(nextKey.trim()));
     setConfirmingRemove(false);
     setStatus(message);
+    onSaved?.(Boolean(nextKey.trim()));
   };
 
   const save = (e) => {
@@ -159,7 +162,7 @@ export function OpenRouterField() {
   };
 
   return (
-    <form onSubmit={save} className="mt-5 border-t border-neutral-100 pt-5">
+    <form onSubmit={save}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-neutral-900">
           OpenRouter <span className="font-normal text-neutral-400">(opcional)</span>
