@@ -55,6 +55,7 @@ import {
   VolumeX,
   Wand2,
   X,
+  GitCompare,
   Bell,
   CheckCircle2,
   AlertTriangle,
@@ -65,6 +66,7 @@ import {
 import { AIComposer } from "./components/AIComposer";
 import { CanvasDocumentView } from "./components/CanvasDocumentView";
 import { ChatMessageBubble } from "./components/ChatMessageBubble";
+import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, useToasts } from "./lib/notifications";
@@ -114,6 +116,7 @@ export function App() {
   const [canvasChatOpen, setCanvasChatOpen] = useState(false);
   const [canvasWidgetPos, setCanvasWidgetPos] = useState(null);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [isApplyingQuickAction, setIsApplyingQuickAction] = useState(false);
   const [editingCanvasMsgId, setEditingCanvasMsgId] = useState(null);
   const [editingCanvasDraft, setEditingCanvasDraft] = useState("");
@@ -1860,6 +1863,23 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                   </div>
                 )}
 
+                {activeChat?.canvasData?.mode !== "image" && (
+                  <button
+                    type="button"
+                    aria-pressed={compareOpen}
+                    onClick={() => setCompareOpen((v) => !v)}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                      compareOpen
+                        ? "bg-neutral-900 text-white"
+                        : "border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900"
+                    )}
+                  >
+                    <GitCompare className="size-3.5" />
+                    <span className="hidden sm:inline">Comparar</span>
+                  </button>
+                )}
+
                 {activeChat?.canvasData?.mode !== "image" &&
                   Boolean(activeChat?.canvasData?.content?.trim()) && (
                     <button
@@ -1897,6 +1917,26 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                 </span>
               </div>
             </div>
+
+            {compareOpen && activeChat?.canvasData?.mode !== "image" && (
+              <div className="max-h-[55dvh] shrink-0 overflow-y-auto border-b border-neutral-100 bg-neutral-50/60 px-5 py-4 sm:px-8">
+                <div className="mb-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setCompareOpen(false)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900"
+                  >
+                    <X className="size-3.5" />
+                    Fechar
+                  </button>
+                </div>
+                <CanvasComparePanel
+                  chatId={activeChatId}
+                  canvasData={activeChat?.canvasData}
+                  onUpdateCanvasData={handleUpdateCanvasData}
+                />
+              </div>
+            )}
 
             <div
               className={cn(
