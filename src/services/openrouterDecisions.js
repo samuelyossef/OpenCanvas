@@ -1,4 +1,5 @@
 // Helpers puros da Decisions API do OpenRouter. Sem imports de navegador: rodam no node.
+import { MAX_FALLBACKS } from "./openrouterRouting.js";
 
 /**
  * Converte os blocos montados para a Decisions API do Gemini (`input`) em `state` do OpenRouter.
@@ -44,9 +45,9 @@ export function toDecisionsQuestions(questions) {
   );
 }
 
-/** Modelos na ordem de tentativa: principal primeiro, fallbacks depois, sem repetir. */
+/** Modelos na ordem de tentativa: principal primeiro, fallbacks depois, sem repetir e no máximo 1 + MAX_FALLBACKS. */
 export function decisionCandidates(model, fallbacks = []) {
-  return [...new Set([model, ...fallbacks].filter(Boolean))];
+  return [...new Set([model, ...fallbacks].filter(Boolean))].slice(0, 1 + MAX_FALLBACKS);
 }
 
 // Status HTTP que autorizam tentar o próximo modelo (limites, conflitos e erros de servidor).
