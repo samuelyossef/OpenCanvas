@@ -64,7 +64,7 @@ import {
 
 import { cn, parseMarkdownTableLines, parseSortableNumber, stripInlineMarkdown, tableToCsv, tableToMarkdown } from "../lib/utils";
 import { DataChartBlockView } from "./DataElements.jsx";
-import { parseChartBlock } from "../lib/dataParsers.js";
+import { parseChartFence } from "../lib/dataParsers.js";
 
 // 6. COMPONENTES DE UI (FORMATADOR, COMPOSER, MENSAGENS, CANVAS E PÁGINAS)
 // ============================================================================
@@ -493,7 +493,7 @@ export const FormattedText = memo(function FormattedText({ text }) {
         segments.push({ type: "markdown", content: raw.slice(lastIndex, match.index) });
       }
       const lang = (match[1] || "").toLowerCase();
-      const chartConfig = lang === "chart" ? parseChartBlock(match[2]) : null;
+      const chartConfig = parseChartFence(lang, match[2]);
       if (chartConfig) {
         segments.push({ type: "chart", config: chartConfig });
       } else {

@@ -144,10 +144,7 @@ export function splitChatContent(text = "") {
       if (j < lines.length) {
         const lang = fence[1].toLowerCase();
         if (lang === "chart" || lang === "json") {
-          const body = lines.slice(i + 1, j).join("\n");
-          // Um bloco json só vira gráfico com a forma de gráfico (type conhecido e data).
-          const looksLikeChart = lang === "chart" || /"type"\s*:\s*"(bar|line|area|pie|table)"/.test(body);
-          const config = looksLikeChart ? parseChartBlock(body) : null;
+          const config = parseChartFence(lang, lines.slice(i + 1, j).join("\n"));
           flushText();
           if (config) {
             segments.push({ type: "chart", config });
@@ -347,18 +344,56 @@ export function buildChartConfigFromTable(table, title = "Visualização de Dado
 }
 
 /**
+ * Limpa JSON "quase válido" vindo de modelo: remove comentários // fora de strings
+ * (linha inteira ou no fim da linha) e vírgulas sobrando antes de } ou ].
+ */
+export function cleanJsonLike(text = "") {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      out += ch;
+      if (ch === "\\") {
+        out += text[i + 1] ?? "";
+        i += 1;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+    } else if (ch === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i += 1;
+      out += "\n";
+    } else if (ch === ",") {
+      const next = text.slice(i + 1).match(/^\s*([}\]])/);
+      if (!next) out += ch;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/** Decide se um bloco de código (lang chart ou json) vira gráfico. */
+export function parseChartFence(lang = "", body = "") {
+  const language = String(lang || "").toLowerCase();
+  if (language !== "chart" && language !== "json") return null;
+  if (language === "json" && !/"type"\s*:\s*"(bar|line|area|pie|table)"/.test(body)) return null;
+  return parseChartBlock(body);
+}
+
+/**
  * Valida o JSON de um bloco ```chart. Aceita {type,title,xKey,series,data}.
  * Retorna um objeto normalizado ou null; nunca lança exceção.
  */
 export function parseChartBlock(raw = "") {
   try {
     // Modelos costumam deixar vírgula sobrando ou comentários de linha; aceita os dois.
-    const cleaned = String(raw || "")
-      .split("\n")
-      .filter((line) => !/^\s*\/\//.test(line))
-      .join("\n")
-      .replace(/,\s*([}\]])/g, "$1");
-    const parsed = JSON.parse(cleaned);
+    const parsed = JSON.parse(cleanJsonLike(String(raw || "")));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     if (!Array.isArray(parsed.data) || parsed.data.length === 0) return null;
 

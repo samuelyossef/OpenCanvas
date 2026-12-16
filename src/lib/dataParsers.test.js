@@ -4,6 +4,7 @@ import {
   buildChartConfigFromTable,
   extractMarkdownTables,
   parseChartBlock,
+  parseChartFence,
   parseCsvToTable,
   parseJsonToTable,
   parseSortableNumber,
@@ -155,4 +156,19 @@ test("a json fence becomes a chart only when it has a chart shape", () => {
   assert.equal(splitChatContent(chart)[0].type, "chart");
   const plain = '```json\n{"nome":"Ana","idade":30}\n```';
   assert.equal(splitChatContent(plain)[0].type, "text");
+});
+
+test("chart JSON tolerates // comments at the end of a line, outside strings", () => {
+  const raw = '{"type":"bar","xKey":"k","series":["v"],"data":[\n  {"k":"a, b","v":1}, // primeira\n  {"k":"http://x","v":2} // segunda\n]}';
+  const config = parseChartBlock(raw);
+  assert.ok(config, "should parse");
+  assert.equal(config.data[0].k, "a, b");
+  assert.equal(config.data[1].k, "http://x");
+});
+
+test("parseChartFence accepts chart and chart-shaped json only", () => {
+  assert.ok(parseChartFence("chart", '{"data":[{"a":1}]}'));
+  assert.ok(parseChartFence("json", '{"type":"pie","data":[{"a":1}]}'));
+  assert.equal(parseChartFence("json", '{"nome":"x"}'), null);
+  assert.equal(parseChartFence("js", '{"type":"bar","data":[{"a":1}]}'), null);
 });
