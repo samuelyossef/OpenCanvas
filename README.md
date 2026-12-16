@@ -20,6 +20,24 @@ Ambiente editorial e conversacional construído com React e os modelos Gemini. I
 
 A chave fica salva somente no `localStorage` do seu navegador. Ela não é enviada a nenhum servidor deste projeto e não entra no código-fonte nem no build.
 
+## OpenRouter (opcional)
+
+Em **Configurações**, cole uma chave de [openrouter.ai/keys](https://openrouter.ai/keys) e escolha o modelo (padrão `openrouter/auto`). Com a chave salva, o chat, o Canvas e as ferramentas MCP usam o OpenRouter; apague a chave para voltar ao Gemini.
+
+- A busca usa o plugin `web` do OpenRouter, cobrado à parte.
+- Imagem (Nano Banana), voz e Decisions API continuam exigindo a chave Gemini.
+- URL Context e execução de Python não existem pelo OpenRouter.
+- A chave fica no `localStorage`; defina um limite de crédito nela.
+
+## Google Workspace (opcional)
+
+1. No Google Cloud, ative as APIs **Drive**, **Gmail**, **Calendar** e **Sheets**.
+2. Na tela de consentimento, adicione os escopos `userinfo.email`, `userinfo.profile`, `drive.readonly`, `gmail.readonly`, `gmail.compose` e `calendar.events`, e o seu e-mail como usuário de teste.
+3. Crie um cliente OAuth do tipo **Aplicativo da Web** com as origens JavaScript `http://localhost` e `http://localhost:5173` (mais o domínio de produção). Não há URI de redirecionamento.
+4. Cole o ID do cliente em **Configurações** e clique em **Entrar com Google**.
+
+Sem o ID do cliente, o app entra em modo demonstração: nada é lido nem criado na sua conta. O acesso expira em cerca de 1 hora; depois disso, entre novamente.
+
 ## Rodar localmente
 
 Requisitos: Node.js 18 ou superior.

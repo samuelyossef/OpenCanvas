@@ -1,6 +1,8 @@
 
 import React, {
+  lazy,
   memo,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -65,10 +67,15 @@ import {
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
 
+const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
+
 export const CanvasDocumentView = memo(function CanvasDocumentView({
+  canvasChatId,
   canvasData,
   canvasTab,
   isPureTextCanvas,
+  isSpreadsheetCanvas,
+  spreadsheetEditable,
   onUpdateCanvasData,
 }) {
   if (canvasData?.mode === "image" && canvasData?.imageUrl) {
@@ -84,6 +91,31 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
         {canvasData.title && (
           <p className="mt-3 text-center text-xs text-neutral-500">{canvasData.title}</p>
         )}
+      </div>
+    );
+  }
+
+  if (isSpreadsheetCanvas) {
+    return (
+      <div className="h-full min-h-0 w-full">
+        <Suspense
+          fallback={
+            <div className="grid h-full place-items-center text-sm text-neutral-400">
+              Carregando planilha…
+            </div>
+          }
+        >
+          <CanvasSpreadsheetView
+            key={spreadsheetEditable ? "editor" : "preview"}
+            canvasId={canvasChatId}
+            content={canvasData?.content || ""}
+            title={canvasData?.title || "Planilha"}
+            editable={spreadsheetEditable}
+            onContentChange={(content, chatId) =>
+              onUpdateCanvasData({ content }, chatId)
+            }
+          />
+        </Suspense>
       </div>
     );
   }

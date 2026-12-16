@@ -68,7 +68,9 @@ import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import { SettingsView } from "./components/SettingsView";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, useToasts } from "./lib/notifications";
+import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from "./config/modelPrefs";
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
+import { hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_SERVERS } from "./mcp/googleMcp";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI } from "./services/gemini";
 
@@ -108,6 +110,7 @@ export function App() {
 
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasTab, setCanvasTab] = useState("preview");
+  const [canvasEditorView, setCanvasEditorView] = useState("sheet");
   const [canvasChatOpen, setCanvasChatOpen] = useState(false);
   const [canvasWidgetPos, setCanvasWidgetPos] = useState(null);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
@@ -213,7 +216,6 @@ export function App() {
   const canvasChatEndRef = useRef(null);
   const audioRef = useRef(null);
   const audioUrlRef = useRef(null);
-  const googleSignInButtonContainerRef = useRef(null);
 
   const dragStateRef = useRef({
     active: false,
@@ -301,6 +303,10 @@ export function App() {
   useEffect(() => {
     canvasChatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeChat?.canvasMessages?.length, isCanvasGenerating, canvasChatOpen]);
+
+  useEffect(() => {
+    setCanvasEditorView("sheet");
+  }, [activeChatId]);
 
   useEffect(() => {
     return () => {
@@ -479,6 +485,11 @@ export function App() {
     setIsConnectingGoogle(true);
     const clientId = (mcpConfig.oauthClientId || "").trim();
 
+    const failGoogleLogin = () => {
+      setIsConnectingGoogle(false);
+      addNotification("Login Google indisponível", "Não foi possível carregar o Google. Tente novamente.", "error");
+    };
+
     if (clientId && typeof window !== "undefined") {
       const launchOAuth = () => {
         try {
@@ -490,7 +501,8 @@ export function App() {
                 "https://www.googleapis.com/auth/userinfo.profile",
                 "https://www.googleapis.com/auth/drive.readonly",
                 "https://www.googleapis.com/auth/gmail.readonly",
-                "https://www.googleapis.com/auth/calendar.readonly",
+                "https://www.googleapis.com/auth/gmail.compose",
+                "https://www.googleapis.com/auth/calendar.events",
               ].join(" "),
               callback: async (tokenResponse) => {
                 if (tokenResponse?.error || !tokenResponse?.access_token) {
@@ -535,14 +547,7 @@ export function App() {
         } catch {
           // fallback abaixo caso GSI não esteja carregado
         }
-        setIsConnectingGoogle(false);
-        completeGoogleAccountSession({
-          name: "Usuário Google",
-          email: "conta.google@gmail.com",
-          picture: "",
-          accessToken: `demo_oauth_${Date.now()}`,
-          connectedAt: new Date().toISOString(),
-        });
+        failGoogleLogin();
       };
 
       if (window.google?.accounts?.oauth2) {
@@ -559,18 +564,14 @@ export function App() {
         script.defer = true;
         script.onload = launchOAuth;
         script.onerror = () => {
-          setIsConnectingGoogle(false);
-          completeGoogleAccountSession({
-            name: "Usuário Google",
-            email: "conta.google@gmail.com",
-            picture: "",
-            accessToken: `demo_oauth_${Date.now()}`,
-            connectedAt: new Date().toISOString(),
-          });
+          script.remove();
+          failGoogleLogin();
         };
         document.body.appendChild(script);
         return;
       }
+      failGoogleLogin();
+      return;
     }
 
     window.setTimeout(() => {
@@ -679,8 +680,8 @@ export function App() {
   // Canvas, Ações Rápidas e Exportação de Documentos / Agentes
   // --------------------------------------------------------------------------
   const handleUpdateCanvasData = useCallback(
-    (patch) => {
-      const currentChatId = latestChatRef.current.id;
+    (patch, chatId) => {
+      const currentChatId = chatId || latestChatRef.current.id;
       updateChatById(currentChatId, (prev) => ({
         ...prev,
         canvasData: {
@@ -928,6 +929,7 @@ export function App() {
           role: "user",
           text: promptText,
           attachments: attachmentMeta,
+          options: { model: options.model, search: options.search, research: options.research },
           timestamp: Date.now(),
         };
         updateChatById(targetChatId, (prev) => ({
@@ -942,7 +944,7 @@ export function App() {
 
       try {
         // A Decisions API só roda para tarefas. Conversa simples segue sem essa chamada extra.
-        const decisionInsights = isTaskRequest(promptText, files)
+        const decisionInsights = isDecisionsEnabled() && isTaskRequest(promptText, files)
           ? await callGeminiDecisionsAPI({
               prompt: promptText,
               files,
@@ -973,7 +975,7 @@ export function App() {
             files,
             previousImageBase64: prevImgMsg?.generatedImageBase64 || null,
             previousImageMimeType: prevImgMsg?.generatedImageMimeType || "image/png",
-            imageModel: options.imageModel || NANO_BANANA_MODELS[0].id,
+            imageModel: options.imageModel || getDefaultImageModel(),
             signal: controller.signal,
           });
 
@@ -1002,7 +1004,7 @@ export function App() {
           prompt: promptText,
           history: baseHistory,
           files,
-          modelChoice: options.model || "Auto",
+          modelChoice: options.model || getDefaultChatModel(),
           search: Boolean(options.search),
           research: Boolean(options.research),
           decisionInsights,
@@ -1100,7 +1102,7 @@ export function App() {
       executeMainTurn({
         promptText: newText,
         files: [],
-        options: { model: "Auto" },
+        options: msgs[idx].options || { model: "Auto" },
         baseHistory: keptHistory.slice(0, -1),
         targetChatId: currentChat.id,
         userMsgId: messageId,
@@ -1130,6 +1132,7 @@ export function App() {
           id: `cmsg-u-${Date.now()}`,
           role: "user",
           text: promptText || "Atualizar documento",
+          options: { model: options.model, search: options.search, research: options.research },
           timestamp: Date.now(),
         };
         updateChatById(targetChatId, (prev) => ({
@@ -1148,7 +1151,7 @@ export function App() {
             files,
             previousImageBase64: currentCanvas.imageBase64 || null,
             previousImageMimeType: currentCanvas.imageMimeType || "image/png",
-            imageModel: options.imageModel || NANO_BANANA_MODELS[0].id,
+            imageModel: options.imageModel || getDefaultImageModel(),
             signal: controller.signal,
           });
 
@@ -1192,7 +1195,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
           prompt: promptText,
           history: baseCanvasMessages,
           files,
-          modelChoice: options.model || "Auto",
+          modelChoice: options.model || getDefaultChatModel(),
           search: Boolean(options.search),
           research: Boolean(options.research),
           isIncrementalEdit: hasExistingDoc,
@@ -1215,7 +1218,12 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
             title: nextTitle,
             content: result.text,
             mode: "text",
-            sources: result.sources?.length ? result.sources : prev.canvasData?.sources || [],
+            // Mantém as fontes anteriores só enquanto o texto ainda tiver citações [n].
+            sources: result.sources?.length
+              ? result.sources
+              : /\[\d+\]/.test(result.text)
+              ? prev.canvasData?.sources || []
+              : [],
           },
           canvasMessages: [
             ...(prev.canvasMessages || []),
@@ -1272,7 +1280,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
       executeCanvasTurn({
         promptText: trimmed,
         files: [],
-        options: { model: "Auto" },
+        options: msgs[idx].options || { model: "Auto" },
         baseCanvasMessages: kept.slice(0, -1),
         targetChatId: currentChat.id,
         userMsgId: messageId,
@@ -1322,6 +1330,19 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
     canvasOpen &&
     activeChat?.canvasData?.mode !== "image" &&
     !activeChat?.canvasData?.isResearchArtifact;
+
+  const hasSpreadsheetTables = useMemo(
+    () =>
+      activeChat?.canvasData?.mode !== "image" &&
+      hasCanvasTables(activeChat?.canvasData?.content || ""),
+    [activeChat?.canvasData?.mode, activeChat?.canvasData?.content]
+  );
+
+  const spreadsheetEditable =
+    canvasTab === "editor" && canvasEditorView === "sheet";
+
+  const isSpreadsheetCanvas =
+    hasSpreadsheetTables && (canvasTab === "preview" || spreadsheetEditable);
 
   const canvasWordCount = useMemo(() => {
     const raw = activeChat?.canvasData?.content?.trim();
@@ -1646,7 +1667,6 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
             onChangeMcpConfig={(patch) => setMcpConfig((prev) => ({ ...prev, ...patch }))}
             activeMcpCount={activeMcpCount}
             isConnectingGoogle={isConnectingGoogle}
-            googleSignInButtonRef={googleSignInButtonContainerRef}
             onStartGoogleLogin={handleStartGoogleAccountLogin}
             onDisconnectGoogle={handleDisconnectGoogleAccount}
             chatsCount={chats.length}
@@ -1764,6 +1784,37 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                   </button>
                 </div>
 
+                {canvasTab === "editor" && hasSpreadsheetTables && (
+                  <div className="flex items-center gap-1 rounded-full bg-neutral-100 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setCanvasEditorView("sheet")}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-medium transition-colors",
+                        canvasEditorView === "sheet"
+                          ? "bg-white text-neutral-900 shadow-xs"
+                          : "text-neutral-500 hover:text-neutral-900"
+                      )}
+                    >
+                      <Table2 className="size-3.5" />
+                      Planilha
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCanvasEditorView("markdown")}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-medium transition-colors",
+                        canvasEditorView === "markdown"
+                          ? "bg-white text-neutral-900 shadow-xs"
+                          : "text-neutral-500 hover:text-neutral-900"
+                      )}
+                    >
+                      <FileText className="size-3.5" />
+                      Markdown
+                    </button>
+                  </div>
+                )}
+
                 {activeChat?.canvasData?.mode !== "image" && (
                   <div className="relative">
                     <button
@@ -1847,15 +1898,23 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8 sm:py-12" style={{ contain: "content" }}>
+            <div
+              className={cn(
+                "min-h-0 flex-1",
+                isSpreadsheetCanvas
+                  ? "w-full overflow-hidden p-0"
+                  : "overflow-y-auto px-4 py-8 sm:px-8 sm:py-12"
+              )}
+              style={{ contain: "content" }}
+            >
               <CanvasDocumentView
+                canvasChatId={activeChatId}
                 canvasData={activeChat?.canvasData}
                 canvasTab={canvasTab}
                 isPureTextCanvas={isPureTextCanvas}
+                isSpreadsheetCanvas={isSpreadsheetCanvas}
+                spreadsheetEditable={spreadsheetEditable}
                 onUpdateCanvasData={handleUpdateCanvasData}
-                speakingId={speakingId}
-                loadingTtsId={loadingTtsId}
-                onSpeak={handleSpeakText}
               />
             </div>
 

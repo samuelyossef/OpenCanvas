@@ -1,5 +1,3 @@
-import { ApiKeyField } from "./ApiKeyField";
-
 import React, {
   memo,
   useCallback,
@@ -64,6 +62,7 @@ import {
 } from "lucide-react";
 
 import { GoogleLogoIcon } from "./icons";
+import { ModelsRoutersPanel } from "./ModelsRoutersPanel";
 import { cn } from "../lib/utils";
 import { AGENT_SKILLS, GOOGLE_MCP_SERVERS } from "../mcp/googleMcp";
 
@@ -92,7 +91,6 @@ export const SettingsView = memo(function SettingsView({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-neutral-100 bg-white">
-      <ApiKeyField />
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-5 py-8 sm:px-8 md:flex-row">
         <aside className="w-full shrink-0 md:w-64">
           <div className="mb-4 px-2">
@@ -153,6 +151,20 @@ export const SettingsView = memo(function SettingsView({
               >
                 {activeMcpCount}/{GOOGLE_MCP_SERVERS.length}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeSection("models-routers")}
+              className={cn(
+                "flex shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-medium transition-colors",
+                settingsSection === "models-routers"
+                  ? "bg-neutral-900 text-white"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+              )}
+            >
+              <Layers className="size-3.5" />
+              <span>Modelos e roteadores</span>
             </button>
 
             <button
@@ -322,6 +334,8 @@ export const SettingsView = memo(function SettingsView({
                 </button>
               </div>
             </>
+          ) : settingsSection === "models-routers" ? (
+            <ModelsRoutersPanel />
           ) : settingsSection === "google-mcp" ? (
             <>
               <div className="border-b border-neutral-100 pb-5">

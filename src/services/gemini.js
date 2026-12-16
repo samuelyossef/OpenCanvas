@@ -63,7 +63,10 @@ import {
 } from "lucide-react";
 
 import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants";
-import { geminiHeaders } from "../config/apiKey";
+import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey";
+import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs";
+import { openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter";
+import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp";
 
@@ -216,12 +219,20 @@ export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
   }
 }
 
+const QUOTA_MESSAGE =
+  "Cota da sua chave Gemini esgotada (429), inclusive no modelo reserva. Aguarde alguns minutos ou confira limites e faturamento em https://aistudio.google.com/rate-limit.";
+
+const openRouterQuotaMessage =
+  "Limite do OpenRouter atingido (429). Aguarde um pouco ou escolha outro modelo nas Configurações.";
+
 /** Monta uma fonte a partir de um groundingChunk. Retorna null se não houver URL. */
 function buildSource(chunk, index) {
   const uri = chunk?.web?.uri;
   if (!uri) return null;
-  const domain = hostnameOf(uri);
-  const title = (chunk.web?.title || "").trim() || domain;
+  const host = hostnameOf(uri);
+  // O grounding devolve links de redirecionamento; o host deles não identifica a fonte.
+  const domain = host === "vertexaisearch.cloud.google.com" ? "" : host;
+  const title = (chunk.web?.title || "").trim() || domain || "Fonte";
   return { index, uri, title, domain };
 }
 
@@ -289,7 +300,7 @@ export async function callGeminiTextAPI({
   systemInstruction = "",
   signal,
 }) {
-  const { apiModel, fallbackApiModel, resolvedLabel, thinkingLevel } = selectGeminiTextModel(
+  const selected = selectGeminiTextModel(
     modelChoice,
     prompt,
     files.length > 0,
@@ -298,6 +309,13 @@ export async function callGeminiTextAPI({
     isIncrementalEdit,
     decisionInsights
   );
+  const useOpenRouter = Boolean(getOpenRouterApiKey());
+  const { thinkingLevel } = selected;
+  const chatPrefs = getFunctionPrefs("chat");
+  const orRouting = getOpenRouterPrefs().routing;
+  const apiModel = useOpenRouter ? chatPrefs.model : selected.apiModel;
+  const fallbackApiModel = useOpenRouter ? null : selected.fallbackApiModel;
+  const resolvedLabel = useOpenRouter ? `OpenRouter · ${apiModel}` : selected.resolvedLabel;
 
   onAgentStep?.({
     type: "route",
@@ -405,21 +423,25 @@ export async function callGeminiTextAPI({
       activeBadges.push("Auto Search");
     }
   }
-  if (detectedUrls.length > 0) {
+  // URL Context e Code Execution só existem na API do Gemini.
+  if (detectedUrls.length > 0 && !useOpenRouter) {
     activeTools.push({ url_context: {} });
     activeBadges.push("URL Context");
   }
-  if (hasTabularOrStructuredData) {
+  if (hasTabularOrStructuredData && !useOpenRouter) {
     activeTools.push({ code_execution: {} });
     activeBadges.push("Python Sandbox");
   }
 
   // Prefixo estático em parts[0] (regras editoriais + AGENTS.md) para cache hits de até 95%
-  const staticSystemPrompt =
-    systemInstruction ||
-    (research
-      ? `${GEMINI_CONTENT_RULES}\n\n${agentsMd}\n\nModo Deep Research ativo: investigue múltiplas perspectivas, sintetize evidências e entregue um relatório estruturado, completo e claro em português do Brasil.`
-      : `${GEMINI_CONTENT_RULES}\n\n${agentsMd}`);
+  const basePrompt = systemInstruction || `${GEMINI_CONTENT_RULES}\n\n${agentsMd}`;
+  // Com systemInstruction próprio (Canvas), o formato da saída continua sendo o dele.
+  const researchPrompt = systemInstruction
+    ? "investigue múltiplas perspectivas e sintetize evidências antes de aplicar as alterações."
+    : "investigue múltiplas perspectivas, sintetize evidências e entregue um relatório estruturado, completo e claro em português do Brasil.";
+  const staticSystemPrompt = research
+    ? `${basePrompt}\n\nModo Deep Research ativo: ${researchPrompt}`
+    : basePrompt;
 
   const systemParts = [{ text: staticSystemPrompt }];
   if (activeSkill) {
@@ -428,6 +450,7 @@ export async function callGeminiTextAPI({
     });
   }
   if (activeMcpNames.length > 0) {
+    systemParts.push({ text: `Data e hora atuais do usuário: ${new Date().toString()}.` });
     systemParts.push({
       text: `Servidores MCP (Model Context Protocol) ativos: ${activeMcpNames.join(
         ", "
@@ -450,6 +473,7 @@ export async function callGeminiTextAPI({
   };
 
   const sendWithRetry = async (payloadToSend, modelName) => {
+    if (useOpenRouter) return openRouterGenerate(payloadToSend, modelName, signal, { fallbacks: chatPrefs.fallbacks, routing: orRouting });
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
       {
@@ -459,7 +483,7 @@ export async function callGeminiTextAPI({
         signal,
       }
     );
-    if (!res.ok && (res.status === 404 || res.status === 403) && fallbackApiModel && modelName !== fallbackApiModel) {
+    if (!res.ok && [403, 404, 429].includes(res.status) && fallbackApiModel && modelName !== fallbackApiModel) {
       activeEndpointModel = fallbackApiModel;
       return fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${fallbackApiModel}:generateContent`,
@@ -475,29 +499,29 @@ export async function callGeminiTextAPI({
   };
 
   let activeEndpointModel = apiModel;
-  let response = await sendWithRetry(basePayload, activeEndpointModel);
+  let payload = basePayload;
+  let response = await sendWithRetry(payload, activeEndpointModel);
+  let urlContextUsed = detectedUrls.length > 0 && !useOpenRouter;
+  let codeExecutionUsed = hasTabularOrStructuredData && !useOpenRouter;
 
-  // Fallback caso alguma combinação de ferramenta ou thinkingConfig retorne 400
+  // Fallback do 400: primeiro remove só o thinkingConfig; se persistir, remove também
+  // URL Context e Code Execution. O payload aceito é reutilizado no loop de ferramentas.
   if (!response.ok && response.status === 400) {
-    const fallbackTools = [];
-    if (activeMcpDeclarations.length > 0) {
-      fallbackTools.push({ functionDeclarations: activeMcpDeclarations });
+    const { thinkingConfig: _omitThinking, ...restGenConfig } = basePayload.generationConfig;
+    payload = { ...basePayload, generationConfig: restGenConfig };
+    response = await sendWithRetry(payload, activeEndpointModel);
+
+    if (!response.ok && response.status === 400 && (urlContextUsed || codeExecutionUsed)) {
+      const tools = activeTools.filter((t) => !t.url_context && !t.code_execution);
+      payload = { ...payload, tools: tools.length > 0 ? tools : undefined };
+      response = await sendWithRetry(payload, activeEndpointModel);
+      urlContextUsed = false;
+      codeExecutionUsed = false;
     }
-    if (search || research || detectedUrls.length > 0 || autoWebSearch) {
-      fallbackTools.push({ google_search: {} });
-    }
-    const { thinkingConfig: _omitThinking, ...restGenConfig } = basePayload.generationConfig || {};
-    response = await sendWithRetry(
-      {
-        ...basePayload,
-        generationConfig: restGenConfig,
-        tools: fallbackTools.length > 0 ? fallbackTools : undefined,
-      },
-      activeEndpointModel
-    );
   }
 
   if (!response.ok) {
+    if (response.status === 429) throw new Error(useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE);
     const errText = await response.text().catch(() => "");
     throw new Error(`Erro na API (${response.status}): ${errText || "Falha ao gerar resposta"}`);
   }
@@ -568,7 +592,10 @@ export async function callGeminiTextAPI({
           toolResult = await executeGoogleMcpToolCall(fc, mcpConfig);
           agentTrace.push({
             type: "tool",
-            title: `Ação aprovada e executada: ${fc.name}`,
+            title:
+              toolResult?.status === "error" || toolResult?.status === "not_connected"
+                ? `Ação aprovada, mas não executada: ${fc.name}`
+                : `Ação aprovada e executada: ${fc.name}`,
             detail: JSON.stringify(fc.args || {}),
           });
         }
@@ -588,7 +615,7 @@ export async function callGeminiTextAPI({
     }
     contents.push({ role: "user", parts: responseParts });
 
-    const followUpRes = await sendWithRetry({ ...basePayload, contents }, activeEndpointModel);
+    const followUpRes = await sendWithRetry({ ...payload, contents }, activeEndpointModel);
     if (!followUpRes.ok) break;
     data = await followUpRes.json();
     candidate = data?.candidates?.[0];
@@ -605,20 +632,30 @@ export async function callGeminiTextAPI({
   // usado nas citações [n] do texto, por isso ele é guardado junto com a fonte.
   const groundingMetadata = candidate?.groundingMetadata;
   const chunks = groundingMetadata?.groundingChunks || [];
-  const sources = chunks
-    .map((c, idx) => buildSource(c, idx + 1))
-    .filter(Boolean)
-    .slice(0, 10);
+  const sources = chunks.map((c, idx) => buildSource(c, idx + 1)).filter(Boolean);
+  // Só cita índices que viraram fonte, para não haver [n] sem link na lista.
+  const supports = (groundingMetadata?.groundingSupports || []).map((s) => ({
+    ...s,
+    groundingChunkIndices: s.groundingChunkIndices?.filter((i) => chunks[i]?.web?.uri),
+  }));
 
   // Citações [n] no texto, a partir de groundingSupports (offsets em bytes UTF-8).
-  const text = addCitationMarkers(rawText, groundingMetadata?.groundingSupports || []).trim();
+  const text = addCitationMarkers(rawText, supports).trim();
 
   return {
     text: text || "Não foi possível gerar uma resposta no momento.",
-    resolvedLabel: `${resolvedLabel}${activeBadges.length ? ` · ${activeBadges.join(" + ")}` : ""}`,
+    resolvedLabel: [
+      resolvedLabel,
+      activeEndpointModel !== apiModel ? `reserva ${activeEndpointModel}` : "",
+      activeBadges
+        .filter((b) => (urlContextUsed || b !== "URL Context") && (codeExecutionUsed || b !== "Python Sandbox"))
+        .join(" + "),
+    ]
+      .filter(Boolean)
+      .join(" · "),
     sources,
-    hasUrlContext: detectedUrls.length > 0,
-    hasCodeExecution: hasTabularOrStructuredData,
+    hasUrlContext: urlContextUsed,
+    hasCodeExecution: codeExecutionUsed,
     mcpCalls: executedMcpCalls,
     thoughts: collectedThoughts.join("\n\n"),
     agentTrace,
@@ -667,41 +704,52 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
   const primaryUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent`;
   const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
 
-  let activeUrl = primaryUrl;
-  let response = await fetch(activeUrl, {
-    method: "POST",
-    headers: geminiHeaders(),
-    body: JSON.stringify(payload),
-    signal,
-  });
-
-  if (!response.ok && (response.status === 404 || response.status === 403)) {
-    activeUrl = fallbackUrl;
+  let response;
+  const useOpenRouter = Boolean(getOpenRouterApiKey());
+  if (useOpenRouter) {
+    const canvasPrefs = getFunctionPrefs("canvas");
+    response = await openRouterGenerate(payload, canvasPrefs.model, signal, {
+      fallbacks: canvasPrefs.fallbacks,
+      routing: getOpenRouterPrefs().routing,
+    });
+  } else {
+    let activeUrl = primaryUrl;
     response = await fetch(activeUrl, {
       method: "POST",
       headers: geminiHeaders(),
       body: JSON.stringify(payload),
       signal,
     });
-  }
 
-  if (!response.ok && response.status === 400) {
-    const { thinkingConfig: _omitThinking, ...restGenConfig } = payload.generationConfig;
-    response = await fetch(activeUrl, {
-      method: "POST",
-      headers: geminiHeaders(),
-      body: JSON.stringify({ ...payload, generationConfig: restGenConfig }),
-      signal,
-    });
+    if (!response.ok && [403, 404, 429].includes(response.status)) {
+      activeUrl = fallbackUrl;
+      response = await fetch(activeUrl, {
+        method: "POST",
+        headers: geminiHeaders(),
+        body: JSON.stringify(payload),
+        signal,
+      });
+    }
+
+    if (!response.ok && response.status === 400) {
+      const { thinkingConfig: _omitThinking, ...restGenConfig } = payload.generationConfig;
+      response = await fetch(activeUrl, {
+        method: "POST",
+        headers: geminiHeaders(),
+        body: JSON.stringify({ ...payload, generationConfig: restGenConfig }),
+        signal,
+      });
+    }
   }
 
   if (!response.ok) {
+    if (response.status === 429) throw new Error(useOpenRouter ? openRouterQuotaMessage : QUOTA_MESSAGE);
     const errText = await response.text().catch(() => "");
     throw new Error(`Erro ao transformar documento (${response.status}): ${errText}`);
   }
 
   const data = await response.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+  const rawText = data?.candidates?.[0]?.content?.parts?.find((p) => p.text && !p.thought)?.text || "{}";
   return JSON.parse(rawText);
 }
 
@@ -713,6 +761,20 @@ export async function callGeminiStructuredCanvasAction({ title, content, actionI
 export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
   const cleanText = String(text || "").replace(/[#*`>_~]/g, "").trim().slice(0, 3500);
   if (!cleanText) throw new Error("Não há texto disponível para leitura.");
+
+  if (getOpenRouterApiKey()) {
+    // Voz pelo OpenRouter: a voz só é enviada se escolhida; formato vem do modelo/preferência.
+    const speech = getFunctionPrefs("speech");
+    const blob = await openRouterSpeech({
+      model: speech.model,
+      input: cleanText,
+      voice: speech.voice || undefined,
+      responseFormat: speech.responseFormat || "mp3",
+      routing: getOpenRouterPrefs().routing,
+      signal,
+    });
+    return URL.createObjectURL(blob);
+  }
 
   const buildPayload = (ttsModel) => ({
     contents: [{ parts: [{ text: cleanText }] }],
@@ -774,6 +836,7 @@ export async function callNanoBananaImageAPI({
   imageModel = "gemini-nano-banana-3",
   signal,
 }) {
+  if (getOpenRouterApiKey()) return generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal });
   const parts = [];
 
   if (files.length > 0) {
@@ -855,3 +918,51 @@ export async function callNanoBananaImageAPI({
   };
 }
 
+
+/**
+ * Imagem pelo OpenRouter. Edição (com referências) exige um modelo que declare suporte a referências.
+ * Tenta o principal e depois os fallbacks escolhidos, mas nunca passa por cima de autenticação,
+ * crédito ou privacidade: esses erros aparecem com a mensagem real.
+ */
+async function generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal }) {
+  const imagePrefs = getFunctionPrefs("image");
+  const references = [];
+  for (const f of files.filter((f) => String(f.type || "").startsWith("image/"))) {
+    references.push(`data:${f.type};base64,${await fileToBase64(f)}`);
+  }
+  if (previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
+
+  const catalog = await fetchCatalog("image", { signal }).catch(() => []);
+  const candidates = [imagePrefs.model, ...imagePrefs.fallbacks].filter(Boolean);
+  if (references.length) {
+    const primary = catalog.find((m) => m.id === imagePrefs.model);
+    if (primary && !supportsImageEdit(primary)) {
+      throw new Error(
+        `O modelo de imagem "${imagePrefs.model}" não aceita imagens de referência. Escolha um modelo de edição em Configurações > Imagem.`
+      );
+    }
+  }
+  if (!candidates.length) throw new Error("Escolha um modelo de imagem nas Configurações.");
+
+  let result = null;
+  let lastError = null;
+  for (const model of candidates) {
+    try {
+      result = await openRouterImage({ model, prompt, inputReferences: references, routing: getOpenRouterPrefs().routing, signal });
+      break;
+    } catch (error) {
+      lastError = error;
+      if ([401, 402, 403].includes(error.status)) throw error;
+    }
+  }
+  if (!result) throw lastError;
+
+  const rawBase64 = result.dataUrl.split(",")[1] || "";
+  return {
+    imageUrl: result.dataUrl,
+    rawBase64,
+    mimeType: result.mediaType,
+    caption: `Imagem gerada com ${result.model}.`,
+    modelName: result.model,
+  };
+}
