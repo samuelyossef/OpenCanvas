@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { useLanguage } from "../i18n/useLanguage.js";
 import React, { useState } from "react";
 import { cn } from "../lib/utils";
 import {
@@ -9,6 +11,7 @@ import {
 } from "../config/userInstructions";
 
 export function UserInstructionsPanel() {
+  useLanguage();
   const [text, setText] = useState(() => getUserInstructions());
   const [saved, setSaved] = useState(true);
   const [enabled, setEnabled] = useState(() => isUserInstructionsEnabled());
@@ -34,7 +37,7 @@ export function UserInstructionsPanel() {
   return (
     <div className="space-y-4">
       <div className="border-b border-neutral-100 pb-4">
-        <h2 className="text-xl font-semibold tracking-tight text-neutral-900">Instruções</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-neutral-900">{t("instructions.title")}</h2>
         <p className="mt-1 text-xs text-neutral-500">
           Regras permanentes que o modelo segue em todas as conversas, no chat e no Canvas. Ex.: “Sempre me chame de Sam no início de cada resposta”.
           Ficam só neste navegador e são enviadas apenas ao provedor escolhido.
@@ -43,7 +46,7 @@ export function UserInstructionsPanel() {
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200/90 bg-neutral-50/50 p-4">
         <div>
-          <div className="text-sm font-medium text-neutral-900">Usar instruções nas respostas</div>
+          <div className="text-sm font-medium text-neutral-900">{t("instructions.useInReplies")}</div>
           <p className="mt-0.5 text-xs text-neutral-500">
             {enabled ? "Ligado: as instruções abaixo entram em cada chamada." : "Desligado: as instruções ficam salvas, mas não são enviadas."}
           </p>
@@ -79,7 +82,7 @@ export function UserInstructionsPanel() {
             {text.length}/{USER_INSTRUCTIONS_MAX_LENGTH} caracteres
           </span>
           <div className="flex items-center gap-3">
-            {saved ? <span className="text-xs text-neutral-500">Salvo neste navegador</span> : null}
+            {saved ? <span className="text-xs text-neutral-500">{t("instructions.savedHere")}</span> : null}
             <button
               type="button"
               onClick={handleSave}
