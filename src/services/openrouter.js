@@ -417,7 +417,7 @@ async function downloadImage(url, { fetchImpl, signal, fallbackMediaType }) {
     res = await fetchImpl(url, signal ? { signal } : {});
   } catch (error) {
     if (error?.name === "AbortError") throw error;
-    throw new Error(t("svc.imageDownloadFailed"));
+    throw new Error(t("svc.imageDownloadFailed"), { cause: error });
   }
   if (!res.ok) throw new Error(t("svc.imageDownloadStatus", { status: res.status }));
   let bytes;
@@ -458,7 +458,7 @@ export async function openRouterImage({
         list = await fetchCatalog("image", { signal });
       } catch (error) {
         if (error?.name === "AbortError") throw error;
-        throw new Error(IMAGE_CATALOG_ERROR);
+        throw new Error(IMAGE_CATALOG_ERROR, { cause: error });
       }
     }
     byId = new Map(list.map((m) => [m.id, m]));

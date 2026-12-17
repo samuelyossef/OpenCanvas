@@ -295,7 +295,7 @@ test("b64_json without media_type falls back to the image/png default in the cur
 test("URL response is downloaded by the injected fetchImpl, without forwarding the key", async () => {
   configure({ openRouterKey: "sk-test" });
   const viaFetchImpl = [];
-  const fetchImpl = async (url, options = {}) => {
+  const fetchImpl = async (url) => {
     viaFetchImpl.push(String(url));
     if (String(url).endsWith("/images")) return jsonResponse(urlImage("https://cdn.exemplo/img.png"));
     return pngBytes("bytes-da-imagem");

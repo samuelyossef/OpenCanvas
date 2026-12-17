@@ -1,76 +1,16 @@
 
 import { t } from "./i18n";
 import { useLanguage } from "./i18n/useLanguage.js";
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowDown,
-  BookOpen,
-  Bot,
-  Calendar,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Download,
-  Edit3,
-  ExternalLink,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  FolderOpen,
-  Globe,
-  History,
-  Image as ImageIcon,
-  Layers,
-  Link2,
-  Loader2,
-  Mail,
-  Maximize2,
-  MessageSquare,
-  Mic,
-  PenLine,
-  Plug,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings,
-  Sheet,
-  ShieldAlert,
-  Sparkles,
-  Square,
-  Table2,
-  Telescope,
-  Trash2,
-  Volume2,
-  VolumeX,
-  Wand2,
-  X,
-  GitCompare,
-  Bell,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  CheckCheck,
-} from "lucide-react";
+import { Archive, ArchiveRestore, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, ShieldAlert, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, GitCompare, Bell, CheckCheck } from "lucide-react";
 
 import { AIComposer } from "./components/AIComposer";
 import { CanvasDocumentView } from "./components/CanvasDocumentView";
 import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
-import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, STORAGE_KEYS } from "./config/constants";
+import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import {
   notApplicableNotifications,
@@ -86,7 +26,7 @@ import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumen
 import { buildTabularPreview } from "./lib/dataParsers.js";
 import { shouldGenerateImage } from "./lib/intentRouting.js";
 import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
-import { extractFileText } from "./lib/fileExtraction";
+import "./lib/fileExtraction";
 import {
   WORKBOOK_MIME_TYPE,
   contentFromWorkbookBytes,

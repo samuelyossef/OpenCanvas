@@ -48,21 +48,6 @@ const attachmentPayload = (mimeType) => ({
   ],
 });
 
-const mcpPayload = () => ({
-  ...attachmentPayload("image/png"),
-  tools: [
-    {
-      functionDeclarations: [
-        {
-          name: "read_doc",
-          description: "Lê um documento",
-          parameters: { type: "OBJECT", properties: {} },
-        },
-      ],
-    },
-  ],
-});
-
 const catalogModel = (id, { inputs = ["text"], outputs = ["text"], params = [] } = {}) => ({
   id,
   name: id,
@@ -583,7 +568,7 @@ for (const status of [400, 429, 503]) {
 test("a 400 that goes away when the primary is retried without reasoning does not move to the fallback", async () => {
   configure({ openRouterKey: "sk-test" });
   let first = true;
-  installFetch((call) => {
+  installFetch(() => {
     if (first) {
       first = false;
       return jsonResponse({ error: { code: 400, message: "forma do corpo" } });

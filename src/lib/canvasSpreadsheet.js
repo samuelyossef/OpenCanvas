@@ -115,7 +115,6 @@ export function workbookBufferToTables(buffer) {
 function findTableBlocks(content) {
   const text = String(content ?? "");
   const lines = text.split(/\r?\n/);
-  const fenced = [];
   const fences = [];
   let openFence = -1;
 

@@ -66,7 +66,7 @@ export async function evaluateCell({ state, plan, decide, signal }) {
     result = await decide({ state, questions: plan.questions, signal });
   } catch (err) {
     if (err?.name === "AbortError") throw err;
-    throw new Error(t("svc.evalFailed", { msg: err?.message || t("svc.unknownError") }));
+    throw new Error(t("svc.evalFailed", { msg: err?.message || t("svc.unknownError") }), { cause: err });
   }
   const answer = result?.answers?.value;
   const confidence = Number(answer?.confidence ?? 0);

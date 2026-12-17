@@ -1,67 +1,8 @@
 import { t } from "../i18n";
 
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowDown,
-  BookOpen,
-  Bot,
-  Calendar,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Download,
-  Edit3,
-  ExternalLink,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  FolderOpen,
-  Globe,
-  History,
-  Image as ImageIcon,
-  Layers,
-  Link2,
-  Loader2,
-  Mail,
-  Maximize2,
-  MessageSquare,
-  Mic,
-  PenLine,
-  Plug,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings,
-  Sheet,
-  ShieldAlert,
-  Sparkles,
-  Square,
-  Table2,
-  Telescope,
-  Trash2,
-  Volume2,
-  VolumeX,
-  Wand2,
-  X,
-  Bell,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  CheckCheck,
-} from "lucide-react";
+import React, { memo, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { ArrowUp, ArrowUpDown, ArrowDown, Check, Copy, Download, Maximize2, Search, Table2, X } from "lucide-react";
 
 import { cn, parseMarkdownTableLines, parseSortableNumber, stripInlineMarkdown, tableToCsv, tableToMarkdown } from "../lib/utils";
 import { DataChartBlockView } from "./DataElements.jsx";
@@ -240,7 +181,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({ headers = [
       const numA = parseSortableNumber(rawA);
       const numB = parseSortableNumber(rawB);
 
-      let cmp = 0;
+      let cmp;
       if (numA !== null && numB !== null) {
         cmp = numA - numB;
       } else {
