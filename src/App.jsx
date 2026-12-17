@@ -452,7 +452,7 @@ export function App() {
 
   const handleClearNotifications = useCallback(() => {
     setNotifications([]);
-    toast.message("Central de notificações limpa");
+    toast.message(t("app.notif.cleared"));
   }, [toast]);
 
   const handleNotificationSelect = useCallback((item) => {
@@ -474,7 +474,7 @@ export function App() {
   const requestToolApproval = useCallback(
     ({ toolName, args }) =>
       new Promise((resolve) => {
-        addNotification("Pedido de permissão", `${toolName} aguarda sua aprovação`, "warning", null, "permissions");
+        addNotification(t("app.notif.permTitle"), t("app.notif.permBody", { tool: toolName }), "warning", null, "permissions");
         setPendingToolApproval({
           toolName,
           args,
@@ -491,7 +491,7 @@ export function App() {
     (text) => {
       if (!text) return;
       navigator.clipboard?.writeText(text);
-      addNotification("Copiado", "Conteúdo copiado para a área de transferência", "success");
+      addNotification(t("app.notif.copiedTitle"), t("app.notif.copiedBody"), "success");
     },
     [addNotification]
   );
@@ -533,7 +533,7 @@ export function App() {
         await audio.play();
       } catch (err) {
         handleStopAudio();
-        addNotification("Erro na leitura por voz", err?.message || "Falha no áudio", "error");
+        addNotification(t("app.notif.voiceErrorTitle"), err?.message || t("app.notif.audioFailed"), "error");
       }
     },
     [speakingId, handleStopAudio, addNotification]
@@ -570,7 +570,7 @@ export function App() {
 
     const failGoogleLogin = () => {
       setIsConnectingGoogle(false);
-      addNotification("Login Google indisponível", "Não foi possível carregar o Google. Tente novamente.", "error");
+      addNotification(t("app.notif.googleUnavailableTitle"), t("app.notif.googleUnavailableBody"), "error");
     };
 
     if (clientId && typeof window !== "undefined") {
@@ -592,7 +592,7 @@ export function App() {
                   setIsConnectingGoogle(false);
                   addNotification(
                     "Login Google cancelado",
-                    tokenResponse?.error_description || "Não foi possível obter autorização",
+                    tokenResponse?.error_description || t("app.notif.authFailed"),
                     "warning"
                   );
                   return;
@@ -839,7 +839,7 @@ export function App() {
       try {
         summaryText = summarizeWorkbook(bytes).text;
       } catch {
-        summaryText = `Não consegui ler "${file.name}" como planilha. O texto segue para a conversa.`;
+        summaryText = t("app.notif.sheetReadFailed", { name: file.name });
       }
       const message = {
         id: `msg-a-${Date.now()}`,
@@ -902,7 +902,7 @@ export function App() {
       const currentChat = latestChatRef.current;
       const currentContent = currentChat?.canvasData?.content || "";
       if (!currentContent.trim()) {
-        addNotification("Documento vazio", "Adicione ou gere um texto antes de aplicar ações", "warning");
+        addNotification(t("app.notif.emptyDocTitle"), t("app.notif.emptyDocBody"), "warning");
         return;
       }
 
@@ -927,7 +927,7 @@ export function App() {
 
         addNotification(actionItem.label, result.summaryOfChanges || "Documento atualizado", "success");
       } catch (err) {
-        addNotification("Erro na ação rápida", err?.message || "Falha ao processar", "error");
+        addNotification(t("app.notif.quickActionErrorTitle"), err?.message || t("app.notif.processFailed"), "error");
       } finally {
         setIsApplyingQuickAction(false);
       }
@@ -968,7 +968,7 @@ export function App() {
         .reverse()
         .find((m) => m.role === "assistant" && m.text);
       if (!lastDocMsg) {
-        addNotification("Nada para exportar", "Gere ou escreva um conteúdo primeiro", "warning");
+        addNotification(t("app.notif.nothingToExportTitle"), t("app.notif.nothingToExportBody"), "warning");
         return;
       }
       title = lastDocMsg.canvasTitle || extractDocumentTitle("", lastDocMsg.text);
@@ -1076,7 +1076,7 @@ export function App() {
       abortControllerRef.current = controller;
 
       setIsGenerating(true);
-      setAgentLiveStatus("Analisando intenção…");
+      setAgentLiveStatus(t("app.agentAnalyzing"));
 
       const { mcpEnabledApps: curMcpApps, mcpConfig: curMcpCfg, agentsMd: curAgentsMd, enabledSkills: curSkills } =
         latestMcpStateRef.current;
@@ -1266,7 +1266,7 @@ export function App() {
         addNotification("Resposta concluída", result.resolvedLabel || "", "success", null, "responses");
       } catch (err) {
         if (err?.name === "AbortError") {
-          addNotification("Geração interrompida", "", "message", null, "responses");
+          addNotification(t("app.notif.genStopped"), "", "message", null, "responses");
         } else {
           const isImageError = err instanceof GeminiQuotaError || err instanceof GeminiBusyError;
           // Gemini image error: offers a retry (503) and the OpenRouter alternative (quota), without switching the provider.
@@ -1276,12 +1276,12 @@ export function App() {
             ? {
                 label: "Tentar com OpenRouter",
                 run: async () => {
-                  addNotification("Gerando imagem com OpenRouter…", "Uma tentativa só, sem trocar o provedor ativo.");
+                  addNotification(t("app.notif.imageOpenRouterTitle"), t("app.notif.imageOpenRouterBody"));
                   try {
                     const imgResult = await generateImageWithOpenRouter(imageAttempt);
                     commitGeneratedImage(imgResult, imageAttempt.prompt, targetChatId);
                   } catch (retryErr) {
-                    addNotification("Erro com OpenRouter", retryErr?.message || "Falha na comunicação com o OpenRouter", "error");
+                    addNotification(t("app.notif.openRouterErrorTitle"), retryErr?.message || t("app.notif.openRouterFailed"), "error");
                   }
                 },
               }
@@ -1487,7 +1487,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
         addNotification("Canvas atualizado", "Documento atualizado pelo chat do Canvas", "success", "canvas", "responses");
       } catch (err) {
         if (err?.name !== "AbortError") {
-          addNotification("Erro no chat do Canvas", err?.message || "Falha ao atualizar", "error");
+          addNotification(t("app.notif.canvasChatErrorTitle"), err?.message || t("app.notif.updateFailed"), "error");
         }
       } finally {
         setIsCanvasGenerating(false);
@@ -1642,7 +1642,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                 setSettingsPageOpen(false);
                 setCanvasOpen((v) => !v);
               }}
-              title={canvasOpen && !settingsPageOpen ? "Fechar Canvas" : "Abrir Canvas"}
+              title={canvasOpen && !settingsPageOpen ? t("app.closeCanvas") : t("app.openCanvas")}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
                 canvasOpen && !settingsPageOpen
@@ -1804,7 +1804,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                             onClick={() =>
                               addNotification(
                                 "Atividade registrada",
-                                "Exemplo de notificação no espaço.branco",
+                                t("app.notif.example"),
                                 "message"
                               )
                             }
@@ -1909,7 +1909,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                           </ul>
 
                           <p className="mt-3 text-[10.5px] leading-relaxed text-neutral-400">
-                            Sem origem neste app, por isso não aparecem aqui: {NOT_APPLICABLE_NOTIFICATIONS.join("; ")}.
+                            {t("app.notif.notApplicable")} {NOT_APPLICABLE_NOTIFICATIONS.join("; ")}.
                           </p>
                         </div>
                       ) : filteredNotifications.length === 0 ? (
@@ -1920,10 +1920,10 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                           <p className="text-xs font-medium text-neutral-600">
                             {notifications.length === 0
                               ? "Tudo tranquilo por aqui"
-                              : "Nenhuma notificação neste filtro"}
+                              : t("app.notif.noneInFilter")}
                           </p>
                           <p className="mt-0.5 text-[11px] text-neutral-400">
-                            Eventos de exportação, MCP e agentes aparecerão aqui.
+                            {t("app.notif.emptyHint")}
                           </p>
                         </div>
                       ) : (
@@ -1997,7 +1997,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
             onChangeAgentsMd={setAgentsMd}
             onResetAgentsMd={() => {
               setAgentsMd(DEFAULT_AGENTS_MD);
-              addNotification("AGENTS.md restaurado para o padrão");
+              addNotification(t("app.notif.agentsReset"));
             }}
             enabledSkills={enabledSkills}
             onToggleSkill={(skill) =>
@@ -2040,7 +2040,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                   "success"
                 );
               } catch {
-                addNotification("Erro ao salvar contexto", "", "error");
+                addNotification(t("app.notif.saveContextError"), "", "error");
               }
             }}
           />
@@ -2265,7 +2265,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                         <Volume2 className="size-3.5" />
                       )}
                       <span className="hidden sm:inline">
-                        {speakingId === "canvas-doc" ? "Parar" : "Ouvir"}
+                        {speakingId === "canvas-doc" ? t("app.stop") : t("app.listen")}
                       </span>
                     </button>
                   )}
@@ -2287,7 +2287,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900"
                   >
                     <X className="size-3.5" />
-                    Fechar
+                    {t("app.close")}
                   </button>
                 </div>
                 <CanvasComparePanel
@@ -2371,7 +2371,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                             Assistente do Canvas pronto
                           </p>
                           <p className="mt-0.5 max-w-[260px] text-[10.5px] text-neutral-400">
-                            Peça ajustes de tom, expansões, traduções ou novas seções para este documento.
+                            {t("app.canvasAskHint")}
                           </p>
                         </div>
                       )}
@@ -2414,7 +2414,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                                   onClick={() => handleEditCanvasCommand(cm.id, editingCanvasDraft)}
                                   className="cursor-pointer rounded-full bg-neutral-900 px-2.5 py-0.5 text-[11px] font-medium text-white disabled:opacity-40"
                                 >
-                                  Salvar
+                                  {t("app.save")}
                                 </button>
                               </div>
                             </div>
@@ -2441,7 +2441,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                                   className="mt-0.5 mr-1 inline-flex cursor-pointer items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] text-neutral-400 opacity-70 transition-opacity hover:bg-neutral-100 hover:text-neutral-800 group-hover:opacity-100 disabled:opacity-40"
                                 >
                                   <Edit3 className="size-2.5" />
-                                  Editar
+                                  {t("app.edit")}
                                 </button>
                               )}
                             </>
@@ -2460,7 +2460,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     <div className="p-2">
                       <AIComposer
                         compact
-                        placeholderOverride="Editar ou pedir ao Canvas…"
+                        placeholderOverride={t("app.canvasPlaceholder")}
                         onSubmit={handleSendCanvasMessage}
                         onStop={handleStopCanvasGenerating}
                         isGenerating={isCanvasGenerating}
@@ -2689,7 +2689,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                 <div className="flex items-center gap-2.5 text-amber-700">
                   <ShieldAlert className="size-5 shrink-0" />
                   <h3 className="text-base font-semibold text-neutral-900">
-                    Confirmar ação do agente
+                    {t("app.confirmAgentAction")}
                   </h3>
                 </div>
 
