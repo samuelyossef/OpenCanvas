@@ -170,7 +170,8 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
       const { answers } = await openRouterDecisions({
         model: decisionsPrefs.model,
         fallbacks: decisionsPrefs.fallbacks || [],
-        state: toDecisionsState(inputBlocks),
+        // Decisions models in the OpenRouter queue reject files (PDF/images), so only the text goes; the names of the attachments are already in it.
+        state: toDecisionsState(inputBlocks.filter((block) => block.type === "text")),
         questions: toDecisionsQuestions(DECISION_QUESTIONS),
         routing: getOpenRouterPrefs().routing,
         signal,
