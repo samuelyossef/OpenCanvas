@@ -5,6 +5,16 @@
   "description": "espaço.branco: editorial and conversational workspace with Gemini (BYOK).",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/samuelyossef/openconvas.git"
+  },
+  "bugs": {
+    "url": "https://github.com/samuelyossef/openconvas/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
