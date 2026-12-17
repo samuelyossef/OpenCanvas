@@ -3,7 +3,6 @@ import {
   fetchCatalog,
   formatContextWindow,
   formatModelPrice,
-  isChatCompatible,
   searchModels,
   supportsImageEdit,
   supportsStructured,
@@ -16,14 +15,19 @@ import {
   setRouting,
 } from "../config/openrouterPrefs";
 import { MAX_FALLBACKS } from "../services/openrouterRouting";
+import {
+  FUNCTION_TABS,
+  addFallback,
+  eligible,
+  loadedAtText,
+  missingModelIds,
+  moveFallback,
+  partitionAllowed,
+  shouldApply,
+  speechOptions,
+} from "./openrouterUiContracts";
 
-const TABS = [
-  { id: "chat", label: "Chat", catalog: "chat" },
-  { id: "canvas", label: "Canvas", catalog: "chat" },
-  { id: "image", label: "Imagem", catalog: "image" },
-  { id: "speech", label: "Voz", catalog: "speech" },
-  { id: "decisions", label: "Decisions", catalog: "decisions" },
-];
+const TABS = FUNCTION_TABS;
 
 const INPUT =
   "w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-400";
@@ -46,13 +50,6 @@ function summarizeRouting(routing) {
   return parts.length ? parts.join(" · ") : "automático";
 }
 
-/** Minimal per-tab filter: only shows models with the output and route the function needs. */
-function eligible(tab, model) {
-  if (tab === "chat" || tab === "canvas")
-    return isChatCompatible(model) || model.outputModalities.length === 0;
-  return true;
-}
-
 function SaveBadge({ visible }) {
   if (!visible) return null;
   return (
@@ -63,10 +60,10 @@ function SaveBadge({ visible }) {
 }
 
 /**
- * `refreshToken` changes when a key is saved: the current tab's catalog is forcibly reloaded.
+ * `credentialsVersion` changes when a key is saved: the current tab's catalog is forcibly reloaded.
  * The model, fallback and routing controls live in the same component.
  */
-export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
+export function OpenRouterRoutingPanel({ credentialsVersion = 0 }) {
   const [tab, setTab] = useState("chat");
   const [prefs, setPrefs] = useState(getOpenRouterPrefs());
   const [catalogs, setCatalogs] = useState({});
@@ -76,6 +73,8 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
   const [status, setStatus] = useState("");
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef(null);
+  // A response from a stale request (old tab/credential) never overwrites newer ones.
+  const requestId = useRef(0);
 
   const tabInfo = TABS.find((t) => t.id === tab);
   const fn = prefs.functions[tab];
@@ -87,12 +86,22 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
   useEffect(() => {
     const kind = tabInfo.catalog;
     if (catalogs[kind]) return;
+    const id = ++requestId.current;
     setLoading(true);
     setError("");
     fetchCatalog(kind)
-      .then((list) => setCatalogs((c) => ({ ...c, [kind]: list })))
-      .catch((e) => setError(e.message || "Não foi possível carregar o catálogo."))
-      .finally(() => setLoading(false));
+      .then((list) => {
+        if (shouldApply(id, requestId.current)) {
+          setCatalogs((c) => ({ ...c, [kind]: list }));
+          setLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (shouldApply(id, requestId.current)) {
+          setError(e.message || "Não foi possível carregar o catálogo.");
+          setLoading(false);
+        }
+      });
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Saving or removing the key changes what the catalog can show: fetch again, without cache.
@@ -102,22 +111,53 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
       firstRefresh.current = false;
       return;
     }
-    const kind = tabInfo.catalog;
+    const id = ++requestId.current;
     setLoading(true);
     setError("");
-    fetchCatalog(kind, { force: true })
-      .then((list) => setCatalogs((c) => ({ ...c, [kind]: list })))
-      .catch((e) => setError(e.message || "Não foi possível carregar o catálogo."))
-      .finally(() => setLoading(false));
-  }, [refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
+    fetchCatalog(tabInfo.catalog, { force: true })
+      .then((list) => {
+        if (shouldApply(id, requestId.current)) {
+          setCatalogs((c) => ({ ...c, [tabInfo.catalog]: list }));
+          setLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (shouldApply(id, requestId.current)) {
+          setError(e.message || "Não foi possível carregar o catálogo.");
+          setLoading(false);
+        }
+      });
+  }, [credentialsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = catalogs[tabInfo.catalog] || [];
+  const loadedAt = loadedAtText(list);
   const results = useMemo(
     () => searchModels(list.filter((m) => eligible(tab, m)), query),
     [list, query, tab]
   );
   const current = list.find((m) => m.id === fn.model);
-  const unavailable = list.length > 0 && fn.model && !current;
+  const unavailableIds = new Set(missingModelIds(list, [fn.model, ...fn.fallbacks]));
+  const unavailable = unavailableIds.has(fn.model);
+
+  // "Atualizar modelos" re-runs the forced fetch of the current tab, without depending on a tab swap.
+  const forceReload = () => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setError("");
+    fetchCatalog(tabInfo.catalog, { force: true })
+      .then((nextList) => {
+        if (shouldApply(id, requestId.current)) {
+          setCatalogs((c) => ({ ...c, [tabInfo.catalog]: nextList }));
+          setLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (shouldApply(id, requestId.current)) {
+          setError(e.message || "Não foi possível carregar o catálogo.");
+          setLoading(false);
+        }
+      });
+  };
 
   const flashSaved = () => {
     setSaved(true);
@@ -130,12 +170,8 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
     setPrefs(getOpenRouterPrefs());
     flashSaved();
   };
-  const moveFallback = (index, dir) => {
-    const next = [...fn.fallbacks];
-    const target = index + dir;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    setFn({ fallbacks: next });
+  const reorderFallback = (index, dir) => {
+    setFn({ fallbacks: moveFallback(fn.fallbacks, index, dir) });
   };
   const setRoute = (patch) => {
     setRouting(patch);
@@ -143,9 +179,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
     flashSaved();
   };
 
-  const speechInfo = current?.speech?.supported_parameters || {};
-  const voices = speechInfo.voices || speechInfo.voice?.enum || [];
-  const formats = speechInfo.response_format?.enum || speechInfo.formats || ["mp3", "pcm"];
+  const { voices, formats } = speechOptions(current);
 
   // Keeps the current model selectable even when search or the cut-off hides it.
   const visibleResults = results.slice(0, 200);
@@ -208,9 +242,15 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
           placeholder="Nome, ID ou descrição — ex.: claude, flux, kokoro"
         />
         {!loading && !error && list.length > 0 && (
-          <p className="mt-1 text-[11px] text-neutral-400">
-            {results.length} {results.length === 1 ? "modelo" : "modelos"}
-            {query.trim() ? ` para “${query.trim()}”` : " no catálogo"}
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
+            <span>
+              {results.length} {results.length === 1 ? "modelo" : "modelos"}
+              {query.trim() ? ` para “${query.trim()}”` : " no catálogo"}
+              {loadedAt ? ` · ${loadedAt}` : ""}
+            </span>
+            <button type="button" className={BTN} onClick={forceReload} disabled={loading}>
+              Atualizar modelos
+            </button>
           </p>
         )}
         {loading && <p className="mt-1 text-xs text-neutral-500">Carregando catálogo oficial…</p>}
@@ -340,12 +380,15 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
               <span className="truncate text-neutral-700">
                 <span className="mr-1.5 text-neutral-400">{i + 1}.</span>
                 {id}
+                {unavailableIds.has(id) && (
+                  <span className="ml-1.5 text-amber-700">(indisponível)</span>
+                )}
               </span>
               <span className="flex shrink-0 gap-1">
                 <button
                   type="button"
                   className={BTN}
-                  onClick={() => moveFallback(i, -1)}
+                  onClick={() => reorderFallback(i, -1)}
                   disabled={i === 0}
                   aria-label={`Subir ${id}`}
                 >
@@ -354,7 +397,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                 <button
                   type="button"
                   className={BTN}
-                  onClick={() => moveFallback(i, 1)}
+                  onClick={() => reorderFallback(i, 1)}
                   disabled={i === fn.fallbacks.length - 1}
                   aria-label={`Descer ${id}`}
                 >
@@ -407,7 +450,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                     type="button"
                     className={`${BTN} shrink-0`}
                     disabled={added || fn.fallbacks.length >= MAX_FALLBACKS}
-                    onClick={() => setFn({ fallbacks: [...fn.fallbacks, m.id] })}
+                    onClick={() => setFn({ fallbacks: addFallback(fn.fallbacks, m.id, fn.model) })}
                   >
                     {added ? "Já incluído" : "Adicionar"}
                   </button>
@@ -448,7 +491,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
               <option value="latency">Latência</option>
             </select>
           </label>
-          {isChatLike && routing.sort && fn.fallbacks.length > 0 && (
+          {partitionAllowed({ tab, sort: routing.sort, fallbackCount: fn.fallbacks.length }) && (
             <label className="block">
               Distribuição entre modelos
               <select

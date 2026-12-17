@@ -208,7 +208,7 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
               Sem chave, tudo segue no Gemini. As abas mostram um ponto verde quando a função já tem modelo
               escolhido.
             </p>
-            <OpenRouterRoutingPanel refreshToken={keyVersion} />
+            <OpenRouterRoutingPanel credentialsVersion={keyVersion} />
           </section>
 
           <p className="text-[11px] text-neutral-400">
