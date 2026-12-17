@@ -229,7 +229,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
       const numA = parseSortableNumber(valA);
       const numB = parseSortableNumber(valB);
 
-      let cmp = 0;
+      let cmp;
       if (numA !== null && numB !== null) {
         cmp = numA - numB;
       } else {

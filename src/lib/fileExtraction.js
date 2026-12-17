@@ -48,7 +48,7 @@ async function extractUncached(file) {
     try {
       result = extractOffice(office.kind, bytes);
     } catch (err) {
-      throw new Error(`não consegui ler este ${office.label} (${err.message || "arquivo inválido"}).`);
+      throw new Error(`não consegui ler este ${office.label} (${err.message || "arquivo inválido"}).`, { cause: err });
     }
   } else {
     result = { text: await file.text(), notice: null };

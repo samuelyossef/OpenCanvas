@@ -1,68 +1,6 @@
 
 import { t, withLanguage } from "../i18n/index.js";
 import { attachmentMeta, elapsedMs, logEvent, logFailure, nowMark, traced } from "../lib/activityLog.js";
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowDown,
-  BookOpen,
-  Bot,
-  Calendar,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Download,
-  Edit3,
-  ExternalLink,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  FolderOpen,
-  Globe,
-  History,
-  Image as ImageIcon,
-  Layers,
-  Link2,
-  Loader2,
-  Mail,
-  Maximize2,
-  MessageSquare,
-  Mic,
-  PenLine,
-  Plug,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings,
-  Sheet,
-  ShieldAlert,
-  Sparkles,
-  Square,
-  Table2,
-  Telescope,
-  Trash2,
-  Volume2,
-  VolumeX,
-  Wand2,
-  X,
-  Bell,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  CheckCheck,
-} from "lucide-react";
 
 import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants.js";
 import {
@@ -79,13 +17,7 @@ import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.
 import { withUserInstructions } from "../config/userInstructions.js";
 import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
 import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions.js";
-import {
-  fetchCatalog,
-  supportsImageEdit,
-  supportsResponseFormat,
-  supportsStructured,
-  supportsVoice,
-} from "./openrouterCatalog.js";
+import { fetchCatalog, supportsResponseFormat, supportsStructured, supportsVoice } from "./openrouterCatalog.js";
 import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
 import { fetchWithAttemptTimeout, sendWithReserve } from "./requestAttempt.js";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
@@ -961,7 +893,7 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
       return URL.createObjectURL(blob);
     } catch (err) {
       if (err?.code === "NO_COMPATIBLE_MODEL") {
-        throw new Error("Nenhum modelo de voz escolhido aceita esta voz ou formato. Ajuste em Configurações > OpenRouter > Voz.");
+        throw new Error("Nenhum modelo de voz escolhido aceita esta voz ou formato. Ajuste em Configurações > OpenRouter > Voz.", { cause: err });
       }
       throw err;
     }
