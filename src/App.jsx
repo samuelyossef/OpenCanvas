@@ -1036,9 +1036,6 @@ export function App() {
         })
       );
 
-      // Fontes do OCR local deste envio: o documento do Canvas as mostra abaixo do texto.
-      const turnOcrSources = attachmentMeta.flatMap((a) => a.ocrSources || []);
-
       if (!userMsgId) {
         const userMessage = {
           id: `msg-u-${Date.now()}`,
@@ -1339,6 +1336,8 @@ export function App() {
       try {
         const currentCanvas = latestChatRef.current?.canvasData || {};
         const hasExistingDoc = Boolean((currentCanvas.content || "").trim());
+        // Fontes do OCR local deste envio: o documento do Canvas as mostra abaixo do texto.
+        const turnOcrSources = files.flatMap((f) => getOcrSources(f) || []);
 
         if (options.imageMode || currentCanvas.mode === "image") {
           const imgRes = await callNanoBananaImageAPI({
