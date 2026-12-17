@@ -961,7 +961,7 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
       return URL.createObjectURL(blob);
     } catch (err) {
       if (err?.code === "NO_COMPATIBLE_MODEL") {
-        throw new Error("Nenhum modelo de voz escolhido aceita esta voz ou formato. Ajuste em Configurações > OpenRouter > Voz.");
+        throw new Error("Nenhum modelo de voz escolhido aceita esta voz ou formato. Ajuste em Configurações > OpenRouter > Voz.", { cause: err });
       }
       throw err;
     }
