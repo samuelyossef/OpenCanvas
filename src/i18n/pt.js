@@ -358,6 +358,7 @@ export default {
   "svc.chooseVoiceModel": "Escolha um modelo de voz nas Configurações.",
   "svc.chooseDecisionsModel": "Escolha um modelo de decisions nas Configurações.",
   "svc.noDecisions": "OpenRouter não devolveu decisões para este pedido.",
+  "svc.decisionsKeyRejected": "OpenRouter recusou a chave de API (401). Confira a chave em Configurações.",
   "svc.noDecisionsModel": "Nenhum modelo de decisions disponível para esta operação.",
   "svc.noCompatibleModelOp": "Nenhum modelo compatível disponível para esta operação.",
   "svc.noTable": "Não encontrei uma tabela neste Canvas.",
