@@ -48,7 +48,7 @@ test("evaluateCell flags an answer without a choice as needing a human", async (
   const plan = createPlan("Urgência: Baixa/Alta");
   const decide = async () => ({ model: "m", answers: {} });
   const result = await evaluateCell({ state: "x", plan, decide });
-  assert.equal(result.value, "Não classificado");
+  assert.equal(result.value, "Not classified");
   assert.equal(result.verdict, "precisa de humano");
 });
 
@@ -61,7 +61,7 @@ test("evaluateCell passes cancellation through and wraps other failures", async 
   );
   await assert.rejects(
     evaluateCell({ state: "x", plan, decide: async () => { throw new Error("HTTP 500"); } }),
-    /Falha na avaliação: HTTP 500/
+    /Evaluation failed: HTTP 500/
   );
 });
 
@@ -105,5 +105,5 @@ test("addColumn escapes vertical bars in values", () => {
 });
 
 test("addColumn fails when there is no table", () => {
-  assert.throws(() => addColumn("só texto", "X", []), /Não encontrei uma tabela/);
+  assert.throws(() => addColumn("só texto", "X", []), /could not find a table/i);
 });

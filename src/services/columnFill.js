@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Fills a column row by row with the OpenRouter Decisions API.
 // The pure functions (plan, reading and writing the Markdown table, verdict) import nothing network-related,
 // so they run under `node --test`. The decision call is injected by the caller (ColumnFillPanel).
@@ -65,12 +66,12 @@ export async function evaluateCell({ state, plan, decide, signal }) {
     result = await decide({ state, questions: plan.questions, signal });
   } catch (err) {
     if (err?.name === "AbortError") throw err;
-    throw new Error(`Falha na avaliação: ${err?.message || "erro desconhecido"}`);
+    throw new Error(t("svc.evalFailed", { msg: err?.message || t("svc.unknownError") }));
   }
   const answer = result?.answers?.value;
   const confidence = Number(answer?.confidence ?? 0);
   const label = answer?.choice ? plan.options[answer.choice] : undefined;
-  const value = label ?? "Não classificado";
+  const value = label ?? t("svc.unclassified");
   return {
     value,
     confidence,
@@ -119,7 +120,7 @@ const formatRow = (cells) => `| ${cells.map(escapeCell).join(" | ")} |`;
  */
 export function addColumn(content, header, values) {
   const table = findTable(content);
-  if (!table) throw new Error("Não encontrei uma tabela neste Canvas.");
+  if (!table) throw new Error(t("svc.noTable"));
 
   const headers = [...table.headers];
   let column = headers.indexOf(header);

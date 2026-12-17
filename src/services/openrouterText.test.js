@@ -294,7 +294,7 @@ test("without a catalog for a special attachment, uses only the primary and warn
   assert.equal(chatCalls().length, 1);
   assert.equal(chatCalls()[0].body.model, "principal");
   assert.equal(chatCalls()[0].body.models, undefined);
-  assert.ok(steps.some((step) => /compatibilidade não confirmada/i.test(step.label)));
+  assert.ok(steps.some((step) => /compatibility not confirmed/i.test(step.label)));
 });
 
 test("Canvas without a catalog uses only the primary and returns the warning without an external callback", async () => {
@@ -311,7 +311,7 @@ test("Canvas without a catalog uses only the primary and returns the warning wit
 
   assert.equal(result.title, "T");
   assert.ok(result.compatibilityWarning, "o contrato retornado deve expor o aviso");
-  assert.match(result.compatibilityWarning, /compatibilidade não confirmada/i);
+  assert.match(result.compatibilityWarning, /compatibility not confirmed/i);
   assert.ok(calls.some((c) => c.url === "https://openrouter.ai/api/v1/models?output_modalities=all"));
   assert.equal(chatCalls().length, 1);
   assert.equal(chatCalls()[0].body.model, "acme/canvas");
@@ -388,7 +388,7 @@ test("with no compatible model, does not send an attachment to an incompatible c
         fallbacks: ["also-text"],
         catalog: [catalogModel("text-only"), catalogModel("also-text")],
       }),
-    /compatível/i,
+    /compatible/i,
   );
   assert.equal(chatCalls().length, 0);
 });
@@ -507,7 +507,7 @@ test("saved Canvas model missing from the catalog fails before any POST", async 
 
   await assert.rejects(
     () => callGeminiStructuredCanvasAction({ title: "A", content: "B", actionInstruction: "Revise" }),
-    /acme\/missing.*catálogo|catálogo.*acme\/missing/i,
+    /acme\/missing.*catalog|catalog.*acme\/missing/i,
   );
   assert.equal(chatCalls().length, 0);
 });
@@ -768,8 +768,8 @@ test("list [primary, f1, f2]: 429 and 503 go through the order, each attempt app
   assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1", "f2"]);
   assert.ok(chatCalls().every((c) => c.body.models === undefined), "nenhuma requisição usa o campo models");
   assert.equal(routes.length, 2);
-  assert.match(routes[0], /Tentou principal \(429\), passou para f1/);
-  assert.match(routes[1], /Tentou f1 \(503\), passou para f2/);
+  assert.match(routes[0], /Tried principal \(429\), moved to f1/);
+  assert.match(routes[1], /Tried f1 \(503\), moved to f2/);
 });
 
 test("with all failing, the app tries each model once and stops at the end of the list", async () => {
@@ -794,7 +794,7 @@ test("network drop on the primary moves to the next model and appears in the tra
   });
   assert.equal((await response.json()).candidates[0].content.parts[0].text, "de f1");
   assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1"]);
-  assert.match(routes[0], /Tentou principal \(falha de rede ou resposta inválida\), passou para f1/);
+  assert.match(routes[0], /Tried principal \(network failure or invalid response\), moved to f1/);
 });
 
 test("a non-JSON response moves to the next model", async () => {

@@ -6,19 +6,19 @@ import { chatComposerOptions, formatContextWindow, formatModelPrice } from "./op
 test("formats prompt and completion prices per million tokens", () => {
   assert.equal(
     formatModelPrice({ prompt: "0.000003", completion: "0.000015" }),
-    "Entrada US$ 3,00 /1M · Saída US$ 15,00 /1M"
+    "Input US$ 3,00 /1M · Output US$ 15,00 /1M"
   );
 });
 
 test("compacts equal prices", () => {
   assert.equal(
     formatModelPrice({ prompt: "0.0000025", completion: "0.0000025" }),
-    "US$ 2,50 /1M (entrada e saída)"
+    "US$ 2,50 /1M (input and output)"
   );
 });
 
 test("marks negative prices as variable", () => {
-  assert.equal(formatModelPrice({ prompt: "-1", completion: "-1" }), "Preço variável");
+  assert.equal(formatModelPrice({ prompt: "-1", completion: "-1" }), "Variable price");
 });
 
 test("returns null when there is no usable price", () => {
@@ -141,7 +141,7 @@ test("cache exposes loading metadata (loadedAt) without localStorage", async () 
 });
 
 test("unknown kind throws an error", async () => {
-  await assert.rejects(() => fetchCatalog("inexistente"), /desconhecido/i);
+  await assert.rejects(() => fetchCatalog("inexistente"), /Unknown catalog/i);
 });
 
 test("non-ok response throws an error with the status", async () => {
