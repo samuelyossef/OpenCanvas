@@ -55,8 +55,8 @@ export default [
       "react/jsx-uses-vars": "error",
       "react/jsx-uses-react": "error",
       "react-hooks/rules-of-hooks": "error",
-      // Warnings for now. Cleaning these up is a separate PR.
-      "no-unused-vars": ["warn", { varsIgnorePattern: "^_", argsIgnorePattern: "^_", caughtErrors: "none" }],
+      // Unused variables and imports are errors now that the backlog is clean.
+      "no-unused-vars": ["error", { varsIgnorePattern: "^_", argsIgnorePattern: "^_", caughtErrors: "none" }],
       "react-hooks/exhaustive-deps": "warn",
       "local/no-shadow-translate": "error",
     },
