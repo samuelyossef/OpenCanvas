@@ -4,9 +4,9 @@ import { getOpenRouterApiKey } from "../config/apiKey.js";
 import { logEvent } from "../lib/activityLog.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
 import { fetchWithAttemptTimeout } from "./requestAttempt.js";
-import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
+import { modelSupportsState, stateRequirements } from "./openrouterDecisions.js";
 import { DEFAULT_ROUTING } from "../config/openrouterPrefs.js";
-import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog.js";
+import { fetchCatalog, supportsImageEdit, supportsVoice } from "./openrouterCatalog.js";
 
 // Limites da busca na web (openrouter:web_search): até 3 buscas e 5 resultados por pedido.
 export const WEB_SEARCH_TOOL = {
@@ -16,6 +16,10 @@ export const WEB_SEARCH_TOOL = {
 
 const URL_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 const URL_DECISIONS = "https://openrouter.ai/api/v1/decisions";
+const URL_SPEECH = "https://openrouter.ai/api/v1/audio/speech";
+
+// Automatic format preference per candidate (when the user has not persisted a format).
+const SPEECH_FORMAT_PREFERENCE = ["mp3", "pcm", "wav"];
 
 /** Gemini uses uppercase types ("OBJECT"); JSON Schema uses lowercase. */
 function toJsonSchema(schema) {
@@ -524,49 +528,209 @@ export function pcmToWav(pcm, sampleRate = 24000) {
   return new Blob([header.buffer, pcm], { type: "audio/wav" });
 }
 
-/**
- * Voz em POST /api/v1/audio/speech. Resposta binária. MP3 vem como audio/mpeg; PCM é encapsulado em WAV.
- */
-export async function openRouterSpeech({ model, input, voice, responseFormat = "mp3", instructions, sampleRate, routing, signal }) {
-  if (!model) throw new Error("Escolha um modelo de voz nas Configurações.");
-  const body = { model, input, response_format: responseFormat };
-  if (voice) body.voice = voice;
-  if (instructions) body.instructions = instructions;
-  const provider = providerFor(routing);
-  if (Object.keys(provider).length) body.provider = provider;
-  const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (!res.ok) throw await openRouterError(res);
-  const bytes = await res.arrayBuffer();
-  if (responseFormat === "pcm") return pcmToWav(bytes, sampleRate || 24000);
-  return new Blob([bytes], { type: res.headers.get("content-type") || "audio/mpeg" });
+/** Format per candidate: a persisted format is never swapped; the automatic one prefers mp3 → pcm → wav. */
+function chooseSpeechFormat(model, wanted) {
+  if (wanted) return wanted;
+  const declared = model?.speech?.responseFormatValues || [];
+  if (!declared.length) return "mp3";
+  for (const format of SPEECH_FORMAT_PREFERENCE) {
+    if (declared.includes(format)) return format;
+  }
+  return declared[0];
+}
+
+/** Raw PCM (or a rate published in the Content-Type) becomes mono 16-bit WAV; the rest becomes a direct Blob. */
+function speechBlobFromBytes(bytes, contentType, { format, sampleRateHint }) {
+  const type = String(contentType || "").trim();
+  if (format === "pcm" || type.startsWith("audio/pcm") || type.includes("L16")) {
+    const rateMatch = type.match(/rate=(\d+)/);
+    const sampleRate = rateMatch ? Number(rateMatch[1]) : Number(sampleRateHint) || 24000;
+    return { blob: pcmToWav(bytes, sampleRate), sampleRate, sampleRateAssumed: !rateMatch && !sampleRateHint };
+  }
+  return { blob: new Blob([bytes], { type: type || "audio/mpeg" }), sampleRate: null, sampleRateAssumed: false };
 }
 
 /**
- * Decisions em POST /api/v1/decisions. A rota aceita um `model`, então os fallbacks são
- * attempted here, in order. 401 and cancellation stop the chain; if all fail, the last error is returned.
+ * Voice via POST /api/v1/audio/speech with catalog, fallbacks, and per-candidate formats. A persisted
+ * voice and format are never silently swapped; incompatible fallbacks leave before the POST; without
+ * an available catalog, only the primary tries (with a warning) — never unverified fallbacks.
+ * `validateCatalog: false` is internal use of the compatible `openRouterSpeech` wrapper.
  */
-export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing, signal }) {
-  if (!model) throw new Error("Escolha um modelo de decisions nas Configurações.");
-  const modelIds = decisionCandidates(model, fallbacks);
+export async function openRouterGenerateSpeech({
+  model,
+  fallbacks = [],
+  input,
+  voice,
+  responseFormat = "",
+  instructions,
+  sampleRate: sampleRateHint,
+  catalog,
+  routing,
+  signal,
+  fetchImpl = fetch,
+  validateCatalog = true,
+}) {
+  if (!model) throw new Error("Escolha um modelo de voz nas Configurações.");
+  const post = typeof fetchImpl === "function" ? fetchImpl : fetch;
   const provider = providerFor(routing);
-  let lastError = null;
-  const tentativas = [];
 
-  for (const modelId of modelIds) {
-    if (signal?.aborted) {
-      const abort = new Error("A requisição foi cancelada.");
-      abort.name = "AbortError";
-      throw abort;
+  const fields = buildModelFields({ model, fallbacks });
+  let candidates = fields.models || [fields.model];
+  let resolvedCatalog = Array.isArray(catalog) ? catalog : null;
+  let catalogWarning;
+
+  if (validateCatalog) {
+    if (!resolvedCatalog) {
+      try {
+        resolvedCatalog = await fetchCatalog("speech", { apiKey: getOpenRouterApiKey(), signal });
+      } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        catalogWarning =
+          "Aviso: compatibilidade de voz/formato não confirmada porque o catálogo de voz não está disponível; fallbacks não verificados foram ignorados.";
+        candidates = [model];
+        resolvedCatalog = null;
+      }
     }
-    const body = { model: modelId, state, questions };
-    if (Object.keys(provider).length) body.provider = provider;
+    if (resolvedCatalog) {
+      const byId = new Map(resolvedCatalog.map((item) => [item.id, item]));
+      if (!byId.has(model)) {
+        throw new Error(`O modelo de voz "${model}" não está presente no catálogo do OpenRouter. Escolha um modelo disponível.`);
+      }
+      const primary = byId.get(model);
+      if (!voice && primary.speech?.voiceValues?.length) {
+        throw new Error(`O modelo de voz "${model}" exige uma voz escolhida. Selecione uma voz em Configurações > OpenRouter > Voz.`);
+      }
+      // A manual voice unknown to the primary is allowed; the warning is recomputed against the
+      // effective model after the attempts (a fallback may confirm the voice).
+      // A persisted format is never swapped: only candidates that cover it take part (the primary
+      // included). With no candidate covering it, an explicit error comes before the POST.
+      candidates = candidates.filter((id) => {
+        const candidate = byId.get(id);
+        if (!candidate) return false;
+        const isPrimary = id === model;
+        if (!isPrimary && voice && !supportsVoice(candidate, voice)) return false;
+        const declaredFormats = candidate.speech?.responseFormatValues || [];
+        if (responseFormat && declaredFormats.length && !declaredFormats.includes(responseFormat)) return false;
+        return true;
+      });
+      if (!candidates.length) {
+        const error = new Error("Nenhum modelo de voz escolhido aceita esta voz ou formato. Ajuste em Configurações > OpenRouter > Voz.");
+        error.code = "NO_COMPATIBLE_MODEL";
+        throw error;
+      }
+    }
+  }
+
+  const { result } = await runWithModelFallback({
+    modelIds: candidates,
+    signal,
+    request: async (modelId) => {
+      const candidate = resolvedCatalog?.find((item) => item.id === modelId) || null;
+      const format = chooseSpeechFormat(candidate, responseFormat);
+      const body = { model: modelId, input, response_format: format };
+      if (voice) body.voice = voice;
+      if (instructions) body.instructions = instructions;
+      if (Object.keys(provider).length) body.provider = provider;
+      const res = await post(URL_SPEECH, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (!res.ok) throw await openRouterError(res);
+      const bytes = await res.arrayBuffer();
+      if (!bytes || !bytes.byteLength) throw new Error("OpenRouter não devolveu áudio para este pedido.");
+      const audio = speechBlobFromBytes(bytes, res.headers?.get?.("content-type"), { format, sampleRateHint });
+      return {
+        blob: audio.blob,
+        model: modelId,
+        voice: voice || null,
+        responseFormat: format,
+        sampleRate: audio.sampleRate,
+        sampleRateAssumed: audio.sampleRateAssumed,
+      };
+    },
+  });
+
+  // The voice warning applies to the effective model: a fallback may confirm the voice the primary
+  // did not announce; the unavailable-catalog warning stands on its own (in that path there are no fallbacks).
+  const effective = resolvedCatalog?.find((item) => item.id === result.model) || null;
+  const voiceWarning =
+    voice && effective && !supportsVoice(effective, voice)
+      ? `Aviso: a voz "${voice}" não é confirmada pelo catálogo para "${result.model}"; o suporte não é afirmado.`
+      : null;
+  const warning = catalogWarning || voiceWarning;
+  return warning ? { ...result, warning } : result;
+}
+
+/**
+ * Compatible wrapper: same signature and behavior as before (Blob, no catalog). The full logic
+ * with fallbacks/catalog lives in `openRouterGenerateSpeech`.
+ */
+export async function openRouterSpeech({ model, input, voice, responseFormat = "mp3", instructions, sampleRate, routing, signal, fetchImpl = fetch }) {
+  const { blob } = await openRouterGenerateSpeech({
+    model,
+    input,
+    voice,
+    responseFormat,
+    instructions,
+    sampleRate,
+    routing,
+    signal,
+    fetchImpl,
+    validateCatalog: false,
+  });
+  return blob;
+}
+
+/**
+ * Decisions via POST /api/v1/decisions. State with media requires modalities in the catalog:
+ * candidates without coverage leave before any POST. Without an available catalog, only the
+ * primary tries — never unverified fallbacks. 401 and cancellation stop the chain; total failure
+ * throws the last error (the local-rules policy lives in `openRouterDecide`).
+ */
+export async function openRouterDecisions({ model, fallbacks = [], state, questions, catalog, routing, signal, fetchImpl = fetch }) {
+  if (!model) throw new Error("Escolha um modelo de decisions nas Configurações.");
+  const post = typeof fetchImpl === "function" ? fetchImpl : fetch;
+  const provider = providerFor(routing);
+
+  const requirements = stateRequirements(state);
+  const hasSpecialRequirements = Object.values(requirements).some(Boolean);
+  const fields = buildModelFields({ model, fallbacks });
+  let candidates = fields.models || [fields.model];
+
+  let resolvedCatalog = Array.isArray(catalog) ? catalog : null;
+  if (!resolvedCatalog && hasSpecialRequirements) {
     try {
-      const res = await fetch(URL_DECISIONS, {
+      resolvedCatalog = await fetchCatalog("decisions", { apiKey: getOpenRouterApiKey(), signal });
+    } catch (error) {
+      if (error?.name === "AbortError") throw error;
+      candidates = [model];
+      resolvedCatalog = null;
+    }
+  }
+  if (resolvedCatalog) {
+    const byId = new Map(resolvedCatalog.map((item) => [item.id, item]));
+    if (!byId.has(model)) {
+      throw new Error(`O modelo de decisions "${model}" não está presente no catálogo do OpenRouter. Escolha um modelo disponível.`);
+    }
+    if (hasSpecialRequirements) {
+      candidates = candidates.filter((id) => modelSupportsState(byId.get(id), requirements));
+      if (!candidates.length) {
+        const error = new Error("Nenhum modelo de decisions compatível com o estado desta operação.");
+        error.code = "NO_COMPATIBLE_MODEL";
+        throw error;
+      }
+    }
+  }
+
+  const { result } = await runWithModelFallback({
+    modelIds: candidates,
+    signal,
+    request: async (modelId) => {
+      const body = { model: modelId, state, questions };
+      if (Object.keys(provider).length) body.provider = provider;
+      const res = await post(URL_DECISIONS, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
         body: JSON.stringify(body),
@@ -575,34 +739,22 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
       if (!res.ok) throw await openRouterError(res);
       const json = await res.json();
       if (!json?.answers) throw new Error("OpenRouter não devolveu decisões para este pedido.");
-      if (tentativas.length) {
-        logEvent({ category: "decisions", message: `Decisions respondeu com ${json.model || modelId} depois de ${tentativas.length} falha(s)`, details: { tentativas } });
-      }
       return { model: json.model || modelId, answers: json.answers };
-    } catch (err) {
-      if (err?.name === "AbortError") throw err;
-      const status = err?.status;
-      if (status === 401) {
-        logEvent({ level: "error", category: "decisions", message: `${modelId} recusou a chave (401)`, details: { modelo: modelId, status } });
-        throw err;
-      }
-      if (isRetryableDecisionStatus(status)) {
-        lastError = err;
-        tentativas.push({ modelo: modelId, status: status ?? null });
-        const proximo = modelIds[modelIds.indexOf(modelId) + 1];
-        logEvent({
-          level: "warn",
-          category: "decisions",
-          message: proximo ? `Tentou ${modelId} (${status ?? "erro"}); passando para ${proximo}` : `Tentou ${modelId} (${status ?? "erro"}); sem outro modelo na fila`,
-          details: { modelo: modelId, status: status ?? null, proximo: proximo ?? null },
-        });
-        continue;
-      }
-      logEvent({ level: "error", category: "decisions", message: `${modelId} falhou (${status ?? "erro"})`, details: { modelo: modelId, status: status ?? null } });
-      throw err;
-    }
-  }
+    },
+  });
+  return result;
+}
 
-  logEvent({ level: "error", category: "decisions", message: "Nenhum modelo de decisions respondeu", details: { tentativas } });
-  throw lastError || new Error("Nenhum modelo de decisions disponível para esta operação.");
+/**
+ * Local-rules policy: returns `{ answers, model }` or `null` when the failure is recoverable
+ * (catalog, retryable status, missing compatible candidate). 401 and cancellation propagate for
+ * key/flow review — they never become null.
+ */
+export async function openRouterDecide(args) {
+  try {
+    return await openRouterDecisions(args);
+  } catch (error) {
+    if (error?.name === "AbortError" || error?.status === 401) throw error;
+    return null;
+  }
 }

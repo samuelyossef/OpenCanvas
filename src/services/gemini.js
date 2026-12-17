@@ -76,16 +76,13 @@ import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
 import { isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { withUserInstructions } from "../config/userInstructions.js";
-import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
+import { openRouterDecide, openRouterGenerate, openRouterGenerateSpeech, openRouterImage } from "./openrouter.js";
 import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions.js";
 import {
   fetchCatalog,
-  supportsImageEdit,
-  supportsResponseFormat,
   supportsStructured,
-  supportsVoice,
 } from "./openrouterCatalog.js";
-import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
+import { keepCatalogCandidates } from "./openrouterRouting.js";
 import { fetchWithAttemptTimeout, sendWithReserve } from "./requestAttempt.js";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
 import { extractFileText } from "../lib/fileExtraction.js";
@@ -155,7 +152,7 @@ const DECISION_QUESTIONS = {
 };
 
 /** Converts responses from any provider into the object the App already consumes. */
-function normalizeDecisionAnswers(answers) {
+function normalizeDecisionAnswers(answers, effectiveModel = null) {
   if (!answers) return null;
   const intentConfidence = Number(answers.intent?.confidence || 0);
   const complexityScore = Number(answers.complexity?.score ?? 1);
@@ -178,7 +175,7 @@ function normalizeDecisionAnswers(answers) {
     needsLiveWeb,
     openInCanvas,
     wantsStructuredTable,
-    summaryBadge: `Decision 1 (${Math.round(Math.max(intentConfidence, complexityConfidence) * 100)}%)`,
+    summaryBadge: `Decision 1${effectiveModel ? ` · ${effectiveModel}` : ""} (${Math.round(Math.max(intentConfidence, complexityConfidence) * 100)}%)`,
   };
 }
 
@@ -230,24 +227,21 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
     }
   }
 
-  // With a key and a model chosen in the Decisions tab, OpenRouter takes over; if it fails, it falls back to the local rules.
+  // With a key and a model chosen in the Decisions tab, OpenRouter takes over. `openRouterDecide`
+  // returns null only on a recoverable failure — the App's local rules take over from the null,
+  // with no silent fallback uploading attachments to Gemini. 401 and cancellation propagate.
   const decisionsPrefs = getFunctionPrefs("decisions");
   if (isOpenRouterActive(getOpenRouterApiKey()) && decisionsPrefs.model) {
-    try {
-      const { answers } = await openRouterDecisions({
-        model: decisionsPrefs.model,
-        fallbacks: decisionsPrefs.fallbacks || [],
-        state: toDecisionsState(inputBlocks),
-        questions: toDecisionsQuestions(DECISION_QUESTIONS),
-        routing: getOpenRouterPrefs().routing,
-        signal,
-      });
-      return normalizeDecisionAnswers(answers);
-    } catch (err) {
-      // An invalid key (401) and cancellation stop the flow: they do not fall back to the local rules.
-      if (err?.name === "AbortError" || err?.status === 401) throw err;
-      return null;
-    }
+    const decision = await openRouterDecide({
+      model: decisionsPrefs.model,
+      fallbacks: decisionsPrefs.fallbacks || [],
+      state: toDecisionsState(inputBlocks),
+      questions: toDecisionsQuestions(DECISION_QUESTIONS),
+      routing: getOpenRouterPrefs().routing,
+      signal,
+    });
+    if (decision) return normalizeDecisionAnswers(decision.answers, decision.model);
+    return null;
   }
 
   try {
@@ -932,36 +926,18 @@ export async function callGeminiTTSAPI({ text, voiceName = "Aoede", signal }) {
   // OpenRouter only takes over voice when the function has a chosen model; otherwise it stays on Gemini.
   const speech = getFunctionPrefs("speech");
   if (isOpenRouterActive(getOpenRouterApiKey()) && speech.model) {
-    // Voice via OpenRouter: the voice is sent only if chosen; the format comes from the model/preference.
-    const responseFormat = speech.responseFormat || "mp3";
-    const catalog = await fetchCatalog("speech", { signal }).catch(() => []);
-    const compatible = (id) => {
-      if (!catalog.length) return true;
-      const model = catalog.find((m) => m.id === id);
-      return Boolean(model) && supportsVoice(model, speech.voice) && supportsResponseFormat(model, responseFormat);
-    };
-    try {
-      const { result: blob } = await runWithModelFallback({
-        modelIds: [speech.model, ...speech.fallbacks],
-        isCompatible: compatible,
-        request: (model) =>
-          openRouterSpeech({
-            model,
-            input: cleanText,
-            voice: speech.voice || undefined,
-            responseFormat,
-            routing: getOpenRouterPrefs().routing,
-            signal,
-          }),
-        signal,
-      });
-      return URL.createObjectURL(blob);
-    } catch (err) {
-      if (err?.code === "NO_COMPATIBLE_MODEL") {
-        throw new Error("Nenhum modelo de voz escolhido aceita esta voz ou formato. Ajuste em Configurações > OpenRouter > Voz.");
-      }
-      throw err;
-    }
+    // Voice via OpenRouter: voice/format validation, per-candidate formats, and fallbacks stay in
+    // the service; the player keeps receiving a string Object URL.
+    const { blob } = await openRouterGenerateSpeech({
+      model: speech.model,
+      fallbacks: speech.fallbacks,
+      input: cleanText,
+      voice: speech.voice || undefined,
+      responseFormat: speech.responseFormat || "",
+      routing: getOpenRouterPrefs().routing,
+      signal,
+    });
+    return URL.createObjectURL(blob);
   }
 
   const buildPayload = (ttsModel) => ({
