@@ -10,6 +10,7 @@ import { CanvasDocumentView } from "./components/CanvasDocumentView";
 import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
+import { getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import {
@@ -1025,10 +1026,12 @@ export function App() {
       const attachmentMeta = await Promise.all(
         files.map(async (f) => {
           const preview = await buildTabularPreview(f);
+          const ocrSources = getOcrSources(f);
           return {
             name: f.name,
             label: getFileDescriptor(f).label,
             ...(preview ? { table: preview } : {}),
+            ...(ocrSources ? { ocrSources } : {}),
           };
         })
       );
