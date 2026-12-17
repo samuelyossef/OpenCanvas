@@ -1,67 +1,8 @@
 import { t } from "../i18n";
 
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowDown,
-  BookOpen,
-  Bot,
-  Calendar,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Download,
-  Edit3,
-  ExternalLink,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  FolderOpen,
-  Globe,
-  History,
-  Image as ImageIcon,
-  Layers,
-  Link2,
-  Loader2,
-  Mail,
-  Maximize2,
-  MessageSquare,
-  Mic,
-  PenLine,
-  Plug,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings,
-  Sheet,
-  ShieldAlert,
-  Sparkles,
-  Square,
-  Table2,
-  Telescope,
-  Trash2,
-  Volume2,
-  VolumeX,
-  Wand2,
-  X,
-  Bell,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  CheckCheck,
-} from "lucide-react";
+import React, { memo, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { ArrowUp, ArrowUpDown, ArrowDown, Check, Copy, Download, Maximize2, Search, Table2, X } from "lucide-react";
 
 import { cn, parseMarkdownTableLines, parseSortableNumber, stripInlineMarkdown, tableToCsv, tableToMarkdown } from "../lib/utils";
 import { DataChartBlockView } from "./DataElements.jsx";
@@ -127,33 +68,33 @@ export const InlineFormattedText = memo(function InlineFormattedText({ text }) {
 
   return (
     <>
-      {tokens.map((t, idx) => {
-        if (t.type === "bold") return <strong key={idx} className="font-semibold text-neutral-900">{t.value}</strong>;
-        if (t.type === "italic") return <em key={idx} className="italic text-neutral-700">{t.value}</em>;
-        if (t.type === "code") {
+      {tokens.map((token, idx) => {
+        if (token.type === "bold") return <strong key={idx} className="font-semibold text-neutral-900">{token.value}</strong>;
+        if (token.type === "italic") return <em key={idx} className="italic text-neutral-700">{token.value}</em>;
+        if (token.type === "code") {
           return (
             <code
               key={idx}
               className="rounded-md border border-neutral-200/80 bg-neutral-100 px-1.5 py-0.5 font-mono text-[13px] text-neutral-800"
             >
-              {t.value}
+              {token.value}
             </code>
           );
         }
-        if (t.type === "link") {
+        if (token.type === "link") {
           return (
             <a
               key={idx}
-              href={t.href}
+              href={token.href}
               target="_blank"
               rel="noreferrer"
               className="font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-4 transition-colors hover:decoration-neutral-900"
             >
-              {t.label}
+              {token.label}
             </a>
           );
         }
-        return <React.Fragment key={idx}>{t.value}</React.Fragment>;
+        return <React.Fragment key={idx}>{token.value}</React.Fragment>;
       })}
     </>
   );

@@ -1,66 +1,7 @@
 
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowDown,
-  BookOpen,
-  Bot,
-  Calendar,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Download,
-  Edit3,
-  ExternalLink,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  FolderOpen,
-  Globe,
-  History,
-  Image as ImageIcon,
-  Layers,
-  Link2,
-  Loader2,
-  Mail,
-  Maximize2,
-  MessageSquare,
-  Mic,
-  PenLine,
-  Plug,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings,
-  Sheet,
-  ShieldAlert,
-  Sparkles,
-  Square,
-  Table2,
-  Telescope,
-  Trash2,
-  Volume2,
-  VolumeX,
-  Wand2,
-  X,
-  Bell,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  CheckCheck,
-} from "lucide-react";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUp, Check, ChevronUp, Globe, Image as ImageIcon, Link2, Mic, Plus, RotateCcw, Square, Telescope, X } from "lucide-react";
 
 import { VoiceBars } from "./ui";
 import { CHAT_MODELS, DICTATION, NANO_BANANA_MODELS, PROMPTS, SPRING } from "../config/constants";
@@ -159,8 +100,8 @@ export const AIComposer = memo(function AIComposer({
 
   useEffect(() => {
     if (hasText || listening || placeholderOverride) return;
-    const t = setInterval(() => setPromptIdx((p) => (p + 1) % prompts.length), 3200);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setPromptIdx((p) => (p + 1) % prompts.length), 3200);
+    return () => clearInterval(timer);
   }, [hasText, listening, prompts.length, placeholderOverride]);
 
   useEffect(() => () => clearTimeout(typing.current), []);

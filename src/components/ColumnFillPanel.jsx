@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { useMemo, useRef, useState } from "react";
 
 import { getFunctionPrefs } from "../config/openrouterPrefs";
-import { attachmentMeta, logEvent } from "../lib/activityLog.js";
+import { logEvent } from "../lib/activityLog.js";
 import { toastStore } from "../lib/notifications";
 import { addColumn, createPlan, evaluateCell, findTable } from "../services/columnFill";
 import { openRouterDecisions } from "../services/openrouter";

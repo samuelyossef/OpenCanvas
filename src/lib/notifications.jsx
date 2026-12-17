@@ -1,66 +1,7 @@
 
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowDown,
-  BookOpen,
-  Bot,
-  Calendar,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Download,
-  Edit3,
-  ExternalLink,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  FolderOpen,
-  Globe,
-  History,
-  Image as ImageIcon,
-  Layers,
-  Link2,
-  Loader2,
-  Mail,
-  Maximize2,
-  MessageSquare,
-  Mic,
-  PenLine,
-  Plug,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings,
-  Sheet,
-  ShieldAlert,
-  Sparkles,
-  Square,
-  Table2,
-  Telescope,
-  Trash2,
-  Volume2,
-  VolumeX,
-  Wand2,
-  X,
-  Bell,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  CheckCheck,
-} from "lucide-react";
+import React, { memo, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { X, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 
 import { cn } from "./utils";
 import { t } from "../i18n/index.js";
@@ -139,7 +80,7 @@ export const toastStore = {
     return id;
   },
   remove(id) {
-    this.items = this.items.filter((t) => t.id !== id);
+    this.items = this.items.filter((item) => item.id !== id);
     this.emit();
   },
 };
@@ -198,14 +139,14 @@ export const ToastContainer = memo(function ToastContainer() {
       style={{ gap: hovered ? 10 : -34 }}
     >
       <AnimatePresence initial={false} mode="popLayout">
-        {items.map((t, index) => {
+        {items.map((toast, index) => {
           const isFront = index === 0;
           const depthScale = hovered ? 1 : Math.max(0.92, 1 - index * 0.035);
           const depthOpacity = hovered ? 1 : Math.max(0.55, 1 - index * 0.16);
 
           return (
             <motion.div
-              key={t.id}
+              key={toast.id}
               layout
               initial={{ opacity: 0, y: 18, scale: 0.95 }}
               animate={{
@@ -218,11 +159,11 @@ export const ToastContainer = memo(function ToastContainer() {
               style={{ zIndex: 50 - index }}
               className={cn(
                 "pointer-events-auto relative flex w-[min(360px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border backdrop-blur-md transition-shadow",
-                t.tone === "success"
+                toast.tone === "success"
                   ? "border-emerald-200/90 bg-white/95 text-emerald-950 shadow-[0_14px_30px_-10px_rgb(16_185_129/0.18)]"
-                  : t.tone === "warning"
+                  : toast.tone === "warning"
                   ? "border-amber-200/90 bg-white/95 text-amber-950 shadow-[0_14px_30px_-10px_rgb(245_158_11/0.18)]"
-                  : t.tone === "error"
+                  : toast.tone === "error"
                   ? "border-red-200/90 bg-white/95 text-red-950 shadow-[0_14px_30px_-10px_rgb(239_68_68/0.2)]"
                   : "border-neutral-200/90 bg-white/95 text-neutral-900 shadow-[0_14px_30px_-10px_rgb(0_0_0/0.14)]",
                 isFront && "ring-1 ring-black/[0.03]"
@@ -230,10 +171,10 @@ export const ToastContainer = memo(function ToastContainer() {
             >
               <div className="flex items-start gap-2.5 px-3.5 py-3 text-xs">
                 <span className="mt-0.5">
-                  <ToastToneIcon tone={t.tone} />
+                  <ToastToneIcon tone={toast.tone} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="leading-snug font-medium">{t.text}</p>
+                  <p className="leading-snug font-medium">{toast.text}</p>
                   {items.length > 1 && isFront && !hovered && (
                     <p className="mt-1 text-[10.5px] text-neutral-400">
                       +{items.length - 1} na pilha · passe o mouse para expandir
@@ -241,12 +182,12 @@ export const ToastContainer = memo(function ToastContainer() {
                   )}
                 </div>
 
-                {t.onUndoAction && (
+                {toast.onUndoAction && (
                   <button
                     type="button"
                     onClick={() => {
-                      t.onUndoAction();
-                      toastStore.remove(t.id);
+                      toast.onUndoAction();
+                      toastStore.remove(toast.id);
                     }}
                     className="shrink-0 cursor-pointer rounded-full bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white transition-opacity hover:opacity-90"
                   >
@@ -256,7 +197,7 @@ export const ToastContainer = memo(function ToastContainer() {
 
                 <button
                   type="button"
-                  onClick={() => toastStore.remove(t.id)}
+                  onClick={() => toastStore.remove(toast.id)}
                   aria-label={t("notif.close")}
                   className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800"
                 >
@@ -264,19 +205,19 @@ export const ToastContainer = memo(function ToastContainer() {
                 </button>
               </div>
 
-              {t.duration > 0 && (
+              {toast.duration > 0 && (
                 <motion.div
                   initial={{ scaleX: 1 }}
                   animate={{ scaleX: 0 }}
-                  transition={{ duration: t.duration / 1000, ease: "linear" }}
+                  transition={{ duration: toast.duration / 1000, ease: "linear" }}
                   style={{ transformOrigin: "left" }}
                   className={cn(
                     "h-[2px] w-full opacity-55",
-                    t.tone === "success"
+                    toast.tone === "success"
                       ? "bg-emerald-500"
-                      : t.tone === "warning"
+                      : toast.tone === "warning"
                       ? "bg-amber-500"
-                      : t.tone === "error"
+                      : toast.tone === "error"
                       ? "bg-red-500"
                       : "bg-neutral-800"
                   )}
