@@ -159,8 +159,8 @@ export const AIComposer = memo(function AIComposer({
 
   useEffect(() => {
     if (hasText || listening || placeholderOverride) return;
-    const t = setInterval(() => setPromptIdx((p) => (p + 1) % prompts.length), 3200);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setPromptIdx((p) => (p + 1) % prompts.length), 3200);
+    return () => clearInterval(timer);
   }, [hasText, listening, prompts.length, placeholderOverride]);
 
   useEffect(() => () => clearTimeout(typing.current), []);

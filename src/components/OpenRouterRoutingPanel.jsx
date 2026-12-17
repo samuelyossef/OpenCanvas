@@ -80,7 +80,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef(null);
 
-  const tabInfo = TABS.find((t) => t.id === tab);
+  const tabInfo = TABS.find((tabDef) => tabDef.id === tab);
   const fn = prefs.functions[tab];
   const routing = prefs.routing;
   const isChatLike = tab === "chat" || tab === "canvas";
@@ -164,17 +164,17 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
   return (
     <div className="mt-4 space-y-5">
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Funções do OpenRouter">
-        {TABS.map((t) => {
-          const configured = Boolean(prefs.functions[t.id]?.model);
-          const active = tab === t.id;
+        {TABS.map((tabDef) => {
+          const configured = Boolean(prefs.functions[tabDef.id]?.model);
+          const active = tab === tabDef.id;
           return (
             <button
-              key={t.id}
+              key={tabDef.id}
               type="button"
               role="tab"
               aria-selected={active}
               onClick={() => {
-                setTab(t.id);
+                setTab(tabDef.id);
                 setQuery("");
                 setStatus("");
               }}
@@ -190,7 +190,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                   aria-hidden="true"
                 />
               )}
-              {t.label}
+              {tabDef.label}
               <span className="sr-only">
                 {configured ? t("routing.modelSet") : t("routing.noModel")}
               </span>

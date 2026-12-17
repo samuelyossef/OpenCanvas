@@ -633,7 +633,7 @@ async function callGeminiTextAPIImpl({
     response = await sendWithRetry(payload, activeEndpointModel);
 
     if (!response.ok && response.status === 400 && (urlContextUsed || codeExecutionUsed)) {
-      const tools = activeTools.filter((t) => !t.url_context && !t.code_execution);
+      const tools = activeTools.filter((tool) => !tool.url_context && !tool.code_execution);
       payload = { ...payload, tools: tools.length > 0 ? tools : undefined };
       response = await sendWithRetry(payload, activeEndpointModel);
       urlContextUsed = false;

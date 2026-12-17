@@ -86,7 +86,7 @@ export function toOpenRouterBody(payload, model, opts = {}) {
   if (Object.keys(provider).length) body.provider = provider;
 
 
-  const functions = tools.flatMap((t) => t.functionDeclarations || []);
+  const functions = tools.flatMap((tool) => tool.functionDeclarations || []);
   if (functions.length) {
     body.tools = functions.map((f) => ({
       type: "function",
@@ -94,7 +94,7 @@ export function toOpenRouterBody(payload, model, opts = {}) {
     }));
   }
   // Web search through the current OpenRouter path, billed separately from the model.
-  if (tools.some((t) => t.google_search)) {
+  if (tools.some((tool) => tool.google_search)) {
     body.tools = [...(body.tools || []), WEB_SEARCH_TOOL];
   }
 
