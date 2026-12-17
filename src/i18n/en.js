@@ -53,6 +53,8 @@ export default {
   "app.canvasOpenFailed": "Could not open \"{name}\": {message}.",
   "app.imageUpdatedCanvas": "Image updated in the Canvas.",
   "app.docUpdatedCanvas": "Document updated in the Canvas.",
+  "app.canvasNoChange": "The model returned no document, so the Canvas was not changed.",
+  "app.canvasTurnFailed": "The document was not changed: {message}",
   "app.welcomeTitle": "Blank simplicity.",
   "app.welcomeBody": "A clean, quiet screen free of distractions. Ready for your ideas, texts or projects.",
   "prompt.essay": "Write a short essay about digital minimalism…",
