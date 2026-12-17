@@ -2,50 +2,50 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Permitir editar células da planilha XLSX no botão **Editor** do Canvas e salvar as alterações de volta no Markdown das tabelas, mantendo Preview, exportação e texto externo consistentes.
+**Goal:** Allow editing the XLSX spreadsheet cells in the Canvas **Editor** button and save the changes back to the Markdown of the tables, keeping Preview, export and external text consistent.
 
-**Architecture:** O viewer oficial ganha um modo editável (`readOnly: false`) e emite um snapshot do workbook após cada edição confirmada. Um utilitário puro converte o snapshot em tabelas e reescreve apenas os blocos de tabela do Markdown, preservando texto fora das tabelas, alinhamento e Markdown inline de células não editadas. O Editor alterna entre grade (padrão) e Markdown por um seletor secundário.
+**Architecture:** The official viewer gains an editable mode (`readOnly: false`) and emits a workbook snapshot after each confirmed edit. A pure utility converts the snapshot into tables and rewrites only the table blocks of the Markdown, preserving text outside the tables, alignment and the inline Markdown of untouched cells. The Editor switches between grid (default) and Markdown through a secondary selector.
 
-**Tech Stack:** React 18, JavaScript/JSX, Vite 6, Tailwind CSS 4, `@extend-ai/react-xlsx` 0.24.4, SheetJS 0.20.3, testes nativos `node:test`.
+**Tech Stack:** React 18, JavaScript/JSX, Vite 6, Tailwind CSS 4, `@extend-ai/react-xlsx` 0.24.4, SheetJS 0.20.3, native `node:test` tests.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-canvas-xlsx-editing-design.md`
 
 ## Global Constraints
 
-- Alterar somente documentos do Canvas que contenham tabelas; `DataTableBlockView` e as tabelas do chat não mudam.
-- `canvasData.content` (Markdown) continua sendo a única fonte persistida; nenhum campo ou formato novo é criado.
-- Preview permanece somente leitura; a edição existe apenas na aba Editor e na visão Planilha.
-- Texto fora das tabelas, ordem das tabelas e alinhamento das colunas são preservados.
-- O projeto não é um repositório Git; não inicializar Git nem criar commits.
-- Não adicionar dependências nem framework de testes; usar `node:test`/`node:assert/strict` e os pacotes já instalados.
-- Células com `=`, `+`, `-`, `@` continuam texto literal, nunca fórmulas.
+- Change only Canvas documents that contain tables; `DataTableBlockView` and the chat tables do not change.
+- `canvasData.content` (Markdown) remains the only persisted source; no new field or format is created.
+- Preview stays read-only; editing exists only in the Editor tab and in the Spreadsheet view.
+- Text outside the tables, the order of the tables and column alignment are preserved.
+- The project is not a Git repository; do not initialize Git or create commits.
+- Do not add dependencies or a test framework; use `node:test`/`node:assert/strict` and the packages already installed.
+- Cells with `=`, `+`, `-`, `@` remain literal text, never formulas.
 
 ## Review Focus
 
-- Editar uma célula e trocar para Preview antes do debounce: o valor deve aparecer mesmo assim; coberto pela verificação de navegador na Task 4.
-- Célula contendo `|`: não pode deslocar colunas depois de salvar e reabrir; coberto por `round-trips pipes through markdown` na Task 1.
-- Célula não editada com `**negrito**`, link ou código: a formatação deve permanecer; coberto por `preserves inline markdown of untouched cells` na Task 1.
-- Texto antes/depois e segunda tabela: nada pode ser duplicado, apagado ou reordenado; coberto por `replaces only the matching table blocks` na Task 1.
-- Digitar em uma célula ou redimensionar colunas: o viewer não pode remontar nem perder o foco a cada salvamento; coberto pela verificação de navegador na Task 4.
+- Edit a cell and switch to Preview before the debounce: the value must appear anyway; covered by the browser check in Task 4.
+- Cell containing `|`: it must not shift columns after saving and reopening; covered by `round-trips pipes through markdown` in Task 1.
+- Untouched cell with `**bold**`, link or code: the formatting must remain; covered by `preserves inline markdown of untouched cells` in Task 1.
+- Text before/after and second table: nothing may be duplicated, deleted or reordered; covered by `replaces only the matching table blocks` in Task 1.
+- Typing in a cell or resizing columns: the viewer must not remount or lose focus on every save; covered by the browser check in Task 4.
 
 ---
 
-### Task 1: Ida e volta Markdown ↔ snapshot XLSX
+### Task 1: Markdown ↔ XLSX snapshot round trip
 
 **Files:**
-- Modify: `src/lib/utils.js` (`parseMarkdownTableLines`, linhas 433–456)
+- Modify: `src/lib/utils.js` (`parseMarkdownTableLines`, lines 433–456)
 - Modify: `src/lib/canvasSpreadsheet.js`
 - Modify: `src/lib/canvasSpreadsheet.test.js`
 
 **Interfaces:**
-- Consumes: `parseMarkdownTableLines(lines)`, `tableToMarkdown(headers, rows, alignments)`, `stripInlineMarkdown(value)` de `src/lib/utils.js`.
+- Consumes: `parseMarkdownTableLines(lines)`, `tableToMarkdown(headers, rows, alignments)`, `stripInlineMarkdown(value)` from `src/lib/utils.js`.
 - Produces: `workbookBufferToTables(buffer: ArrayBuffer | Uint8Array): Array<{ headers: string[], rows: string[][] }>`.
 - Produces: `applyTablesToMarkdown(content: string, tables: Array<{ headers: string[], rows: string[][] }>): string`.
-- Mantém: `createCanvasWorkbook(content, title)` e `hasCanvasTables(content)`.
+- Keeps: `createCanvasWorkbook(content, title)` and `hasCanvasTables(content)`.
 
-- [ ] **Step 1: Escrever os testes que devem falhar**
+- [ ] **Step 1: Write the tests that must fail**
 
-Acrescentar a `src/lib/canvasSpreadsheet.test.js` (importando também `parseMarkdownTableLines` e `tableToMarkdown` de `./utils.js`, e `applyTablesToMarkdown`, `workbookBufferToTables` do módulo em teste):
+Append to `src/lib/canvasSpreadsheet.test.js` (also importing `parseMarkdownTableLines` and `tableToMarkdown` from `./utils.js`, and `applyTablesToMarkdown`, `workbookBufferToTables` from the module under test):
 
 ```js
 test("splits table rows on unescaped pipes only", () => {
@@ -154,14 +154,14 @@ test("leaves content unchanged when there are no tables to apply", () => {
 });
 ```
 
-- [ ] **Step 2: Executar os testes e confirmar a falha**
+- [ ] **Step 2: Run the tests and confirm the failure**
 
 Run: `node --test src/lib/canvasSpreadsheet.test.js`
-Expected: FAIL com `workbookBufferToTables is not a function` e/ou `assert` de pipe.
+Expected: FAIL with `workbookBufferToTables is not a function` and/or a pipe assertion.
 
-- [ ] **Step 3: Fazer `parseMarkdownTableLines` respeitar `\|`**
+- [ ] **Step 3: Make `parseMarkdownTableLines` respect `\|`**
 
-Substituir o `parseRow` em `src/lib/utils.js` para dividir somente em pipes não escapados e converter `\|` em `|`:
+Replace `parseRow` in `src/lib/utils.js` so it splits only on unescaped pipes and converts `\|` to `|`:
 
 ```js
 const parseRow = (row) => {
@@ -187,48 +187,48 @@ const parseRow = (row) => {
 };
 ```
 
-- [ ] **Step 4: Implementar `workbookBufferToTables` e `applyTablesToMarkdown`**
+- [ ] **Step 4: Implement `workbookBufferToTables` and `applyTablesToMarkdown`**
 
-Em `src/lib/canvasSpreadsheet.js`:
+In `src/lib/canvasSpreadsheet.js`:
 
-1. `workbookBufferToTables(buffer)` lê com `XLSX.read(buffer, { type: "array" })` e, para cada `SheetNames` na ordem, usa `XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", blankrows: true, raw: false })`. Normalizar todas as linhas para a largura da última coluna não vazia, remover linhas finais totalmente vazias e devolver `{ headers, rows }` (a primeira linha é o cabeçalho). Uma aba sem nenhuma célula gera `{ headers: [], rows: [] }`.
-2. `applyTablesToMarkdown(content = "", tables = [])` retorna `content` inalterado quando `tables` está vazio. Localizar os blocos com um scanner próprio sobre `content.split("\n")`: alternar estado dentro de cercas ` ``` ` e considerar início de tabela a linha que contém `|` seguida por `/^\|?[\s:-]+\|[\s|:-]+$/`; consumir as linhas seguintes enquanto contiverem `|` e não casarem `/^[-*_]{3,}$/`.
-3. Para o bloco de índice `i`, quando `tables[i]` tiver cabeçalho, recalcular com `tableToMarkdown` usando os alinhamentos originais (`parseMarkdownTableLines(blockLines)`) e manter o texto original da célula quando `stripInlineMarkdown(originalCell) === stripInlineMarkdown(newValue)`. Linhas/colunas novas usam o valor da planilha; um bloco sem tabela correspondente fica como está.
-4. Tabelas além da quantidade de blocos são acrescentadas ao final, separadas por uma linha em branco. Reconstruir o conteúdo preservando todas as linhas fora dos blocos.
+1. `workbookBufferToTables(buffer)` reads with `XLSX.read(buffer, { type: "array" })` and, for each entry of `SheetNames` in order, uses `XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", blankrows: true, raw: false })`. Normalize all rows to the width of the last non-empty column, remove trailing completely empty rows and return `{ headers, rows }` (the first row is the header). A sheet with no cells at all yields `{ headers: [], rows: [] }`.
+2. `applyTablesToMarkdown(content = "", tables = [])` returns `content` unchanged when `tables` is empty. Locate the blocks with its own scanner over `content.split("\n")`: toggle state inside ` ``` ` fences and treat as the start of a table a line that contains `|` followed by `/^\|?[\s:-]+\|[\s|:-]+$/`; consume the following lines while they contain `|` and do not match `/^[-*_]{3,}$/`.
+3. For block index `i`, when `tables[i]` has a header, recompute it with `tableToMarkdown` using the original alignments (`parseMarkdownTableLines(blockLines)`) and keep the original cell text when `stripInlineMarkdown(originalCell) === stripInlineMarkdown(newValue)`. New rows/columns use the spreadsheet value; a block with no matching table stays as is.
+4. Tables beyond the number of blocks are appended at the end, separated by a blank line. Rebuild the content preserving all lines outside the blocks.
 
-- [ ] **Step 5: Executar os testes e confirmar o sucesso**
+- [ ] **Step 5: Run the tests and confirm success**
 
 Run: `node --test src/lib/canvasSpreadsheet.test.js`
-Expected: todos os testes PASS.
+Expected: all tests PASS.
 
-- [ ] **Step 6: Rodar a suíte completa**
+- [ ] **Step 6: Run the full suite**
 
 Run: `npm test`
-Expected: 19 testes PASS (12 existentes + 7 novos).
+Expected: 19 tests PASS (12 existing + 7 new).
 
 ---
 
-### Task 2: Viewer XLSX editável com snapshot
+### Task 2: Editable XLSX viewer with snapshot
 
 **Files:**
 - Modify: `src/components/extend/xlsx-viewer.tsx`
-  - `XlsxViewerPreview` (linha ~1297)
-  - `XlsxViewerContent` (linha ~1334)
-  - `XlsxWorkbookLoadedViewer` (linha ~1553)
-  - `XlsxWorkbookSurface` (linha ~1180)
+  - `XlsxViewerPreview` (line ~1297)
+  - `XlsxViewerContent` (line ~1334)
+  - `XlsxWorkbookLoadedViewer` (line ~1553)
+  - `XlsxWorkbookSurface` (line ~1180)
 
 **Interfaces:**
-- Produces: `XlsxViewerPreview` aceita `readOnly?: boolean` (padrão `true`) e `onWorkbookChange?: (snapshot: Uint8Array) => void`.
-- Consumes: `useXlsxViewerController` já instalado; `controller.revision` e `controller.getXlsxBytes(): Promise<Uint8Array | null>` (o controlador React não expõe `exportSnapshot`; esse método pertence ao workbook vanilla).
-- Consumes: nada da Task 1 (esta task só entrega o snapshot bruto).
+- Produces: `XlsxViewerPreview` accepts `readOnly?: boolean` (default `true`) and `onWorkbookChange?: (snapshot: Uint8Array) => void`.
+- Consumes: `useXlsxViewerController` already installed; `controller.revision` and `controller.getXlsxBytes(): Promise<Uint8Array | null>` (the React controller does not expose `exportSnapshot`; that method belongs to the vanilla workbook).
+- Consumes: nothing from Task 1 (this task only delivers the raw snapshot).
 
-- [ ] **Step 1: Propagar `readOnly` até o `XlsxViewer`**
+- [ ] **Step 1: Propagate `readOnly` to `XlsxViewer`**
 
-Adicionar `readOnly = true` em `XlsxWorkbookSurface` e trocar o prop fixo `<XlsxViewer ... readOnly ...>` por `readOnly={readOnly}`. Em `XlsxWorkbookLoadedViewer`, usar `readOnly` dentro do objeto memoizado de `useXlsxViewerController` (dependências `[fileName, workbookBuffer, readOnly]`) e repassá-lo a `XlsxWorkbookSurface`. Em `XlsxViewerPreview` e `XlsxViewerContent`, declarar o parâmetro e repassar; o padrão continua `true` para não alterar o Preview atual.
+Add `readOnly = true` in `XlsxWorkbookSurface` and replace the fixed prop `<XlsxViewer ... readOnly ...>` with `readOnly={readOnly}`. In `XlsxWorkbookLoadedViewer`, use `readOnly` inside the memoized object of `useXlsxViewerController` (dependencies `[fileName, workbookBuffer, readOnly]`) and pass it to `XlsxWorkbookSurface`. In `XlsxViewerPreview` and `XlsxViewerContent`, declare the parameter and pass it on; the default stays `true` so the current Preview does not change.
 
-- [ ] **Step 2: Emitir o snapshot após edição**
+- [ ] **Step 2: Emit the snapshot after an edit**
 
-Ainda em `XlsxWorkbookLoadedViewer`, manter `onWorkbookChange` em um `React.useRef` atualizado a cada render. Criar `committedRevisionRef` iniciado com `controller.revision` e uma função assíncrona `flushWorkbookChange`:
+Still in `XlsxWorkbookLoadedViewer`, keep `onWorkbookChange` in a `React.useRef` updated on every render. Create `committedRevisionRef` initialized with `controller.revision` and an async function `flushWorkbookChange`:
 
 ```tsx
 const flushWorkbookChange = React.useCallback(async () => {
@@ -240,50 +240,50 @@ const flushWorkbookChange = React.useCallback(async () => {
     const bytes = await controller.getXlsxBytes()
     if (bytes) onWorkbookChangeRef.current(bytes)
   } catch {
-    // Mantém a sessão; a próxima edição tenta novamente.
+    // Keeps the session; the next edit tries again.
   }
 }, [controller, readOnly])
 ```
 
-Disparar um `setTimeout` de 350 ms sempre que `controller.revision` mudar e a revisão ainda não tiver sido salva; limpar o timer no cleanup. Adicionar um efeito separado cujo cleanup (dependência `[flushWorkbookChange]`) chame `void flushWorkbookChange()`, garantindo o salvamento ao fechar/trocar de aba. Não emitir nada em modo `readOnly` nem na revisão inicial.
+Trigger a `setTimeout` of 350 ms whenever `controller.revision` changes and the revision has not been saved yet; clear the timer in the cleanup. Add a separate effect whose cleanup (dependency `[flushWorkbookChange]`) calls `void flushWorkbookChange()`, guaranteeing the save when closing/switching tabs. Do not emit anything in `readOnly` mode or on the initial revision.
 
-- [ ] **Step 3: Verificar compilação**
+- [ ] **Step 3: Check compilation**
 
 Run: `npm run build`
-Expected: build concluído sem erro de tipo/import (o Vite remove os tipos, mas o arquivo precisa continuar sintaticamente válido).
+Expected: build completes without type/import errors (Vite removes the types, but the file must remain syntactically valid).
 
 ---
 
-### Task 3: Integração no Canvas e seletor Planilha/Markdown
+### Task 3: Canvas integration and Spreadsheet/Markdown selector
 
 **Files:**
 - Modify: `src/components/CanvasSpreadsheetView.jsx`
 - Modify: `src/components/CanvasDocumentView.jsx`
-- Modify: `src/App.jsx` (perto de `isPureTextCanvas`, linha ~1324; barra do Canvas, linha ~1746; contêiner, linha ~1860)
+- Modify: `src/App.jsx` (near `isPureTextCanvas`, line ~1324; Canvas bar, line ~1746; container, line ~1860)
 
 **Interfaces:**
-- Consumes: `workbookBufferToTables(buffer)` e `applyTablesToMarkdown(content, tables)` da Task 1.
-- Consumes: `XlsxViewerPreview` com `readOnly` e `onWorkbookChange` da Task 2.
+- Consumes: `workbookBufferToTables(buffer)` and `applyTablesToMarkdown(content, tables)` from Task 1.
+- Consumes: `XlsxViewerPreview` with `readOnly` and `onWorkbookChange` from Task 2.
 - Produces: `CanvasSpreadsheetView({ content, title, editable = false, onContentChange })`.
-- Produces: `CanvasDocumentView` aceita `isSpreadsheetCanvas: boolean` e `spreadsheetEditable: boolean` (substituindo `isSpreadsheetPreview`).
-- Produces: estado `canvasEditorView` em `App.jsx` com valores `"sheet" | "markdown"` e padrão `"sheet"`.
+- Produces: `CanvasDocumentView` accepts `isSpreadsheetCanvas: boolean` and `spreadsheetEditable: boolean` (replacing `isSpreadsheetPreview`).
+- Produces: state `canvasEditorView` in `App.jsx` with values `"sheet" | "markdown"` and default `"sheet"`.
 
-- [ ] **Step 1: Tornar `CanvasSpreadsheetView` editável e com proteção contra remontagem**
+- [ ] **Step 1: Make `CanvasSpreadsheetView` editable and protected against remounting**
 
-No componente:
+In the component:
 
-1. Trocar o `useMemo` do workbook por estado inicializado por um efeito que executa uma vez e recalcula quando `content` mudar, ignorando o eco do próprio conteúdo salvo (`lastEmittedRef`). Manter `contentRef` sempre atualizado para encadear salvamentos rápidos.
-2. Revogar a URL de blob no cleanup do efeito do workbook, como hoje.
-3. Criar `handleWorkbookChange(buffer)`: ignorar quando `!editable` ou sem `onContentChange`; converter com `workbookBufferToTables`, aplicar com `applyTablesToMarkdown(contentRef.current, tables)`, retornar se o resultado for igual, atualizar `contentRef`/`lastEmittedRef` e chamar `onContentChange(next)`.
-4. Renderizar `XlsxViewerPreview` com `key={editable ? "editable" : "preview"}`, `readOnly={!editable}` e `onWorkbookChange={editable ? handleWorkbookChange : undefined}`, mantendo `showUpload={false}`, `showDownload` e o tema atuais.
+1. Replace the workbook `useMemo` with state initialized by an effect that runs once and recalculates when `content` changes, ignoring the echo of its own saved content (`lastEmittedRef`). Keep `contentRef` always updated to chain fast saves.
+2. Revoke the blob URL in the cleanup of the workbook effect, as today.
+3. Create `handleWorkbookChange(buffer)`: ignore when `!editable` or without `onContentChange`; convert with `workbookBufferToTables`, apply with `applyTablesToMarkdown(contentRef.current, tables)`, return if the result is equal, update `contentRef`/`lastEmittedRef` and call `onContentChange(next)`.
+4. Render `XlsxViewerPreview` with `key={editable ? "editable" : "preview"}`, `readOnly={!editable}` and `onWorkbookChange={editable ? handleWorkbookChange : undefined}`, keeping the current `showUpload={false}`, `showDownload` and theme.
 
-- [ ] **Step 2: Repassar o modo planilha e a editabilidade em `CanvasDocumentView`**
+- [ ] **Step 2: Pass the spreadsheet mode and editability through `CanvasDocumentView`**
 
-Substituir `isSpreadsheetPreview` por `isSpreadsheetCanvas`; quando verdadeiro, renderizar o `CanvasSpreadsheetView` com `key={spreadsheetEditable ? "editor" : "preview"}`, `editable={spreadsheetEditable}` e `onContentChange={(content) => onUpdateCanvasData({ content })}`. A `key` garante que, ao voltar de Editor para Preview, uma instância nova leia o conteúdo já salvo no flush de desmontagem, em vez de reaproveitar o workbook antigo. Manter imagem, Editor Markdown e documentos sem tabela no fluxo atual.
+Replace `isSpreadsheetPreview` with `isSpreadsheetCanvas`; when true, render `CanvasSpreadsheetView` with `key={spreadsheetEditable ? "editor" : "preview"}`, `editable={spreadsheetEditable}` and `onContentChange={(content) => onUpdateCanvasData({ content })}`. The `key` ensures that, when going from Editor back to Preview, a new instance reads the content already saved in the unmount flush, instead of reusing the old workbook. Keep images, the Markdown Editor and documents without tables in the current flow.
 
-- [ ] **Step 3: Derivar os modos e adicionar o seletor em `App.jsx`**
+- [ ] **Step 3: Derive the modes and add the selector in `App.jsx`**
 
-Adicionar `const [canvasEditorView, setCanvasEditorView] = useState("sheet");` junto aos demais estados do Canvas. Substituir o memo `isSpreadsheetPreview` por:
+Add `const [canvasEditorView, setCanvasEditorView] = useState("sheet");` next to the other Canvas states. Replace the `isSpreadsheetPreview` memo with:
 
 ```js
 const hasSpreadsheetTables = useMemo(
@@ -297,28 +297,28 @@ const isSpreadsheetCanvas =
   hasSpreadsheetTables && (canvasTab === "preview" || spreadsheetEditable);
 ```
 
-No cabeçalho do Canvas, depois do seletor Preview/Editor, quando `canvasTab === "editor" && hasSpreadsheetTables`, renderizar um segundo segmento **Planilha | Markdown** que chama `setCanvasEditorView("sheet")`/`("markdown")`, com o mesmo estilo visual do segmento existente. Passar `isSpreadsheetCanvas` e `spreadsheetEditable` para `CanvasDocumentView`; usar `isSpreadsheetCanvas` na condição do contêiner de tela cheia.
+In the Canvas header, after the Preview/Editor selector, when `canvasTab === "editor" && hasSpreadsheetTables`, render a second segment **Spreadsheet | Markdown** that calls `setCanvasEditorView("sheet")`/`("markdown")`, with the same visual style as the existing segment. Pass `isSpreadsheetCanvas` and `spreadsheetEditable` to `CanvasDocumentView`; use `isSpreadsheetCanvas` in the condition of the full-screen container.
 
-- [ ] **Step 4: Rodar testes e build**
+- [ ] **Step 4: Run tests and build**
 
 Run: `npm test`
 Run: `npm run build`
-Expected: testes PASS e build concluído.
+Expected: tests PASS and build completes.
 
 ---
 
-### Task 4: Verificação no navegador e registro
+### Task 4: Browser verification and logging
 
 **Files:**
 - Modify: `.superpowers/sdd/2026-12-15-canvas-xlsx-viewer/progress.md`
 
 **Interfaces:**
-- Consumes: toda a implementação das Tasks 1–3.
-- Produces: evidência de edição, persistência e ausência de regressões.
+- Consumes: the full implementation of Tasks 1–3.
+- Produces: evidence of editing, persistence and absence of regressions.
 
-- [ ] **Step 1: Preparar uma sessão de teste sem perder dados do usuário**
+- [ ] **Step 1: Prepare a test session without losing user data**
 
-Salvar o valor atual de `espaco_branco_chats_v2` e restaurá-lo ao final. Usar o servidor de desenvolvimento existente (`npm run dev -- --host 127.0.0.1`) e um documento de teste com texto antes/depois e duas tabelas:
+Save the current value of `espaco_branco_chats_v2` and restore it at the end. Use the existing development server (`npm run dev -- --host 127.0.0.1`) and a test document with text before/after and two tables:
 
 ```md
 Texto preservado no Editor.
@@ -335,24 +335,24 @@ Texto entre tabelas.
 | Sul | 45000 |
 ```
 
-- [ ] **Step 2: Editar células no Editor**
+- [ ] **Step 2: Edit cells in the Editor**
 
-Abrir o Canvas, clicar em **Editor** e confirmar que a grade editável abre. Editar `B2` para `999999`, confirmar com Enter e verificar que a célula mantém o valor. Clicar em **Preview** imediatamente e confirmar que `999999` aparece na planilha do Preview. Voltar ao Editor → **Markdown** e confirmar que a linha ficou `| Revenue | 999999 | 151000 |` e que os textos externos continuam presentes.
+Open the Canvas, click **Editor** and confirm that the editable grid opens. Edit `B2` to `999999`, confirm with Enter and verify that the cell keeps the value. Click **Preview** immediately and confirm that `999999` appears in the Preview spreadsheet. Go back to Editor → **Markdown** and confirm that the line became `| Revenue | 999999 | 151000 |` and that the external texts are still present.
 
-- [ ] **Step 3: Verificar preservação e limites**
+- [ ] **Step 3: Verify preservation and limits**
 
-1. Editar apenas uma célula de uma tabela e confirmar que a outra tabela permanece intacta.
-2. Editar uma célula com `A|B` e confirmar que Preview/Markdown não deslocam colunas.
-3. Editar um cabeçalho e confirmar que o texto externo e o alinhamento das demais colunas permanecem.
-4. Repetir Preview ↔ Editor algumas vezes: sem remontagem visível a cada célula, sem erros no console e sem crescimento de URLs de blob.
-5. Testar viewport estreita: rolagem interna na grade, seletor Planilha/Markdown acessível, sem overflow da página.
-6. Reabrir o documento (reload) e confirmar que a edição persiste.
+1. Edit only one cell of a table and confirm that the other table stays intact.
+2. Edit a cell with `A|B` and confirm that Preview/Markdown do not shift columns.
+3. Edit a header and confirm that the external text and the alignment of the other columns remain.
+4. Repeat Preview ↔ Editor a few times: no visible remount on every cell, no errors in the console and no growth of blob URLs.
+5. Test a narrow viewport: internal scrolling in the grid, Spreadsheet/Markdown selector accessible, no page overflow.
+6. Reload the document and confirm that the edit persists.
 
-- [ ] **Step 4: Restaurar os dados e registrar**
+- [ ] **Step 4: Restore the data and log**
 
-Restaurar `espaco_branco_chats_v2`, parar o servidor de teste se ele foi iniciado só para a verificação e atualizar `.superpowers/sdd/2026-12-15-canvas-xlsx-viewer/progress.md` com: arquivos alterados, comandos e resultados reais, comportamento visual observado, limitações (estilos/fórmulas não vão para o Markdown) e o seletor Planilha/Markdown.
+Restore `espaco_branco_chats_v2`, stop the test server if it was started only for the verification, and update `.superpowers/sdd/2026-12-15-canvas-xlsx-viewer/progress.md` with: changed files, commands and real results, observed visual behavior, limitations (styles/formulas do not go to the Markdown) and the Spreadsheet/Markdown selector.
 
-- [ ] **Step 5: Evidência final**
+- [ ] **Step 5: Final evidence**
 
 Run:
 
@@ -362,4 +362,4 @@ npm run build
 npm audit
 ```
 
-Expected: testes PASS, build concluído e `found 0 vulnerabilities`.
+Expected: tests PASS, build completes and `found 0 vulnerabilities`.

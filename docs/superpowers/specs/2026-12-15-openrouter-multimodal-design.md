@@ -1,71 +1,71 @@
-# Integração OpenRouter multimodal e roteamento — Design
+# Multimodal OpenRouter integration and routing — Design
 
-**Data:** 2026-12-15
-**Status:** aprovado
+**Date:** 2026-12-15
+**Status:** approved
 
-## Intenção
+## Intent
 
-Transformar o OpenRouter de um único campo de modelo de texto em uma configuração multimodal completa. A pessoa usuária deve escolher modelos atualizados pelo catálogo oficial para cada função do espaço.branco, com fallbacks e política de provedores explícita.
+Turn OpenRouter from a single text-model field into a complete multimodal configuration. The user should choose models updated from the official catalog for each function of espaço.branco, with fallbacks and an explicit provider policy.
 
-## Decisões tomadas
+## Decisions made
 
-- **Organização visual:** abas por função — Chat, Canvas, Imagem, Voz e Decisions — com preferências de roteamento compartilhadas.
-- **Catálogo:** modelos buscados dinamicamente nas APIs oficiais, não uma lista fixa no código.
-- **Compatibilidade:** cada função só apresenta e só envia solicitações a modelos com a modalidade e a rota necessárias.
-- **Persistência:** preferências no `localStorage`; as chaves continuam mascaradas e nunca entram no código ou no build.
-- **Execução:** frontend React/Vite existente, usando `fetch`, sem SDK ou backend novo.
+- **Visual organization:** tabs per function — Chat, Canvas, Image, Voice and Decisions — with shared routing preferences.
+- **Catalog:** models fetched dynamically from the official APIs, not a fixed list in the code.
+- **Compatibility:** each function only shows and only sends requests to models with the required modality and route.
+- **Persistence:** preferences in `localStorage`; keys stay masked and never enter the code or the build.
+- **Execution:** the existing React/Vite frontend, using `fetch`, with no SDK or new backend.
 
-## Objetivos
+## Goals
 
-1. Manter a chave Gemini e a chave OpenRouter na seção Modelos e roteadores.
-2. Exibir cinco abas: **Chat**, **Canvas**, **Imagem**, **Voz** e **Decisions**.
-3. Em cada aba, permitir pesquisar por nome, ID ou descrição; selecionar o modelo principal; e adicionar, remover e reordenar fallbacks.
-4. Mostrar capacidades, contexto e preços quando disponíveis no catálogo.
-5. Oferecer preferências globais de provedor: automático, preço, throughput ou latência; `order`, `only`, `ignore`, `allow_fallbacks`, `require_parameters`, `data_collection` e `zdr`.
-6. Em Chat Completions, oferecer `provider.max_price` por prompt, completion, imagem e requisição e a opção `sort.partition: none` quando houver múltiplos modelos.
-7. Usar as rotas nativas corretas para cada função, inclusive edição com imagens de referência e escolha de voz no TTS.
-8. Migrar a preferência antiga `openrouter/auto` para o modelo principal de Chat e Canvas sem exigir nova configuração.
-9. Manter o comportamento atual quando não houver chave OpenRouter.
+1. Keep the Gemini key and the OpenRouter key in the Models and routers section.
+2. Show five tabs: **Chat**, **Canvas**, **Image**, **Voice** and **Decisions**.
+3. In each tab, allow searching by name, ID or description; selecting the primary model; and adding, removing and reordering fallbacks.
+4. Show capabilities, context and prices when available in the catalog.
+5. Offer global provider preferences: automatic, price, throughput or latency; `order`, `only`, `ignore`, `allow_fallbacks`, `require_parameters`, `data_collection` and `zdr`.
+6. In Chat Completions, offer `provider.max_price` per prompt, completion, image and request, and the `sort.partition: none` option when there are multiple models.
+7. Use the correct native routes for each function, including editing with reference images and voice choice in TTS.
+8. Migrate the old `openrouter/auto` preference to the primary model of Chat and Canvas without requiring a new configuration.
+9. Keep the current behavior when there is no OpenRouter key.
 
-## Não objetivos
+## Non-goals
 
-- Não implementar geração de vídeo, transcrição, embeddings, reranking ou clonagem de voz.
-- Não adicionar backend, banco de dados ou contas de usuário.
-- Não substituir o seletor Gemini atual por uma configuração universal fora das abas OpenRouter.
-- Não implementar Batch API, jobs assíncronos ou streaming parcial de imagens nesta etapa.
-- Não apresentar `:nitro`, `:floor` e `:exacto` como entradas independentes do catálogo; `:nitro`/`:floor` podem ser usados como atalhos de ordenação, com sua cobrança adicional explicada.
+- Do not implement video generation, transcription, embeddings, reranking or voice cloning.
+- Do not add a backend, database or user accounts.
+- Do not replace the current Gemini selector with a universal configuration outside the OpenRouter tabs.
+- Do not implement the Batch API, async jobs or partial image streaming in this stage.
+- Do not present `:nitro`, `:floor` and `:exacto` as independent catalog entries; `:nitro`/`:floor` may be used as sorting shortcuts, with their extra charge explained.
 
-## Anti-objetivos
+## Anti-goals
 
-- Não enviar uma imagem, PDF, áudio ou referência a um modelo que não anuncia essa modalidade.
-- Não tratar um modelo de imagem ou TTS como um modelo de chat.
-- Não ativar automaticamente um fallback pago quando a pessoa selecionou apenas modelos gratuitos sem exibir esse comportamento.
-- Não ocultar falhas de autenticação, crédito, privacidade ou incompatibilidade como se fossem sucesso.
-- Não tentar todas as rotas indiscriminadamente para descobrir a capacidade de um modelo.
+- Do not send an image, PDF, audio or reference to a model that does not advertise that modality.
+- Do not treat an image or TTS model as a chat model.
+- Do not automatically activate a paid fallback when the person selected only free models without showing that behavior.
+- Do not hide authentication, credit, privacy or incompatibility failures as if they were successes.
+- Do not try every route indiscriminately to discover a model's capability.
 
-## Arquitetura funcional
+## Functional architecture
 
-### Funções e catálogos
+### Functions and catalogs
 
-| Aba | Saída/rota | Descoberta | Filtros mínimos |
+| Tab | Output/route | Discovery | Minimum filters |
 | - | - | - | - |
-| Chat | texto em `POST /api/v1/chat/completions` | `GET /api/v1/models?output_modalities=text` | modelos com texto na saída |
-| Canvas | texto/JSON estruturado em `POST /api/v1/chat/completions` | mesmo catálogo | `structured_outputs` para modelos recomendados |
-| Imagem | imagem em `POST /api/v1/images` | `GET /api/v1/images/models` | edição exige `input_references` quando houver referência |
-| Voz | áudio em `POST /api/v1/audio/speech` | `GET /api/v1/audio/speech/models` | voz e formato escolhidos devem ser suportados |
-| Decisions | respostas tipadas em `POST /api/v1/decisions` | `GET /api/v1/models?output_modalities=decisions` | modalidade de entrada compatível com o pedido |
+| Chat | text at `POST /api/v1/chat/completions` | `GET /api/v1/models?output_modalities=text` | models with text output |
+| Canvas | text/structured JSON at `POST /api/v1/chat/completions` | same catalog | `structured_outputs` for recommended models |
+| Image | image at `POST /api/v1/images` | `GET /api/v1/images/models` | editing requires `input_references` when there is a reference |
+| Voice | audio at `POST /api/v1/audio/speech` | `GET /api/v1/audio/speech/models` | the chosen voice and format must be supported |
+| Decisions | typed responses at `POST /api/v1/decisions` | `GET /api/v1/models?output_modalities=decisions` | input modality compatible with the request |
 
-Além disso, carregar `GET /api/v1/models?output_modalities=all` para cumprir a descoberta do catálogo completo. As abas usam os catálogos dedicados acima porque eles descrevem corretamente suas rotas e parâmetros. O seletor exibe apenas modelos válidos para a função; o catálogo completo não deve permitir selecionar embeddings, vídeo ou reranking para uma função incompatível.
+In addition, load `GET /api/v1/models?output_modalities=all` to meet the full-catalog discovery requirement. The tabs use the dedicated catalogs above because they correctly describe their routes and parameters. The selector shows only models valid for the function; the full catalog must not allow selecting embeddings, video or reranking for an incompatible function.
 
-Para Chat, marcar modelos compatíveis com `tools` e `structured_outputs`. Não ocultar modelos sem essas capacidades para chat simples, mas avisar quando ferramentas MCP ou saída estruturada não forem suportadas. Ao executar Canvas ou MCP, permitir escolher apenas modelos compatíveis com a necessidade atual.
+For Chat, mark models compatible with `tools` and `structured_outputs`. Do not hide models without those capabilities for simple chat, but warn when MCP tools or structured output are not supported. When running Canvas or MCP, allow choosing only models compatible with the current need.
 
-Para imagens, usar `supported_parameters.input_references` e `input_modalities` para distinguir geração de edição. Uma edição não pode recair silenciosamente para um modelo que aceite apenas texto. A interface deve informar isso e permitir selecionar um modelo de edição.
+For images, use `supported_parameters.input_references` and `input_modalities` to distinguish generation from editing. An edit must not silently fall back to a model that accepts only text. The interface must say so and allow selecting an editing model.
 
-Para TTS, obter as vozes e formatos dos descritores `output_modalities[type=speech].supported_parameters`. Oferecer `mp3`, `pcm` ou `wav` apenas quando anunciados; preferir `mp3` quando disponível. PCM deve ser encapsulado em WAV para reprodução, usando a taxa do modelo quando disponível. Se a voz for desconhecida, permitir entrada manual com aviso; omitir `voice` apenas quando o modelo suportar voz padrão.
+For TTS, get the voices and formats from the descriptors `output_modalities[type=speech].supported_parameters`. Offer `mp3`, `pcm` or `wav` only when advertised; prefer `mp3` when available. PCM must be wrapped in WAV for playback, using the model's rate when available. If the voice is unknown, allow manual entry with a warning; omit `voice` only when the model supports a default voice.
 
-### Preferências de modelos
+### Model preferences
 
-Persistir por função:
+Persist per function:
 
 ```js
 {
@@ -77,9 +77,9 @@ Persistir por função:
 }
 ```
 
-O exemplo mostra o formato, não uma lista obrigatória de modelos. O modelo padrão antigo continua `openrouter/auto`; a primeira execução bem-sucedida do catálogo pode sugerir modelos, mas nunca substituir silenciosamente escolhas salvas. Se o modelo selecionado deixar de existir, mantê-lo visível como “indisponível no catálogo” e exigir uma escolha antes da próxima chamada.
+The example shows the format, not a mandatory list of models. The old default model remains `openrouter/auto`; the first successful catalog run may suggest models but must never silently replace saved choices. If the selected model stops existing, keep it visible as "unavailable in the catalog" and require a choice before the next call.
 
-### Roteamento global
+### Global routing
 
 ```js
 {
@@ -96,87 +96,87 @@ O exemplo mostra o formato, não uma lista obrigatória de modelos. O modelo pad
 }
 ```
 
-- `order` e `sort` não devem ser enviados juntos; `order` tem precedência no OpenRouter e a interface explica isso.
-- `only` e `ignore` são listas de slugs separadas por vírgulas, normalizadas e deduplicadas.
-- `require_parameters` e `max_price` são específicos de Chat Completions neste escopo e não são enviados para Imagem, Voz ou Decisions.
-- `partition: none` aplica-se apenas ao array `models` em Chat/Canvas; o padrão `model` mantém a prioridade do modelo principal.
-- `allow_fallbacks` controla fallback entre **provedores**, não remove os modelos de fallback configurados.
-- O painel explica que um fallback de modelo pode alterar o custo e que o modelo efetivamente usado vem na resposta.
-- Oferecer botão “Restaurar roteamento automático”, sem apagar modelos ou chaves.
+- `order` and `sort` must not be sent together; `order` takes precedence in OpenRouter and the interface explains this.
+- `only` and `ignore` are comma-separated slug lists, normalized and deduplicated.
+- `require_parameters` and `max_price` are specific to Chat Completions in this scope and are not sent for Image, Voice or Decisions.
+- `partition: none` applies only to the `models` array in Chat/Canvas; the default `model` keeps the primary model's priority.
+- `allow_fallbacks` controls fallback between **providers**; it does not remove the configured fallback models.
+- The panel explains that a model fallback can change the cost and that the model actually used comes back in the response.
+- Offer a "Restore automatic routing" button, without deleting models or keys.
 
-## Execução por função
+## Execution per function
 
-### Chat e Canvas
+### Chat and Canvas
 
-`POST /api/v1/chat/completions` envia `model: principal` e, quando houver fallbacks, `models: [principal, ...fallbacks]` com IDs únicos. O array inclui o principal porque é o formato documentado para Chat Completions. Exibir na telemetria o `json.model` efetivamente utilizado.
+`POST /api/v1/chat/completions` sends `model: primary` and, when there are fallbacks, `models: [primary, ...fallbacks]` with unique IDs. The array includes the primary because it is the documented format for Chat Completions. Show the effectively used `json.model` in the telemetry.
 
-Preservar a adaptação Gemini ↔ OpenAI já existente para mensagens, ferramentas, JSON Schema e citações. Migrar a busca atual `plugins: [{ id: "web" }]` para `tools: [{ type: "openrouter:web_search", parameters: { engine: "exa" } }]`, que é o caminho recomendado pela documentação atual. Manter um limite explícito de chamadas de busca e exibir que o serviço tem custo separado. Se o endpoint de Chat rejeitar essa ferramenta, mostrar o erro real; não reverter silenciosamente ao plugin obsoleto.
+Preserve the existing Gemini ↔ OpenAI adaptation for messages, tools, JSON Schema and citations. Migrate the current search `plugins: [{ id: "web" }]` to `tools: [{ type: "openrouter:web_search", parameters: { engine: "exa" } }]`, which is the path recommended by the current documentation. Keep an explicit limit on search calls and show that the service has a separate cost. If the Chat endpoint rejects this tool, show the real error; do not silently revert to the obsolete plugin.
 
-Antes de enviar arquivos, validar o modelo selecionado e todos os fallbacks contra as modalidades necessárias. Se não houver catálogo disponível, preservar apenas o modelo escolhido manualmente e informar que a compatibilidade não pôde ser confirmada; nunca acrescentar fallbacks incompatíveis.
+Before sending files, validate the selected model and all fallbacks against the required modalities. If no catalog is available, keep only the manually chosen model and report that compatibility could not be confirmed; never add incompatible fallbacks.
 
-### Imagem
+### Image
 
-`POST /api/v1/images` recebe `model`, `prompt`, `response_format: "b64_json"` e `input_references` quando houver imagem anterior ou anexos. Solicitar base64 evita links temporários no histórico local. Ler `data[0].b64_json`, `data[0].url` e `media_type`; se houver URL, convertê-la para dados locais quando possível e informar quando não for.
+`POST /api/v1/images` receives `model`, `prompt`, `response_format: "b64_json"` and `input_references` when there is a previous image or attachments. Requesting base64 avoids temporary links in the local history. Read `data[0].b64_json`, `data[0].url` and `media_type`; if there is a URL, convert it to local data when possible and report when that is not possible.
 
-Fallbacks são tentados em ordem no cliente, pois a rota de Imagens aceita um `model`, não o array `models` de Chat. Tentar o próximo modelo somente em erros de roteamento, indisponibilidade, limite, moderação ou capacidade (`400`, `402`, `403`, `404`, `408`, `409`, `413`, `422`, `429`, `5xx`). Nunca repetir após cancelamento. Exibir qual modelo produziu a imagem.
+Fallbacks are tried in order on the client, because the Images route accepts a `model`, not Chat's `models` array. Try the next model only on routing, unavailability, limit, moderation or capacity errors (`400`, `402`, `403`, `404`, `408`, `409`, `413`, `422`, `429`, `5xx`). Never retry after cancellation. Show which model produced the image.
 
-Antes de cada tentativa, excluir modelos sem suporte a referências quando o pedido for edição. A capacidade de cada modelo deve ser verificada antes de qualquer upload adicional; o mesmo payload já carregado na memória pode ser reutilizado, sem nova conversão.
+Before each attempt, exclude models without reference support when the request is an edit. Each model's capability must be checked before any additional upload; the same payload already loaded in memory may be reused without a new conversion.
 
-### Voz
+### Voice
 
-`POST /api/v1/audio/speech` recebe `model`, `input`, `voice` quando aplicável e `response_format`. Preferir bytes de áudio; não usar `output_delivery: "url"` para evitar armazenamento remoto desnecessário. Retornar uma Object URL compatível com o player atual, encapsulando PCM cru em WAV quando necessário.
+`POST /api/v1/audio/speech` receives `model`, `input`, `voice` when applicable, and `response_format`. Prefer audio bytes; do not use `output_delivery: "url"`, to avoid unnecessary remote storage. Return an Object URL compatible with the current player, wrapping raw PCM in WAV when needed.
 
-Fallbacks são tentados no cliente na mesma política de erros da imagem, filtrando antes pela voz e formato necessários. Se a voz escolhida não existir no modelo seguinte, não substituir a voz silenciosamente. Se não houver fallback compatível, mostrar erro e sugerir escolher outra voz/modelo. O nome do modelo usado é incluído na resposta ao chamador.
+Fallbacks are tried on the client under the same error policy as the image, filtering first by the required voice and format. If the chosen voice does not exist in the next model, do not silently replace the voice. If there is no compatible fallback, show an error and suggest choosing another voice/model. The name of the model used is included in the response to the caller.
 
 ### Decisions
 
-`POST /api/v1/decisions` recebe `model`, `questions` e `state`, usando o mesmo contrato tipado da função atual. Converter os `inputBlocks` Gemini para texto e partes OpenRouter (`image_url`, `input_audio`, `video_url`, `file`). As perguntas atuais usam apenas `choice`, `score` e `noul`, compatíveis com a API.
+`POST /api/v1/decisions` receives `model`, `questions` and `state`, using the same typed contract as the current function. Convert the Gemini `inputBlocks` into text and OpenRouter parts (`image_url`, `input_audio`, `video_url`, `file`). The current questions use only `choice`, `score` and `noul`, compatible with the API.
 
-Fallbacks são tentados no cliente porque a rota Decisions usa um `model`. Modelos que não suportam todos os tipos de mídia do pedido são ignorados antes do envio. Em falha de todos os modelos, retornar `null`, preservando a decisão por regras locais. Em `AbortError`, propagar o cancelamento.
+Fallbacks are tried on the client because the Decisions route uses a `model`. Models that do not support all the media types of the request are skipped before sending. If all models fail, return `null`, preserving the local-rules decision. On `AbortError`, propagate the cancellation.
 
-## Segurança, custos e erros
+## Security, costs and errors
 
-- A chave só aparece em `Authorization: Bearer`; nunca em URL, logs, texto de status ou persistência do catálogo.
-- Não imprimir payloads completos com chaves ou dados pessoais.
-- Mostrar preço de entrada/saída por milhão de tokens quando o catálogo oferecer esses campos. Para imagens e voz, usar as unidades fornecidas pelos catálogos dedicados.
-- `max_price` aplica-se apenas às unidades documentadas. O painel não deve sugerir que limita todo o custo de uma sessão.
-- O texto das preferências explica a diferença entre `data_collection: deny` (não treinar nos dados) e `zdr: true` (sem retenção).
-- Autenticação inválida (`401`) interrompe tentativas e orienta a pessoa a revisar a chave; não tentar todos os fallbacks com a mesma credencial inválida.
-- Cancelamento respeita o `AbortSignal` em todas as rotas e interrompe novas tentativas.
-- O catálogo tem cache em memória por sessão e timestamp visível, com botão “Atualizar modelos”. Não salvar catálogos extensos no `localStorage`.
+- The key appears only in `Authorization: Bearer`; never in a URL, logs, status text or catalog persistence.
+- Do not print full payloads containing keys or personal data.
+- Show the input/output price per million tokens when the catalog provides those fields. For images and voice, use the units supplied by the dedicated catalogs.
+- `max_price` applies only to the documented units. The panel must not suggest that it limits the whole cost of a session.
+- The preference text explains the difference between `data_collection: deny` (do not train on the data) and `zdr: true` (no retention).
+- Invalid authentication (`401`) stops the attempts and tells the person to review the key; do not try all fallbacks with the same invalid credential.
+- Cancellation respects the `AbortSignal` on all routes and stops new attempts.
+- The catalog has an in-memory cache per session and a visible timestamp, with an "Update models" button. Do not save extensive catalogs in `localStorage`.
 
-## Abordagens consideradas
+## Approaches considered
 
-1. **Abas por função com roteamento global (escolhida):** cinco rotas nativas e um adaptador compartilhado de políticas. Mantém a interface simples e as capacidades explícitas.
-2. **Cartões empilhados com política por função:** mais flexível para exceções, mas duplicaria controles e dificultaria manter uma política coerente.
-3. **Catálogo central separado das atribuições:** melhor para exploração, porém exigiria mais navegação e perderia o contexto da função durante a seleção.
-4. **Somente ampliar o campo atual para Chat Completions:** mais barata, mas não atenderia Imagem, Voz e Decisions e foi rejeitada.
+1. **Per-function tabs with global routing (chosen):** five native routes and one shared policy adapter. It keeps the interface simple and the capabilities explicit.
+2. **Stacked cards with per-function policy:** more flexible for exceptions, but it would duplicate controls and make a coherent policy harder to maintain.
+3. **Central catalog separate from the assignments:** better for exploration, but it would require more navigation and lose the function's context during selection.
+4. **Only extend the current field for Chat Completions:** cheaper, but it would not serve Image, Voice and Decisions and was rejected.
 
-## Decisões técnicas deixadas ao implementador
+## Technical decisions left to the implementer
 
-- Nomes exatos de módulos internos, desde que separados por responsabilidade: preferências, catálogo, roteamento, APIs multimodais e componentes de seleção.
-- Virtualização ou janelamento da lista se o número de modelos prejudicar a responsividade; sem dependência nova apenas para isso.
-- Texto curto dos badges e agrupamento dos detalhes avançados, respeitando o estilo visual atual.
-- Número máximo de fallbacks por função: até **3**, para manter custos e latência previsíveis.
-- Limite de busca web: `max_uses: 3` e `max_results: 5`, editáveis posteriormente se necessário.
+- Exact names of internal modules, as long as they are separated by responsibility: preferences, catalog, routing, multimodal APIs and selection components.
+- Virtualization or windowing of the list if the number of models hurts responsiveness; no new dependency just for that.
+- Short badge text and grouping of advanced details, respecting the current visual style.
+- Maximum number of fallbacks per function: up to **3**, to keep costs and latency predictable.
+- Web search limit: `max_uses: 3` and `max_results: 5`, editable later if needed.
 
-## Critérios de aceite
+## Acceptance criteria
 
-- O catálogo retorna todos os modelos e os filtra por função sem perder variantes de catálogo como `:free`.
-- Cada aba salva principal e até três fallbacks; a ordem é respeitada.
-- Chat e Canvas enviam `models` e preferências corretas, exibindo o modelo usado.
-- Imagem gera e edita por `/images`, sem enviar referência a modelos incompatíveis.
-- TTS lista vozes e formatos reais e produz áudio reproduzível por `/audio/speech`.
-- Decisions usa `/decisions`, responde no formato atual e cai para regras locais apenas quando necessário.
-- Roteamento global não envia campos não suportados para cada API.
-- Modelos retirados, voz incompatível, falta de chave, `401`, `429` e cancelamento produzem comportamento explícito e seguro.
-- Sem chave OpenRouter, todos os caminhos Gemini permanecem como estavam.
-- Testes unitários cobrem filtros, migração, corpos das requisições, fallbacks e cancelamento; o build de produção termina sem erros.
+- The catalog returns all models and filters them per function without losing catalog variants such as `:free`.
+- Each tab saves a primary and up to three fallbacks; the order is respected.
+- Chat and Canvas send the correct `models` and preferences, showing the model used.
+- Image generates and edits through `/images`, without sending a reference to incompatible models.
+- TTS lists real voices and formats and produces audio playable through `/audio/speech`.
+- Decisions uses `/decisions`, answers in the current format and falls back to local rules only when necessary.
+- Global routing does not send fields unsupported by each API.
+- Retired models, incompatible voice, missing key, `401`, `429` and cancellation produce explicit and safe behavior.
+- Without an OpenRouter key, all Gemini paths remain as they were.
+- Unit tests cover filters, migration, request bodies, fallbacks and cancellation; the production build finishes without errors.
 
-## Referências oficiais consultadas
+## Official references consulted
 
-- [Modelos](https://openrouter.ai/docs/guides/overview/models)
-- [Variantes de modelos](https://openrouter.ai/docs/guides/routing/model-variants/overview)
+- [Models](https://openrouter.ai/docs/guides/overview/models)
+- [Model variants](https://openrouter.ai/docs/guides/routing/model-variants/overview)
 - [Model fallbacks](https://openrouter.ai/docs/guides/routing/model-fallbacks)
 - [Provider routing](https://openrouter.ai/docs/guides/routing/provider-selection)
 - [Image Generation](https://openrouter.ai/docs/guides/overview/multimodal/image-generation)
