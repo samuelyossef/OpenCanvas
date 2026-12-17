@@ -2,7 +2,7 @@
 import { t, withLanguage } from "../i18n/index.js";
 import { attachmentMeta, elapsedMs, logEvent, logFailure, nowMark, traced } from "../lib/activityLog.js";
 
-import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS } from "../config/constants.js";
+import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, NO_RESPONSE_TEXT } from "../config/constants.js";
 import {
   analyzeGeminiQuotaError,
   cleanGeminiErrorMessage,
@@ -721,7 +721,7 @@ async function callGeminiTextAPIImpl({
   const text = addCitationMarkers(rawText, supports).trim();
 
   return {
-    text: text || "Não foi possível gerar uma resposta no momento.",
+    text: text || NO_RESPONSE_TEXT,
     resolvedLabel: [
       resolvedLabel,
       activeEndpointModel !== apiModel ? `reserva ${activeEndpointModel}` : "",

@@ -169,3 +169,6 @@ export const CANVAS_QUICK_ACTIONS = [
   },
 ];
 
+
+/** Texto que o serviço devolve quando o modelo não gera conteúdo (não é um documento). */
+export const NO_RESPONSE_TEXT = "Não foi possível gerar uma resposta no momento.";
