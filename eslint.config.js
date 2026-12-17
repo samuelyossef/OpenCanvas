@@ -22,7 +22,7 @@ const noShadowTranslate = {
             let upper = scope.upper;
             while (upper) {
               const outer = upper.set.get("t");
-              if (outer && outer.defs.length > 0) {
+              if (outer?.defs.some((d) => d.type === "ImportBinding")) {
                 context.report({ node: variable.identifiers[0], messageId: "shadow" });
                 break;
               }
