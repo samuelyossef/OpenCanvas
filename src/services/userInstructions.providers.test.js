@@ -89,13 +89,15 @@ test("Gemini: text turned off does not enter the body", async () => {
   assert.equal(systemTextOf(call.body).includes(RULE), false);
 });
 
-test("Gemini: with no saved instructions, the body stays the same", async () => {
+test("Gemini: with no saved instructions, the body only adds the language directive", async () => {
   const calls = [];
   installFakeFetch(calls);
   const { callGeminiStructuredCanvasAction } = await loadWith({ [GEMINI_KEY]: "chave-de-teste" });
   await callGeminiStructuredCanvasAction({ title: "T", content: "C", actionInstruction: "resuma" });
   const call = calls.find((c) => c.url.includes("generativelanguage"));
-  assert.equal(call.body.systemInstruction.parts.length, 1);
+  const parts = call.body.systemInstruction.parts;
+  assert.equal(parts.length, 2);
+  assert.equal(parts[parts.length - 1].text, "Always reply in English.");
 });
 
 test("OpenRouter: the instruction becomes a system message in Chat Completions", async () => {

@@ -49,3 +49,18 @@ export function t(key, vars = {}, lang = getLanguage()) {
   const text = table[key] ?? en[key] ?? key;
   return text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
 }
+
+/** Instruction for the model: which language to reply in, following the interface language. */
+export function languageDirective(lang = getLanguage()) {
+  const directives = {
+    en: "Always reply in English.",
+    pt: "Responda sempre em português.",
+    es: "Responde siempre en español.",
+  };
+  return directives[normalizeLanguage(lang)];
+}
+
+/** Appends the language directive as a final system part. */
+export function withLanguage(parts = [], lang = getLanguage()) {
+  return [...parts, { text: languageDirective(lang) }];
+}
