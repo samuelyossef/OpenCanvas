@@ -58,17 +58,17 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
           <span>{t("models.geminiOpenrouter")}</span>
         </div>
         <h2 className="mt-2 text-xl font-semibold tracking-tight text-neutral-900">
-          Modelos e roteadores
+          {t("models.heading")}
         </h2>
         <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-500">
-          Chaves, modelo de cada função e roteamento. Tudo salva na hora neste navegador.
+          {t("models.subtitle")}
         </p>
       </div>
 
       <section className={CARD}>
         <h3 className="text-sm font-semibold text-neutral-900">{t("models.activeProvider")}</h3>
         <p className="mt-1 text-xs text-neutral-500">
-          Escolha qual provedor o app usa. Só um fica ligado por vez: o outro fica guardado, com a sua chave.
+          {t("models.providerHint")}
         </p>
         <div role="radiogroup" aria-label="Provedor ativo" className="mt-3 inline-flex gap-1 rounded-lg bg-neutral-100 p-1">
           {PROVIDER_TABS.map((tab) => {
@@ -176,8 +176,7 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
               <div>
                 <h3 className="text-sm font-semibold text-neutral-900">{t("models.decisions")}</h3>
                 <p className="mt-1 max-w-xl text-xs leading-relaxed text-neutral-500">
-                  Usa a Decisions API para decidir formato, pesquisa e Canvas. Com um modelo escolhido na
-                  aba Decisions do OpenRouter, a chamada vai para lá; sem modelo, continua no Gemini
+                  {t("models.decisionsHelp")}
                   (gemini-decision-1). Conversas simples nunca a usam. Desligada, o roteamento é sempre por
                   regras locais.
                 </p>
@@ -207,8 +206,7 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
           <section className={CARD}>
             <h3 className="text-sm font-semibold text-neutral-900">{t("models.openrouterByFunction")}</h3>
             <p className="mt-1 text-xs text-neutral-500">
-              Um modelo principal e até três fallbacks para cada função, usados quando há chave do OpenRouter.
-              Sem chave, tudo segue no Gemini. As abas mostram um ponto verde quando a função já tem modelo
+              {t("models.fallbacksHelp")}
               escolhido.
             </p>
             <OpenRouterRoutingPanel refreshToken={keyVersion} />

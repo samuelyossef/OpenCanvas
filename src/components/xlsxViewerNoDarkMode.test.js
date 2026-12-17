@@ -23,7 +23,7 @@ test("Canvas spreadsheet screens do not store dark theme state", () => {
 
 test("View, Edit and Export remain on the spreadsheet screens", () => {
   const workbook = read("CanvasWorkbookView.jsx");
-  assert.match(workbook, /Exportar \.xlsx/);
+  assert.match(workbook, /workbook\.exportXlsx|Exportar \.xlsx/);
   assert.match(workbook, /readOnly=\{readOnly\}/);
   const viewer = read("extend", "xlsx-viewer.tsx");
   assert.match(viewer, /showUploadButton/);

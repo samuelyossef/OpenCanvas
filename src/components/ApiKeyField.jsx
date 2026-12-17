@@ -202,7 +202,7 @@ export function OpenRouterField({ onSaved }) {
                 onClick={clear}
                 className="flex-1 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 hover:bg-red-100"
               >
-                Confirmar remoção
+                {t("key.confirmRemoval")}
               </button>
             </>
           ) : (
@@ -213,7 +213,7 @@ export function OpenRouterField({ onSaved }) {
                   onClick={() => setConfirmingRemove(true)}
                   className="flex-1 rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50"
                 >
-                  Remover
+                  {t("key.remove")}
                 </button>
               )}
               <button

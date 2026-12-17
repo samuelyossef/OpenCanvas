@@ -39,8 +39,7 @@ export function UserInstructionsPanel() {
       <div className="border-b border-neutral-100 pb-4">
         <h2 className="text-xl font-semibold tracking-tight text-neutral-900">{t("instructions.title")}</h2>
         <p className="mt-1 text-xs text-neutral-500">
-          Regras permanentes que o modelo segue em todas as conversas, no chat e no Canvas. Ex.: “Sempre me chame de Sam no início de cada resposta”.
-          Ficam só neste navegador e são enviadas apenas ao provedor escolhido.
+          {t("instructions.intro")} {t("instructions.localNote")}
         </p>
       </div>
 
@@ -48,7 +47,7 @@ export function UserInstructionsPanel() {
         <div>
           <div className="text-sm font-medium text-neutral-900">{t("instructions.useInReplies")}</div>
           <p className="mt-0.5 text-xs text-neutral-500">
-            {enabled ? "Ligado: as instruções abaixo entram em cada chamada." : "Desligado: as instruções ficam salvas, mas não são enviadas."}
+            {enabled ? t("instructions.onHint") : t("instructions.offHint")}
           </p>
         </div>
         <button
@@ -61,20 +60,20 @@ export function UserInstructionsPanel() {
             enabled ? "bg-neutral-900 text-white hover:opacity-90" : "bg-neutral-200 text-neutral-700 hover:bg-neutral-300"
           )}
         >
-          {enabled ? "Ligado" : "Desligado"}
+          {enabled ? t("instructions.on") : t("instructions.off")}
         </button>
       </div>
 
       <div className="space-y-2 rounded-2xl border border-neutral-200/90 p-4">
         <label htmlFor="user-instructions" className="text-sm font-medium text-neutral-900">
-          Suas instruções
+          {t("instructions.yours")}
         </label>
         <textarea
           id="user-instructions"
           value={text}
           onChange={handleChange}
           rows={6}
-          placeholder="Ex.: Sempre me chame de Sam no início de cada resposta. Prefira respostas curtas com listas."
+          placeholder={t("instructions.placeholder")}
           className="w-full resize-y rounded-xl border border-neutral-200 bg-white p-3 text-sm text-neutral-900 outline-none focus:border-neutral-400"
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -89,7 +88,7 @@ export function UserInstructionsPanel() {
               disabled={saved}
               className="cursor-pointer rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-40"
             >
-              Salvar instruções
+              {t("instructions.save")}
             </button>
           </div>
         </div>

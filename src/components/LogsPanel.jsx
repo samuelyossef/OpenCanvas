@@ -18,18 +18,23 @@ import {
 } from "../lib/activityLog.js";
 import { cn } from "../lib/utils";
 
-const LEVEL_LABELS = { all: "Todos os níveis", info: "Info", warn: "Aviso", error: "Erro" };
-const CATEGORY_LABELS = {
-  all: "Todas as funções",
+const levelLabels = () => ({
+  all: t("logs.level.all"),
+  info: "Info",
+  warn: t("logs.level.warn"),
+  error: t("logs.level.error"),
+});
+const categoryLabels = () => ({
+  all: t("logs.cat.all"),
   chat: "Chat",
-  imagem: "Imagem",
+  imagem: t("logs.cat.image"),
   decisions: "Decisions",
-  preencher: "Preencher coluna",
-  anexo: "Anexos",
+  preencher: t("logs.cat.fill"),
+  anexo: t("logs.cat.attachments"),
   canvas: "Canvas",
-  voz: "Voz",
+  voz: t("logs.cat.voice"),
   app: "App",
-};
+});
 const LEVEL_STYLES = {
   info: "bg-neutral-100 text-neutral-700",
   warn: "bg-amber-100 text-amber-800",
@@ -70,10 +75,10 @@ function LogRow({ event, expanded, onToggle }) {
             LEVEL_STYLES[event.level] || LEVEL_STYLES.info
           )}
         >
-          {LEVEL_LABELS[event.level] ? event.level : "info"}
+          {levelLabels()[event.level] ? event.level : "info"}
         </span>
         <span className="mt-0.5 shrink-0 rounded-full bg-neutral-900/5 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
-          {CATEGORY_LABELS[event.category] || event.category}
+          {categoryLabels()[event.category] || event.category}
         </span>
         <span className="min-w-0 flex-1 break-words text-xs text-neutral-800">{event.message}</span>
         {hasDetails ? (
@@ -144,8 +149,7 @@ export function LogsPanel() {
       <div className="border-b border-neutral-100 pb-4">
         <h2 className="text-xl font-semibold tracking-tight text-neutral-900">{t("logs.title")}</h2>
         <p className="mt-1 text-xs text-neutral-500">
-          Chamadas de modelo, tentativas e fallbacks, anexos e ações do Canvas, para diagnóstico. Os logs ficam só neste
-          navegador (até {LOG_LIMIT} eventos) e nunca guardam chaves de API, cabeçalhos de autorização nem o texto das
+          {t("logs.intro", { limit: LOG_LIMIT })}
           conversas: anexos aparecem só com nome, tipo e tamanho.
         </p>
       </div>
@@ -189,7 +193,7 @@ export function LogsPanel() {
           />
         </label>
         <select aria-label="Filtrar por nível" value={level} onChange={(e) => setLevel(e.target.value)} className={selectClass}>
-          {Object.entries(LEVEL_LABELS).map(([value, label]) => (
+          {Object.entries(levelLabels()).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
@@ -199,7 +203,7 @@ export function LogsPanel() {
           <option value="all">{CATEGORY_LABELS.all}</option>
           {LOG_CATEGORIES.map((value) => (
             <option key={value} value={value}>
-              {CATEGORY_LABELS[value]}
+              {categoryLabels()[value]}
             </option>
           ))}
         </select>
@@ -212,7 +216,7 @@ export function LogsPanel() {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={copyVisible} disabled={!visible.length} className={buttonClass}>
             <Copy className="size-3.5" />
-            {copied ? "Copiado" : "Copiar"}
+            {copied ? t("logs.copied") : t("common.copy")}
           </button>
           <button
             type="button"
@@ -263,10 +267,10 @@ export function LogsPanel() {
         ) : (
           <p className="px-4 py-10 text-center text-xs text-neutral-500">
             {allEvents.length
-              ? "Nenhum evento com esses filtros."
+              ? t("logs.noMatch")
               : enabled
-                ? "Nenhum evento ainda. Use o app e os registros aparecem aqui."
-                : "O registro está desligado. Ligue acima para guardar novos eventos."}
+                ? t("logs.noEvents")
+                : t("logs.disabled")}
           </p>
         )}
       </div>
