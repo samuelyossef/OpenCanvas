@@ -374,4 +374,12 @@ export default {
   "svc.quotaZero": "Your Gemini key has no quota to generate images{modelLabel}: the free plan does not include this model. Retrying will not help. Turn on billing in Google AI Studio to unlock the quota ({url}), choose another image model in the message selector, or use OpenRouter if you have a key.",
   "svc.quotaFreeTier": "Your free plan has a low limit for images.",
   "svc.quotaExhausted": "Gemini quota exhausted for the image model{modelLabel}.{plan} {when}, or check your limits at {url}.",
+  "mcp.desc.geminiDev": "Looks up the official Google AI Studio documentation through the geminiDocs MCP before generating code.",
+  "mcp.desc.research": "Synthesizes multiple web sources, compares evidence and delivers structured reports.",
+  "mcp.desc.data": "Runs calculations, statistics and transformations on CSV/JSON spreadsheets.",
+  "mcp.desc.writing": "Drafts and refines articles, essays, strategic plans and technical documentation.",
+  "mcp.desc.geminiDocs": "Search and read the up-to-date official Google AI Studio and Gemini API documentation",
+  "mcp.desc.calendar": "Check appointments and schedule new meetings",
+  "mcp.result.demo": "No real Google account access (demo mode). Nothing was read or created. Ask the user to enter the Google OAuth Client ID in Settings and sign in again.",
+  "mcp.result.reconnect": " Reconnect your Google Account and check that the API is enabled in Google Cloud.",
 };

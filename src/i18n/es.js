@@ -374,4 +374,12 @@ export default {
   "svc.quotaZero": "Tu clave de Gemini no tiene cuota para generar imágenes{modelLabel}: el plan gratuito no incluye este modelo. Reintentar no sirve. Activa la facturación en Google AI Studio para liberar la cuota ({url}), elige otro modelo de imagen en el selector del mensaje o usa OpenRouter, si tienes clave.",
   "svc.quotaFreeTier": "Tu plan gratuito tiene un límite bajo para imágenes.",
   "svc.quotaExhausted": "Cuota de Gemini agotada para el modelo de imagen{modelLabel}.{plan} {when}, o revisa tus límites en {url}.",
+  "mcp.desc.geminiDev": "Consulta la documentación oficial de Google AI Studio mediante geminiDocs MCP antes de generar código.",
+  "mcp.desc.research": "Sintetiza varias fuentes web, compara evidencias y entrega informes estructurados.",
+  "mcp.desc.data": "Ejecuta cálculos, estadísticas y transformaciones sobre hojas CSV/JSON.",
+  "mcp.desc.writing": "Redacta y refina artículos, ensayos, planes estratégicos y documentación técnica.",
+  "mcp.desc.geminiDocs": "Buscar y leer la documentación oficial actualizada de Google AI Studio y Gemini API",
+  "mcp.desc.calendar": "Consultar compromisos y programar nuevas reuniones",
+  "mcp.result.demo": "Sin acceso real a la cuenta de Google (modo demostración). No se leyó ni creó nada. Pide al usuario que introduzca el Google OAuth Client ID en Configuración e inicie sesión de nuevo.",
+  "mcp.result.reconnect": " Vuelve a conectar tu cuenta de Google y comprueba que la API está activada en Google Cloud.",
 };
