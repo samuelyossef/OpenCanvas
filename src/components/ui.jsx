@@ -240,7 +240,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({ headers = [
       const numA = parseSortableNumber(rawA);
       const numB = parseSortableNumber(rawB);
 
-      let cmp = 0;
+      let cmp;
       if (numA !== null && numB !== null) {
         cmp = numA - numB;
       } else {
