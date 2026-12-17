@@ -10,6 +10,17 @@ updates:
         update-types:
           - minor
           - patch
+      # React and react-dom must move together: react-dom 19 with react 18 breaks "npm ci" (ERESOLVE).
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+    ignore:
+      # React 19 is a deliberate migration, not a routine bump. Revisit as its own change.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
