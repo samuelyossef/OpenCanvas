@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useMemo, useRef, useState } from "react";
 
 import { getFunctionPrefs } from "../config/openrouterPrefs";
