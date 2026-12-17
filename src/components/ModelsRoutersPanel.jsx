@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { useLanguage } from "../i18n/useLanguage.js";
 import React, { useState } from "react";
 import { Layers } from "lucide-react";
 import { ApiKeyField, OpenRouterField } from "./ApiKeyField";
@@ -27,6 +29,7 @@ const PROVIDER_TABS = [
  * Each tab has its own key and options. Fields are editable and save immediately.
  */
 export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
+  useLanguage();
   const [provider, setProvider] = useState(initialProvider);
   // Only one provider is active: it is the one that chat, Canvas and the other functions use.
   const [activeProvider, setActiveProviderState] = useState(getActiveProvider());
@@ -52,7 +55,7 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
       <div>
         <div className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
           <Layers className="size-3" />
-          <span>Gemini · OpenRouter</span>
+          <span>{t("models.geminiOpenrouter")}</span>
         </div>
         <h2 className="mt-2 text-xl font-semibold tracking-tight text-neutral-900">
           Modelos e roteadores
@@ -63,7 +66,7 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
       </div>
 
       <section className={CARD}>
-        <h3 className="text-sm font-semibold text-neutral-900">Provedor ativo</h3>
+        <h3 className="text-sm font-semibold text-neutral-900">{t("models.activeProvider")}</h3>
         <p className="mt-1 text-xs text-neutral-500">
           Escolha qual provedor o app usa. Só um fica ligado por vez: o outro fica guardado, com a sua chave.
         </p>
@@ -114,10 +117,10 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
       {provider === "gemini" ? (
         <div role="tabpanel" id="provider-panel-gemini" aria-labelledby="provider-tab-gemini" className="space-y-6">
           <section className={CARD}>
-            <h3 className="text-sm font-semibold text-neutral-900">Modelo de texto padrão</h3>
-            <p className="mt-1 text-xs text-neutral-500">Usado pelo Gemini ao abrir uma nova conversa.</p>
+            <h3 className="text-sm font-semibold text-neutral-900">{t("models.defaultText")}</h3>
+            <p className="mt-1 text-xs text-neutral-500">{t("models.defaultTextHint")}</p>
             <label className="mt-3 block">
-              <span className="sr-only">Modelo de texto padrão</span>
+              <span className="sr-only">{t("models.defaultText")}</span>
               <select
                 className={SELECT_CLASS}
                 value={chatModel}
@@ -141,10 +144,10 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
           </section>
 
           <section className={CARD}>
-            <h3 className="text-sm font-semibold text-neutral-900">Modelo de imagem padrão</h3>
-            <p className="mt-1 text-xs text-neutral-500">Usado para gerar e editar imagens (família Nano Banana).</p>
+            <h3 className="text-sm font-semibold text-neutral-900">{t("models.defaultImage")}</h3>
+            <p className="mt-1 text-xs text-neutral-500">{t("models.defaultImageHint")}</p>
             <label className="mt-3 block">
-              <span className="sr-only">Modelo de imagem padrão</span>
+              <span className="sr-only">{t("models.defaultImage")}</span>
               <select
                 className={SELECT_CLASS}
                 value={imageModel}
@@ -171,7 +174,7 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
           <section className={CARD}>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="text-sm font-semibold text-neutral-900">Decisions API (roteamento)</h3>
+                <h3 className="text-sm font-semibold text-neutral-900">{t("models.decisions")}</h3>
                 <p className="mt-1 max-w-xl text-xs leading-relaxed text-neutral-500">
                   Usa a Decisions API para decidir formato, pesquisa e Canvas. Com um modelo escolhido na
                   aba Decisions do OpenRouter, a chamada vai para lá; sem modelo, continua no Gemini
@@ -202,7 +205,7 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
           </section>
 
           <section className={CARD}>
-            <h3 className="text-sm font-semibold text-neutral-900">OpenRouter por função</h3>
+            <h3 className="text-sm font-semibold text-neutral-900">{t("models.openrouterByFunction")}</h3>
             <p className="mt-1 text-xs text-neutral-500">
               Um modelo principal e até três fallbacks para cada função, usados quando há chave do OpenRouter.
               Sem chave, tudo segue no Gemini. As abas mostram um ponto verde quando a função já tem modelo
