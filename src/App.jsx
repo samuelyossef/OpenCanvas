@@ -26,7 +26,7 @@ import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumen
 import { buildTabularPreview } from "./lib/dataParsers.js";
 import { shouldGenerateImage } from "./lib/intentRouting.js";
 import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
-import { canvasDocumentFromReply } from "./lib/canvasTurn";
+import { parseCanvasReply } from "./lib/canvasTurn";
 import "./lib/fileExtraction";
 import {
   WORKBOOK_MIME_TYPE,
@@ -1378,7 +1378,7 @@ Conteúdo atual do documento:
 ${currentCanvas.content || ""}
 """
 
-Instrução: Aplique as alterações ou criações solicitadas pelo usuário e retorne o texto completo e atualizado do documento, mantendo formatação limpa em Markdown. Quando o usuário pedir gráfico ou tabela de dados, inclua um bloco de código com a linguagem "chart" contendo JSON válido no formato {"type":"bar"|"line"|"area"|"pie","title":"...","xKey":"coluna de categorias","series":["coluna numérica"],"data":[{...}]}; nunca use imagem para gráfico.`;
+Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no formato {"resposta":"mensagem curta para o chat do Canvas","documento":"texto completo e atualizado do documento em Markdown, ou null"}. Use "documento" somente quando o usuário pedir uma alteração real do documento; nesse caso mantenha a formatação limpa em Markdown. Para perguntas, esclarecimentos, confirmações ou explicações, use "documento": null e escreva a resposta em "resposta". Nunca coloque perguntas ou comentários dentro de "documento". Quando o usuário pedir gráfico ou tabela de dados, inclua um bloco de código com a linguagem "chart" contendo JSON válido no formato {"type":"bar"|"line"|"area"|"pie","title":"...","xKey":"coluna de categorias","series":["coluna numérica"],"data":[{...}]}; nunca use imagem para gráfico.`;
 
         const result = await callGeminiTextAPI({
           prompt: promptText,
@@ -1397,39 +1397,46 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
           signal: controller.signal,
         });
 
-        // Resposta vazia ou de falha do modelo não pode apagar o documento atual.
-        const nextContent = canvasDocumentFromReply(result.text);
-        if (!nextContent) throw new Error(t("app.canvasNoChange"));
+        // Conversa vai para o chat do Canvas; só "documento" substitui o texto. Respostas vazias ou não estruturadas não apagam nada.
+        const reply = parseCanvasReply(result.text);
+        const nextContent = reply.document;
+        const chatText = reply.chat || t(nextContent ? "app.docUpdatedCanvas" : "app.canvasNoChange");
 
-        const nextTitle =
-          currentCanvas.title || extractDocumentTitle(promptText, nextContent);
+        if (nextContent) {
+          const nextTitle =
+            currentCanvas.title || extractDocumentTitle(promptText, nextContent);
 
-        updateChatById(targetChatId, (prev) => ({
-          ...prev,
-          canvasData: {
-            ...(prev.canvasData || {}),
-            title: nextTitle,
-            content: nextContent,
-            mode: "text",
-            // Mantém as fontes anteriores só enquanto o texto ainda tiver citações [n].
-            sources: result.sources?.length
-              ? result.sources
-              : /\[\d+\]/.test(nextContent)
-              ? prev.canvasData?.sources || []
-              : [],
-          },
-          canvasMessages: [
-            ...(prev.canvasMessages || []),
-            {
-              id: `cmsg-a-${Date.now()}`,
-              role: "assistant",
-              text: t("app.docUpdatedCanvas"),
-              timestamp: Date.now(),
+          updateChatById(targetChatId, (prev) => ({
+            ...prev,
+            canvasData: {
+              ...(prev.canvasData || {}),
+              title: nextTitle,
+              content: nextContent,
+              mode: "text",
+              // Mantém as fontes anteriores só enquanto o texto ainda tiver citações [n].
+              sources: result.sources?.length
+                ? result.sources
+                : /\[\d+\]/.test(nextContent)
+                ? prev.canvasData?.sources || []
+                : [],
             },
-          ],
-        }));
-        soundEngine.play("receive");
-        addNotification("Canvas atualizado", "Documento atualizado pelo chat do Canvas", "success", "canvas", "responses");
+            canvasMessages: [
+              ...(prev.canvasMessages || []),
+              { id: `cmsg-a-${Date.now()}`, role: "assistant", text: chatText, timestamp: Date.now() },
+            ],
+          }));
+          soundEngine.play("receive");
+          addNotification("Canvas atualizado", "Documento atualizado pelo chat do Canvas", "success", "canvas", "responses");
+        } else {
+          updateChatById(targetChatId, (prev) => ({
+            ...prev,
+            canvasMessages: [
+              ...(prev.canvasMessages || []),
+              { id: `cmsg-a-${Date.now()}`, role: "assistant", text: chatText, timestamp: Date.now() },
+            ],
+          }));
+          soundEngine.play("receive");
+        }
       } catch (err) {
         if (err?.name !== "AbortError") {
           const message = err?.message || t("app.notif.updateFailed");
