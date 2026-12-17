@@ -27,7 +27,7 @@ export function stripInlineMarkdown(value = "") {
  * Returns null when the cell is not numeric.
  */
 export function parseSortableNumber(val = "") {
-  let clean = stripInlineMarkdown(val).replace(/[R$€£¥\s% ]/g, "");
+  let clean = stripInlineMarkdown(val).replace(/[R$€£¥\s%\u00a0]/g, "");
   if (!clean) return null;
 
   if (clean.includes(",")) {
@@ -183,7 +183,7 @@ export function splitChatContent(text = "") {
 
 export function parseCsvToTable(rawText = "") {
   const lines = String(rawText || "")
-    .replace(/^﻿/, "")
+    .replace(/^\ufeff/, "")
     .split(/\r?\n/)
     .filter((l) => l.trim().length > 0);
   if (lines.length < 2) return null;

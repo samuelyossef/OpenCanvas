@@ -78,7 +78,7 @@ export function analyzeGeminiQuotaError(status, bodyText, modelFallback = "") {
   if (status !== 429) return null;
   const error = parseGeminiErrorBody(bodyText);
   const raw = `${error?.message || ""}\n${bodyText || ""}`;
-  const modelMatch = /model:\s*([\w.\-]+)/.exec(raw);
+  const modelMatch = /model:\s*([\w.-]+)/.exec(raw);
   const model = modelMatch ? modelMatch[1] : modelFallback;
   const freeTier = /free[_ ]tier/i.test(raw);
   const limitZero = /limit:\s*0(?![.\d])/.test(raw);
