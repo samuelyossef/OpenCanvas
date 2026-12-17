@@ -265,3 +265,70 @@ test("voice: only accepts a speech model, with the declared voice and format", (
   assert.equal(supportsResponseFormat(model, "pcm"), false);
   assert.equal(supportsVoice(CATALOG[2], "alloy"), false);
 });
+
+// ===== Integrated verification: saved choices are preserved and provider hygiene holds on every route.
+
+const PREFS_STORAGE = "espaco-branco:openrouter-prefs";
+
+test("a saved choice is not deleted or replaced when the model disappears from the catalog", async () => {
+  window.localStorage.setItem(
+    PREFS_STORAGE,
+    JSON.stringify({
+      functions: {
+        image: { model: "img/sumido", fallbacks: [] },
+        speech: { model: "voz/sumido", fallbacks: [], voice: "alloy", responseFormat: "" },
+        decisions: { model: "dec/sumido", fallbacks: [] },
+      },
+    })
+  );
+  // Dedicated catalogs load empty: the saved model is missing → explicit pre-POST error.
+  scriptFetch([jsonResponse(200, { data: [] }), jsonResponse(200, { data: [] }), jsonResponse(200, { data: [] })]);
+
+  await assert.rejects(
+    openrouter.openRouterImage({ model: "img/sumido", prompt: "editar", inputReferences: ["data:image/png;base64,QUJD"] }),
+    /img\/sumido/
+  );
+  await assert.rejects(
+    openrouter.openRouterGenerateSpeech({ model: "voz/sumido", input: "Oi", voice: "alloy" }),
+    /voz\/sumido/
+  );
+  await assert.rejects(
+    openrouter.openRouterDecisions({ model: "dec/sumido", state: ["Resuma", { type: "image_url", image_url: { url: "data:image/png;base64,QUJD" } }], questions: {} }),
+    /dec\/sumido/
+  );
+
+  const prefs = JSON.parse(window.localStorage.getItem(PREFS_STORAGE));
+  assert.equal(prefs.functions.image.model, "img/sumido", "the image choice is not deleted");
+  assert.equal(prefs.functions.speech.model, "voz/sumido", "the voice choice is not deleted");
+  assert.equal(prefs.functions.decisions.model, "dec/sumido", "the Decisions choice is not deleted");
+  // No upload happened: the errors came before any POST (the only calls are the
+  // /models?output_modalities=... catalog fetches).
+  assert.deepEqual(
+    calls.map((c) => c.url).filter((url) => /\/api\/v1\/(images|audio\/speech|decisions)$/.test(url)),
+    []
+  );
+});
+
+test("no route outside Chat sends require_parameters or max_price, even with full routing", async () => {
+  const routing = {
+    ...DEFAULT_ROUTING,
+    requireParameters: true,
+    maxPrice: { prompt: "0.5", completion: "1", image: "2", request: "3" },
+  };
+  scriptFetch([
+    jsonResponse(200, { data: [{ b64_json: "AAAA", media_type: "image/png" }] }),
+    () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "audio/mpeg" } }),
+    jsonResponse(200, { model: "d/a", answers: { intent: "chat" } }),
+  ]);
+
+  await openrouter.openRouterImage({ model: "img/a", prompt: "gato", routing });
+  await openrouter.openRouterSpeech({ model: "voz/a", input: "Oi", responseFormat: "mp3", routing });
+  await openrouter.openRouterDecisions({ model: "d/a", state: "texto", questions: {}, routing });
+
+  for (const call of calls) {
+    const provider = call.body?.provider || {};
+    assert.equal("require_parameters" in provider, false, `${call.url} must not send require_parameters`);
+    assert.equal("max_price" in provider, false, `${call.url} must not send max_price`);
+    assert.equal(String(call.url).includes(FAKE_KEY), false, "the key never appears in a URL");
+  }
+});

@@ -26,18 +26,19 @@ In **Settings > Models and routers**, paste a key from [openrouter.ai/keys](http
 
 | Function | OpenRouter route | Notes |
 | --- | --- | --- |
-| Chat | `POST /api/v1/chat/completions` | Fallbacks are sent in the `models` field; MCP tools depend on the model. |
+| Chat | `POST /api/v1/chat/completions` | Primary and fallbacks tried in order, one request per model; MCP tools depend on the model. |
 | Canvas | `POST /api/v1/chat/completions` | Asks for JSON; fallbacks without structured output are removed before sending. |
 | Image | `POST /api/v1/images` | Editing only with models that accept reference images (maximum 16). |
 | Voice | `POST /api/v1/audio/speech` | Voice and format are checked against the voice catalog; PCM is played as WAV. |
 | Decisions | `POST /api/v1/decisions` | Primary and up to 3 fallbacks; without a model, Decisions stays on Gemini. |
 
-- **Catalog:** models come from the official OpenRouter catalogs and are cached for the session. Saving or removing the key reloads the catalog. A model that has disappeared from the catalog appears as unavailable, and the function asks for another choice.
-- **Routing:** under *Advanced routing* you set the order, sorting, allowed or ignored providers, data collection, ZDR, and a price cap (Chat and Canvas only). Image, voice, and Decisions never receive `max_price` or `require_parameters`.
+- **Catalog:** models come from the official OpenRouter discovery — `GET /models?output_modalities=all` for Chat/Canvas compatibility and dedicated catalogs (`/images/models`, `/audio/speech/models`, `/models?output_modalities=decisions`) for the other routes — and are cached only in the session's memory. Saving or removing the key reloads the catalog. A model that has disappeared from the catalog appears as **unavailable** (primary and fallbacks), stays visible, and is never deleted; the function asks for another choice before the call.
+- **Effective model:** the response carries the model that actually answered (`json.model`), which replaces the chosen one in the label — a fallback that worked is never presented as the saved choice.
+- **Routing:** under *Advanced routing* you set the order, sorting, allowed or ignored providers, data collection, ZDR, and a price cap (Chat and Canvas only). Image, voice, and Decisions never receive `max_price` or `require_parameters`. The **model fallback** (up to 3 per function, tried in order) is different from the **provider fallback** (`allow_fallbacks`, which lets OpenRouter switch providers for the same model) — the two coexist. The `max_price` cap limits the per-token/per-request price informed by the provider; there is no guarantee of a cap on the total cost of the session.
 - **Web search:** chat uses `openrouter:web_search` with the Exa engine, at most 3 searches and 5 results per request. This is billed separately from the model.
 - **Authentication errors (401):** stop the call and do not try fallbacks. Cancelling a call also does not trigger another model.
-- **Privacy and cost:** prompts, attachments, and images are sent to OpenRouter and to the providers it chooses. Set a credit limit at openrouter.ai/keys.
-- URL Context and Python execution do not exist through OpenRouter.
+- **Privacy and cost:** prompts, attachments, and images are sent to OpenRouter and to the providers it chooses. `data_collection: deny` asks for providers that do not train on your data, and ZDR restricts retention — check each provider's policies. Set a credit limit at openrouter.ai/keys.
+- **Current limitations:** no video, transcription, embeddings, reranking, voice cloning, URL Context, or Python execution through OpenRouter; there is no backend — everything runs in the browser with your key.
 - The key is stored only in the browser's `localStorage` and is sent only in the `Authorization` header. It does not go into the code, URLs, logs, or catalog.
 
 ## Google Workspace (optional)
@@ -83,15 +84,22 @@ src/
   main.jsx                entry point
   config/
     constants.js          models, editorial rules, quick actions
-    apiKey.js             reading and saving the user's key
+    apiKey.js             reading and saving the Gemini and OpenRouter keys
+    openrouterPrefs.js    per-function preferences and routing (localStorage)
   services/
     gemini.js             Gemini API calls (Decisions, text, TTS, image)
+    openrouter.js         OpenRouter routes (chat, /images, /audio/speech, /decisions)
+    openrouterRouting.js  model/provider fields and the fallback runner
+    openrouterCatalog.js  discovery and normalization of the official catalogs
+    openrouterDecisions.js  Decisions state/questions conversion
+    *.test.js             contracts tested with node:test (npm test)
   mcp/
     googleMcp.js          MCP tools for Google Workspace
   lib/
     utils.js              formatting, files, model routing, tables
     notifications.jsx     toasts and synthesized audio
   components/             composer, messages, Canvas, settings
+    OpenRouterRoutingPanel.jsx  tabs, search, fallbacks, and advanced routing
 ```
 
 ## Security
