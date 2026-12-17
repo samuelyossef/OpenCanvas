@@ -106,7 +106,7 @@ test("sanitizes and deduplicates sheet names", () => {
   );
   for (const name of longTitle.SheetNames) {
     assert.ok(name.length <= 31);
-    assert.doesNotMatch(name, /[\[\]:*?/\\]/);
+    assert.doesNotMatch(name, /[[\]:*?/\\]/);
   }
   assert.ok(longTitle.SheetNames[0].startsWith("Relatório-Anual"));
 });
