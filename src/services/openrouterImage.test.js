@@ -143,7 +143,7 @@ test("serializes references as image_url and keeps the maximum of 16", async () 
   const dezoito = Array.from({ length: 17 }, (_, i) => `data:image/png;base64,ref${i}`);
   await assert.rejects(
     () => openRouterImage({ model: "acme/edit", prompt: "x", inputReferences: dezoito }),
-    /máximo de 16/i,
+    /maximum of 16/i,
   );
   assert.equal(imageCalls().length, 1);
 });
@@ -194,7 +194,7 @@ test("primary model missing from the loaded catalog fails before any POST", asyn
         inputReferences: ["data:image/png;base64,AAA"],
         catalog: [injectedImageModel("acme/edit", { edit: true })],
       }),
-    /acme\/ausente.*catálogo|catálogo.*acme\/ausente/i,
+    /acme\/ausente.*catalog|catalog.*acme\/ausente/i,
   );
   assert.equal(imageCalls().length, 0);
 });
@@ -208,7 +208,7 @@ test("editing without an available catalog fails explicitly without sending refe
 
   await assert.rejects(
     () => openRouterImage({ model: "acme/edit", prompt: "edite", inputReferences: ["data:image/png;base64,AAA"] }),
-    /catálogo/i,
+    /catalog/i,
   );
   assert.equal(imageCalls().length, 0);
 });
@@ -334,7 +334,7 @@ test("HTTP failure on download produces an explicit error, not an empty success"
 
   await assert.rejects(
     () => openRouterImage({ model: "acme/img", prompt: "x" }),
-    /baixar/i,
+    /download/i,
   );
 });
 
@@ -347,7 +347,7 @@ test("empty bytes on download produce an explicit error", async () => {
 
   await assert.rejects(
     () => openRouterImage({ model: "acme/img", prompt: "x" }),
-    /vazia|baixada/i,
+    /empty|downloaded/i,
   );
 });
 
@@ -367,7 +367,7 @@ test("invalid byte reading produces an explicit conversion error", async () => {
 
   await assert.rejects(
     () => openRouterImage({ model: "acme/img", prompt: "x" }),
-    /ler os bytes|imagem gerada/i,
+    /read the bytes|generated image/i,
   );
 });
 

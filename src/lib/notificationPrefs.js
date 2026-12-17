@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Categories and preferences for espaço.branco notifications.
 // Everything stays local: preferences go to localStorage and the Notification API
 // in the browser is used only to alert when the tab is in the background.
@@ -5,33 +6,35 @@
 export const NOTIFICATION_CATEGORIES = [
   {
     id: "responses",
-    label: "Respostas concluídas",
-    description: "Quando a IA termina de gerar uma resposta.",
+    get label() { return t("notif.cat.responses.label"); },
+    get description() { return t("notif.cat.responses.desc"); },
   },
   {
     id: "permissions",
-    label: "Perguntas e pedidos de permissão",
-    description: "Quando uma ferramenta (ex.: Google Workspace) pede sua aprovação.",
+    get label() { return t("notif.cat.permissions.label"); },
+    get description() { return t("notif.cat.permissions.desc"); },
   },
   {
     id: "activity",
-    label: "Atividade do Canvas e do projeto",
-    description: "Exportações, conversas renomeadas, ações rápidas e conexões.",
+    get label() { return t("notif.cat.activity.label"); },
+    get description() { return t("notif.cat.activity.desc"); },
   },
   {
     id: "errors",
-    label: "Erros do provedor e falhas",
-    description: "Falhas de geração, Canvas, leitura de voz e login.",
+    get label() { return t("notif.cat.errors.label"); },
+    get description() { return t("notif.cat.errors.desc"); },
   },
 ];
 
 // Items from the original list that have no origin in this app (they are not offered as options).
-export const NOT_APPLICABLE_NOTIFICATIONS = [
-  "Notificações push de outros apps",
-  "Tarefas agendadas",
-  "Atualizações e permissões de sessões do Code",
-  "Mensagens do Dispatch",
-];
+export function notApplicableNotifications() {
+  return [
+    t("notif.na.push"),
+    t("notif.na.scheduled"),
+    t("notif.na.code"),
+    t("notif.na.dispatch"),
+  ];
+}
 
 const CATEGORY_IDS = NOTIFICATION_CATEGORIES.map((c) => c.id);
 

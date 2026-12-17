@@ -170,7 +170,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 onClick={handleSaveEdit}
                 className="cursor-pointer rounded-full bg-neutral-900 px-3.5 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
               >
-                Salvar e reenviar
+                {t("chat.saveAndResend")}
               </button>
             </div>
           </div>
@@ -209,7 +209,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800 disabled:opacity-40"
               >
                 <Edit3 className="size-3" />
-                Editar
+                {t("chat.edit")}
               </button>
               <button
                 type="button"
@@ -217,7 +217,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800"
               >
                 <Copy className="size-3" />
-                Copiar
+                {t("common.copy")}
               </button>
             </div>
           </>
@@ -329,7 +329,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                   className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-neutral-900 px-2.5 py-1 font-medium text-white transition-opacity hover:opacity-90"
                 >
                   <PenLine className="size-3" />
-                  Editar no Canvas
+                  {t("chat.editInCanvas")}
                 </button>
               </div>
             </div>
@@ -372,7 +372,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800"
               >
                 <Copy className="size-3.5" />
-                Copiar
+                {t("common.copy")}
               </button>
 
               <button
@@ -392,7 +392,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 ) : (
                   <Volume2 className="size-3.5" />
                 )}
-                {isSpeakingThis ? "Parar" : "Ouvir"}
+                {isSpeakingThis ? t("app.stop") : t("app.listen")}
               </button>
             </>
           )}
@@ -413,13 +413,13 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white hover:bg-neutral-700"
               >
                 <PenLine className="size-3" />
-                Editar no Canvas
+                {t("chat.editInCanvas")}
               </button>
             </div>
           )}
           {message.workbookChoice?.resolved && (
             <span className="text-xs text-neutral-500">
-              {message.workbookChoice.resolved === "view" ? "Aberta para visualizar" : "Aberta para editar"}
+              {message.workbookChoice.resolved === "view" ? t("chat.openedView") : t("chat.openedEdit")}
             </span>
           )}
 
@@ -431,7 +431,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 className="inline-flex cursor-pointer items-center gap-1 font-medium text-neutral-800 transition-colors hover:text-neutral-950"
               >
                 <PenLine className="size-3" />
-                Abrir no Canvas
+                {t("chat.openInCanvas")}
               </button>
               <button
                 type="button"

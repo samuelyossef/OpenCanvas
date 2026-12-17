@@ -1,69 +1,69 @@
-# Edição de células no Canvas
+# Cell editing in Canvas
 
-Data: 2026-12-15
-Status: aguardando aprovação
+Date: 2026-12-15
+Status: awaiting approval
 
-## Intenção
+## Intent
 
-Com o Canvas em modo planilha, clicar em **Editor** deve abrir a mesma grade XLSX em modo editável, para alterar células diretamente. As alterações precisam voltar para o documento, de modo que Preview, exportação e o Markdown continuem consistentes.
+With the Canvas in spreadsheet mode, clicking **Editor** should open the same XLSX grid in editable mode, to change cells directly. The changes must go back into the document, so that the Preview, export and the Markdown stay consistent.
 
-## Decisão principal
+## Main decision
 
-As edições atualizam o **Markdown das tabelas** (escolha do usuário), não um arquivo XLSX paralelo. O texto fora das tabelas é preservado; o Preview continua somente leitura.
+The edits update the **Markdown of the tables** (the user's choice), not a parallel XLSX file. The text outside the tables is preserved; the Preview stays read-only.
 
-## Comportamento
+## Behavior
 
-- **Preview**: grade XLSX somente leitura, como hoje.
-- **Editor com tabelas**: grade XLSX editável (duplo clique ou digitação na célula, Enter confirma, Esc cancela).
-- **Salvamento**: automático, ~350 ms após a última alteração confirmada e no momento em que o editor é fechado/trocado. Não há botão "Salvar".
-- **Editor sem tabelas**: permanece o editor Markdown atual.
-- **Alternância Editor → Planilha/Markdown**: no Editor de documentos com tabela, um seletor secundário **Planilha | Markdown** (padrão Planilha) mantém o texto fora das tabelas editável. Sem ele, o texto ficaria inacessível.
-- **Aba única** continua visível; várias tabelas continuam em abas na ordem do Markdown.
+- **Preview**: XLSX grid, read-only, as today.
+- **Editor with tables**: editable XLSX grid (double-click or typing in the cell, Enter confirms, Esc cancels).
+- **Saving**: automatic, about 350 ms after the last confirmed change and when the editor is closed or switched. There is no "Save" button.
+- **Editor without tables**: remains the current Markdown editor.
+- **Switching Editor → Spreadsheet/Markdown**: in the document Editor with a table, a secondary **Spreadsheet | Markdown** selector (default Spreadsheet) keeps the text outside the tables editable. Without it, the text would be inaccessible.
+- **Single tab** remains visible; several tables remain in tabs in Markdown order.
 
-## O que volta para o Markdown
+## What goes back into the Markdown
 
-- Valores de células e cabeçalhos, na ordem das abas.
-- Alinhamento das colunas existentes.
-- Markdown inline (negrito, link, código) de células **não alteradas** é mantido; apenas células efetivamente editadas passam a ter texto simples.
-- Células vazias, caracteres especiais e `|` são escapados/desescapados corretamente.
+- Cell values and headers, in tab order.
+- Alignment of the existing columns.
+- Inline Markdown (bold, link, code) of **unchanged** cells is kept; only cells actually edited become plain text.
+- Empty cells, special characters and `|` are escaped/unescaped correctly.
 
-## Fora de escopo / limitações registradas
+## Out of scope / recorded limitations
 
-- Estilos, cores, fórmulas e formatação numérica do Excel não são persistidos no Markdown; a célula guarda o valor exibido.
-- Criar/excluir abas não reescreve a estrutura do documento. Abas extras viram tabelas novas ao final; tabelas sem aba correspondente ficam intactas.
-- Linhas/colunas totalmente vazias nas extremidades são descartadas para não gerar Markdown ruidoso.
-- Texto e tabela continuam vindo do mesmo `canvasData.content`; nenhum novo formato persistido é criado.
+- Excel styles, colors, formulas and number formatting are not persisted in the Markdown; the cell stores the displayed value.
+- Creating/deleting tabs does not rewrite the document structure. Extra tabs become new tables at the end; tables without a matching tab remain intact.
+- Rows/columns that are completely empty at the edges are discarded to avoid noisy Markdown.
+- Text and table keep coming from the same `canvasData.content`; no new persisted format is created.
 
-## Implementação proposta
+## Proposed implementation
 
 1. `src/lib/canvasSpreadsheet.js`
-   - `workbookBufferToTables(buffer)`: lê o snapshot XLSX e devolve `[{ headers, rows }]`.
-   - `applyTablesToMarkdown(content, tables)`: localiza os blocos de tabela no Markdown bruto (ignorando cercas de código), substitui cada bloco preservando o restante do texto, o alinhamento e o Markdown inline de células inalteradas; acrescenta tabelas novas ao final quando houver mais abas que tabelas.
-   - Ajustar `parseMarkdownTableLines` em `src/lib/utils.js` para dividir apenas em `|` não escapados e desescapar `\|`, garantindo ida e volta de células com pipe.
+   - `workbookBufferToTables(buffer)`: reads the XLSX snapshot and returns `[{ headers, rows }]`.
+   - `applyTablesToMarkdown(content, tables)`: locates the table blocks in the raw Markdown (ignoring code fences), replaces each block while preserving the rest of the text, the alignment and the inline Markdown of unchanged cells; appends new tables at the end when there are more tabs than tables.
+   - Adjust `parseMarkdownTableLines` in `src/lib/utils.js` to split only on unescaped `|` and unescape `\|`, guaranteeing a round trip for cells with a pipe.
 2. `src/components/extend/xlsx-viewer.tsx`
-   - Propagar `readOnly` e `onWorkbookChange` por `XlsxViewerPreview` → `XlsxViewerContent` → `XlsxWorkbookLoadedViewer` → `XlsxWorkbookSurface`.
-   - O controlador passa a usar `readOnly: false` quando editável e a exportar o snapshot após a edição (debounce + flush ao desmontar).
-   - Nenhuma mudança no visual ou nos recursos da grade.
+   - Propagate `readOnly` and `onWorkbookChange` through `XlsxViewerPreview` → `XlsxViewerContent` → `XlsxWorkbookLoadedViewer` → `XlsxWorkbookSurface`.
+   - The controller uses `readOnly: false` when editable and exports the snapshot after editing (debounce + flush on unmount).
+   - No change to the look or the grid features.
 3. `src/components/CanvasSpreadsheetView.jsx`
-   - Aceitar `editable` e `onContentChange`.
-   - Manter o workbook local durante a sessão de edição e ignorar o eco do próprio conteúdo salvo, para não remontar o viewer a cada célula.
-   - Aplicar o snapshot ao Markdown e emitir apenas quando o conteúdo realmente mudar.
-4. `src/App.jsx` e `src/components/CanvasDocumentView.jsx`
-   - Derivar o modo planilha independentemente da aba; `editable` somente em Editor + visão Planilha.
-   - Estado `canvasEditorView` (`sheet` | `markdown`) e seletor no cabeçalho do Canvas.
-   - Manter o contêiner em tela cheia para Preview e Editor quando houver tabela.
+   - Accept `editable` and `onContentChange`.
+   - Keep the local workbook during the editing session and ignore the echo of its own saved content, so the viewer is not remounted on every cell.
+   - Apply the snapshot to the Markdown and emit only when the content really changes.
+4. `src/App.jsx` and `src/components/CanvasDocumentView.jsx`
+   - Derive the spreadsheet mode independently of the tab; `editable` only in Editor + Spreadsheet view.
+   - `canvasEditorView` state (`sheet` | `markdown`) and a selector in the Canvas header.
+   - Keep the container full-screen for Preview and Editor when there is a table.
 
-## Testes
+## Tests
 
-- Unitários: snapshot → tabelas; substituição de célula; preservação de texto, alinhamento e negrito; múltiplas tabelas; abas extras; pipe escapado; documento sem tabela.
-- `npm test` e `npm run build`.
-- Navegador: editar célula no Editor, conferir Preview, reabrir o documento e confirmar persistência; alternar Planilha/Markdown; testar em viewport estreita; console sem erros.
+- Unit: snapshot → tables; cell replacement; preservation of text, alignment and bold; multiple tables; extra tabs; escaped pipe; document without a table.
+- `npm test` and `npm run build`.
+- Browser: edit a cell in the Editor, check the Preview, reopen the document and confirm persistence; switch Spreadsheet/Markdown; test on a narrow viewport; console with no errors.
 
-## Critérios de aceite
+## Acceptance criteria
 
-1. Com tabela, o botão Editor abre a grade editável.
-2. Uma célula editada aparece no Preview após o salvamento automático.
-3. Texto fora das tabelas e Markdown inline de células não editadas permanecem.
-4. O seletor Planilha/Markdown permite voltar ao Markdown completo.
-5. Preview continua somente leitura; documentos sem tabela não mudam.
-6. Testes e build passam.
+1. With a table, the Editor button opens the editable grid.
+2. An edited cell appears in the Preview after automatic saving.
+3. Text outside the tables and inline Markdown of unedited cells remain.
+4. The Spreadsheet/Markdown selector returns to the full Markdown.
+5. The Preview stays read-only; documents without a table do not change.
+6. Tests and the build pass.

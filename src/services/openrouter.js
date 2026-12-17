@@ -7,6 +7,7 @@ import { fetchWithAttemptTimeout } from "./requestAttempt.js";
 import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
 import { DEFAULT_ROUTING } from "../config/openrouterPrefs.js";
 import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog.js";
+import { t } from "../i18n/index.js";
 
 // Limites da busca na web (openrouter:web_search): até 3 buscas e 5 resultados por pedido.
 export const WEB_SEARCH_TOOL = {
@@ -40,7 +41,7 @@ function toContentPart(part) {
     const format = mimeType.split("/")[1].replace("mpeg", "mp3").replace("x-", "");
     return { type: "input_audio", input_audio: { data, format } };
   }
-  return { type: "text", text: `[Anexo ${mimeType} não suportado por este provedor]` };
+  return { type: "text", text: t("svc.attachmentUnsupported", { mime: mimeType }) };
 }
 
 function toMessages({ systemInstruction, contents = [] }) {
@@ -201,7 +202,8 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
       if (error?.name === "AbortError") throw error;
       opts.onAgentStep?.({
         type: "route",
-        label: "Aviso: compatibilidade não confirmada porque o catálogo não está disponível; fallbacks não verificados foram ignorados.",
+        label: t("svc.compatWarning"),
+        compatibilityWarning: true,
       });
       return [model];
     }
@@ -209,11 +211,11 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
 
   const byId = new Map(catalog.map((item) => [item.id, item]));
   if (requirements.structured && !byId.has(model)) {
-    throw new Error(`O modelo de Canvas "${model}" não está presente no catálogo do OpenRouter. Escolha um modelo disponível.`);
+    throw new Error(t("svc.canvasModelMissing", { model }));
   }
   const compatible = candidates.filter((id) => modelSupports(byId.get(id), requirements));
   if (!compatible.length) {
-    const error = new Error("Nenhum modelo compatível disponível para os anexos e ferramentas desta operação.");
+    const error = new Error(t("svc.noCompatibleModel"));
     error.code = "NO_COMPATIBLE_MODEL";
     throw error;
   }
@@ -222,9 +224,9 @@ async function resolveCompatibleModels(payload, model, opts, signal) {
 
 /** Chat line for each eligible failure: which model failed, why, and where the app went next. */
 function routeLabel({ modelId, status, nextCandidate }) {
-  const why = Number.isFinite(status) ? String(status) : "falha de rede ou resposta inválida";
-  const next = nextCandidate ? `passou para ${nextCandidate}` : "não há mais modelos na lista";
-  return `Tentou ${modelId} (${why}), ${next}`;
+  const why = Number.isFinite(status) ? String(status) : t("svc.networkOrInvalid");
+  const next = nextCandidate ? t("svc.movedTo", { model: nextCandidate }) : t("svc.noMoreModels");
+  return t("svc.tried", { model: modelId, why, next });
 }
 
 /** OpenRouter Retry-After, in seconds, capped at 3 s: a short pause before the next candidate. */
@@ -270,13 +272,13 @@ function leanChatBody(body) {
 /** Mesmo contrato de um fetch do generateContent: devolve um Response no formato Gemini. */
 /** Logs the same attempt the chat shows (onAttempt event of the fallback runner). */
 function logFallbackAttempt(category, { modelId, status, nextCandidate }) {
-  const motivo = status ? `(${status})` : "(sem resposta)";
+  const motivo = status ? `(${status})` : t("svc.noResponse");
   logEvent({
     level: "warn",
     category,
     message: nextCandidate
-      ? `Tentou ${modelId} ${motivo}; passando para ${nextCandidate}`
-      : `Tentou ${modelId} ${motivo}; não há outro modelo na fila`,
+      ? t("svc.triedMoving", { model: modelId, reason: motivo, next: nextCandidate })
+      : t("svc.triedNoNext", { model: modelId, reason: motivo }),
     details: { modelo: modelId, status: status ?? null, proximo: nextCandidate ?? null },
   });
 }
@@ -325,7 +327,7 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
     if (responseError) {
       const code = Number(responseError?.code);
       const status = Number.isInteger(code) && code >= 400 && code < 600 ? code : 502;
-      const error = new Error(`OpenRouter (${status}): ${responseError?.message || "Erro na geração"}`);
+      const error = new Error(`OpenRouter (${status}): ${responseError?.message || t("svc.generationError")}`);
       error.status = status;
       error.modelId = modelId;
       error.retryAfterMs = 0;
@@ -399,7 +401,7 @@ function providerFor(routing) {
  */
 const IMAGE_URL = "https://openrouter.ai/api/v1/images";
 const IMAGE_CATALOG_ERROR =
-  "Não foi possível verificar o catálogo de imagens do OpenRouter, então as referências não foram enviadas. Tente de novo ou escolha outro modelo.";
+  t("svc.imageCatalogCheck");
 
 function bytesToBase64(bytes) {
   let binary = "";
@@ -415,16 +417,16 @@ async function downloadImage(url, { fetchImpl, signal, fallbackMediaType }) {
     res = await fetchImpl(url, signal ? { signal } : {});
   } catch (error) {
     if (error?.name === "AbortError") throw error;
-    throw new Error("Não foi possível baixar a imagem gerada.");
+    throw new Error(t("svc.imageDownloadFailed"));
   }
-  if (!res.ok) throw new Error(`Não foi possível baixar a imagem gerada (${res.status}).`);
+  if (!res.ok) throw new Error(t("svc.imageDownloadStatus", { status: res.status }));
   let bytes;
   try {
     bytes = new Uint8Array(await res.arrayBuffer());
   } catch {
-    throw new Error("Não foi possível ler os bytes da imagem gerada.");
+    throw new Error(t("svc.imageBytesFailed"));
   }
-  if (!bytes.length) throw new Error("A imagem baixada está vazia.");
+  if (!bytes.length) throw new Error(t("svc.imageEmpty"));
   const headerType = String(res.headers?.get?.("content-type") || "").split(";")[0].trim();
   const mediaType = headerType.startsWith("image/") ? headerType : fallbackMediaType;
   return { dataUrl: `data:${mediaType};base64,${bytesToBase64(bytes)}`, mediaType };
@@ -445,8 +447,8 @@ export async function openRouterImage({
   signal,
   fetchImpl = fetch,
 }) {
-  if (!model) throw new Error("Escolha um modelo de imagem nas Configurações.");
-  if (inputReferences.length > 16) throw new Error("Imagens de referência: máximo de 16 por pedido.");
+  if (!model) throw new Error(t("svc.chooseImageModel"));
+  if (inputReferences.length > 16) throw new Error(t("svc.maxReferences"));
 
   let byId = null;
   if (inputReferences.length) {
@@ -462,10 +464,10 @@ export async function openRouterImage({
     byId = new Map(list.map((m) => [m.id, m]));
     const primary = byId.get(model);
     if (!primary) {
-      throw new Error(`O modelo "${model}" não está no catálogo de imagens do OpenRouter. Escolha outro em Configurações > OpenRouter > Imagem.`);
+      throw new Error(t("svc.imageModelMissing", { model }));
     }
     if (!supportsImageEdit(primary)) {
-      throw new Error(`O modelo "${model}" não aceita imagens de referência. Escolha um modelo de edição em Configurações > OpenRouter > Imagem.`);
+      throw new Error(t("svc.imageNoEdit", { model }));
     }
   }
 
@@ -498,7 +500,7 @@ export async function openRouterImage({
       const fallbackMediaType = item?.media_type || "image/png";
       if (item?.b64_json) return { dataUrl: `data:${fallbackMediaType};base64,${item.b64_json}`, mediaType: fallbackMediaType };
       if (item?.url) return downloadImage(item.url, { fetchImpl, signal, fallbackMediaType });
-      throw new Error("OpenRouter não devolveu imagem para este pedido.");
+      throw new Error(t("svc.noImageReturned"));
     },
   });
   return { ...result, model: usedModel };
@@ -528,7 +530,7 @@ export function pcmToWav(pcm, sampleRate = 24000) {
  * Voz em POST /api/v1/audio/speech. Resposta binária. MP3 vem como audio/mpeg; PCM é encapsulado em WAV.
  */
 export async function openRouterSpeech({ model, input, voice, responseFormat = "mp3", instructions, sampleRate, routing, signal }) {
-  if (!model) throw new Error("Escolha um modelo de voz nas Configurações.");
+  if (!model) throw new Error(t("svc.chooseVoiceModel"));
   const body = { model, input, response_format: responseFormat };
   if (voice) body.voice = voice;
   if (instructions) body.instructions = instructions;
@@ -551,7 +553,7 @@ export async function openRouterSpeech({ model, input, voice, responseFormat = "
  * attempted here, in order. 401 and cancellation stop the chain; if all fail, the last error is returned.
  */
 export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing, signal }) {
-  if (!model) throw new Error("Escolha um modelo de decisions nas Configurações.");
+  if (!model) throw new Error(t("svc.chooseDecisionsModel"));
   const modelIds = decisionCandidates(model, fallbacks);
   const provider = providerFor(routing);
   let lastError = null;
@@ -574,7 +576,7 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
       });
       if (!res.ok) throw await openRouterError(res);
       const json = await res.json();
-      if (!json?.answers) throw new Error("OpenRouter não devolveu decisões para este pedido.");
+      if (!json?.answers) throw new Error(t("svc.noDecisions"));
       if (tentativas.length) {
         logEvent({ category: "decisions", message: `Decisions respondeu com ${json.model || modelId} depois de ${tentativas.length} falha(s)`, details: { tentativas } });
       }
@@ -593,7 +595,7 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
         logEvent({
           level: "warn",
           category: "decisions",
-          message: proximo ? `Tentou ${modelId} (${status ?? "erro"}); passando para ${proximo}` : `Tentou ${modelId} (${status ?? "erro"}); sem outro modelo na fila`,
+          message: proximo ? t("svc.triedMoving", { model: modelId, reason: `(${status ?? t("svc.errorWord")})`, next: proximo }) : t("svc.triedNoNext", { model: modelId, reason: `(${status ?? t("svc.errorWord")})` }),
           details: { modelo: modelId, status: status ?? null, proximo: proximo ?? null },
         });
         continue;
@@ -604,5 +606,5 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
   }
 
   logEvent({ level: "error", category: "decisions", message: "Nenhum modelo de decisions respondeu", details: { tentativas } });
-  throw lastError || new Error("Nenhum modelo de decisions disponível para esta operação.");
+  throw lastError || new Error(t("svc.noDecisionsModel"));
 }

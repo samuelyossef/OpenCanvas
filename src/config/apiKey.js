@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Gemini API key entered by the user (BYOK).
 // Stored only in the user's browser localStorage. Never goes into the code or the build.
 const API_KEY_STORAGE = "espaco-branco:gemini-api-key";
@@ -24,7 +25,7 @@ export function setGeminiApiKey(value) {
 export function geminiHeaders() {
   const key = getGeminiApiKey();
   if (!key) {
-    throw new Error("Cadastre sua chave da API Gemini em Configurações para usar o espaço.branco.");
+    throw new Error(t("key.addGeminiFirst"));
   }
   return { "Content-Type": "application/json", "x-goog-api-key": key };
 }

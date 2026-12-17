@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Stores, only in this browser, the bytes of a spreadsheet opened in the Canvas (IndexedDB).
 // localStorage is not suitable: a .xlsx of a few MB exceeds its quota.
 
@@ -28,7 +29,7 @@ async function runRequest(mode, buildRequest) {
     const request = buildRequest(tx.objectStore(STORE_NAME));
     tx.oncomplete = () => resolve(request.result);
     tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("transação abortada"));
+    tx.onabort = () => reject(tx.error || new Error(t("workbook.txAborted")));
   });
 }
 

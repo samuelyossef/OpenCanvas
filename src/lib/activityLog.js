@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 /**
  * App event log for diagnostics (model calls, fallbacks, attachments, Canvas).
  *
@@ -278,7 +279,7 @@ export async function traced(category, label, run, details = {}) {
   logEvent({ category, message: `${label} iniciado`, details });
   try {
     const result = await run();
-    logEvent({ category, message: `${label} concluído`, details: { ...details, duracaoMs: elapsedMs(startedAt) } });
+    logEvent({ category, message: t("log.finished", { label }), details: { ...details, duracaoMs: elapsedMs(startedAt) } });
     return result;
   } catch (err) {
     logFailure(category, label, err, startedAt, details);

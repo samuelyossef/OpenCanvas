@@ -134,7 +134,7 @@ test("MIME de formatos Office e PDF bate com a descrição usada no chat", () =>
 
 test("formatos não suportados são recusados com mensagem", () => {
   const problem = getAttachmentProblem(fileFrom("x", "programa.exe", "application/x-msdownload"));
-  assert.match(problem, /Formato não suportado \(\.exe\)/);
+  assert.match(problem, /Unsupported format \(\.exe\)/);
   assert.match(problem, /programa\.exe/);
 });
 
@@ -142,5 +142,5 @@ test("arquivos acima do limite são recusados com o tamanho e o limite", () => {
   const big = { name: "grande.pdf", type: "application/pdf", size: MAX_ATTACHMENT_BYTES + 1 };
   const problem = getAttachmentProblem(big);
   assert.match(problem, /grande\.pdf/);
-  assert.match(problem, /limite por arquivo é 10\.0 MB/);
+  assert.match(problem, /per-file limit is 10\.0 MB/);
 });

@@ -49,7 +49,7 @@ export default function CanvasWorkbookView({ workbookId, workbookName = "", titl
       // The viewer already waits 350 ms before delivering each version; each version goes straight to the browser.
       saveWorkbookBytes(workbookId, snapshot).catch(() => {
         toastStore.add({
-          text: "Não consegui guardar as alterações da planilha neste navegador.",
+          text: t("workbook.saveFailed"),
           tone: "error",
           duration: 6000,
         });
@@ -63,20 +63,20 @@ export default function CanvasWorkbookView({ workbookId, workbookName = "", titl
       // With no edits this session, exports what is stored (the original file or the last saved version).
       const bytes = latestBytesRef.current || (await getWorkbookBytes(workbookId));
       if (!bytes) {
-        toastStore.add({ text: "A planilha ainda não está disponível para exportar.", tone: "warning", duration: 4000 });
+        toastStore.add({ text: t("workbook.notReady"), tone: "warning", duration: 4000 });
         return;
       }
       // Edited versions are already .xlsx; the original may be .csv or .ods and must be converted.
       downloadWorkbookBytes(toXlsxBytes(bytes, workbookName), workbookExportName(title), WORKBOOK_MIME_TYPE);
     } catch {
-      toastStore.add({ text: "Não consegui exportar a planilha.", tone: "error", duration: 6000 });
+      toastStore.add({ text: t("workbook.exportFailed"), tone: "error", duration: 6000 });
     }
   }, [workbookId, title, workbookName]);
 
   if (missing) {
     return (
       <div className="grid h-full place-items-center px-6 text-center text-sm text-neutral-500">
-        A planilha original não está mais guardada neste navegador. Envie o arquivo de novo para abri-la no Canvas.
+        {t("workbook.originalGone")}
       </div>
     );
   }
@@ -97,7 +97,7 @@ export default function CanvasWorkbookView({ workbookId, workbookName = "", titl
           onClick={handleExport}
           className="rounded-md px-3 py-1 text-sm text-neutral-700 hover:bg-neutral-100"
         >
-          Exportar .xlsx
+          {t("workbook.exportXlsx")}
         </button>
       </div>
       <div className="min-h-0 flex-1">

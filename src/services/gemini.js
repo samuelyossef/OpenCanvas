@@ -1,5 +1,5 @@
 
-import { withLanguage } from "../i18n/index.js";
+import { t, withLanguage } from "../i18n/index.js";
 import { attachmentMeta, elapsedMs, logEvent, logFailure, nowMark, traced } from "../lib/activityLog.js";
 import React, {
   memo,
@@ -608,7 +608,7 @@ async function callGeminiTextAPIImpl({
           category: "chat",
           message: status
             ? `Gemini respondeu ${status} em ${modelo}; passando para ${reserva}`
-            : `Gemini não respondeu em ${modelo} (${motivo}); passando para ${reserva}`,
+            : t("svc.geminiNoResponse", { model: modelo, reason: motivo, next: reserva }),
           details: status ? { status, modelo, reserva } : { motivo, modelo, reserva },
         });
       },
@@ -866,7 +866,7 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
       fallbacks: keepCatalogCandidates(chatCatalog, canvasPrefs.fallbacks, supportsStructured),
       routing: getOpenRouterPrefs().routing,
       onAgentStep: (step) => {
-        if (/compatibilidade não confirmada/i.test(step?.label || "")) compatibilityWarning = step.label;
+        if (step?.compatibilityWarning) compatibilityWarning = step.label;
       },
     });
   } else {
@@ -889,7 +889,7 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
           category: "canvas",
           message: status
             ? `Canvas: Gemini respondeu ${status} em ${modelo}; passando para ${reserva}`
-            : `Canvas: Gemini não respondeu em ${modelo} (${motivo}); passando para ${reserva}`,
+            : t("svc.canvasGeminiNoResponse", { model: modelo, reason: motivo, next: reserva }),
           details: status ? { status, modelo, reserva } : { motivo, modelo, reserva },
         });
       },

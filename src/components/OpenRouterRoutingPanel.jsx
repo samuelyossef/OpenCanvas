@@ -16,6 +16,8 @@ import {
   setRouting,
 } from "../config/openrouterPrefs";
 import { MAX_FALLBACKS } from "../services/openrouterRouting";
+import { t } from "../i18n";
+import { useLanguage } from "../i18n/useLanguage.js";
 
 const TABS = [
   { id: "chat", label: "Chat", catalog: "chat" },
@@ -40,9 +42,9 @@ function summarizeRouting(routing) {
   else if (routing.sort) parts.push(`ordenar por ${SORT_LABELS[routing.sort] || routing.sort}`);
   if (routing.only.length) parts.push(`só ${routing.only.length} provedor(es)`);
   if (routing.ignore.length) parts.push(`ignorando ${routing.ignore.length}`);
-  if (routing.dataCollection === "deny") parts.push("sem coleta de dados");
+  if (routing.dataCollection === "deny") parts.push(t("routing.noDataCollection"));
   if (routing.zdr) parts.push("ZDR");
-  if (Object.values(routing.maxPrice || {}).some(Boolean)) parts.push("com teto de preço");
+  if (Object.values(routing.maxPrice || {}).some(Boolean)) parts.push(t("routing.priceCap"));
   return parts.length ? parts.join(" · ") : "automático";
 }
 
@@ -67,6 +69,7 @@ function SaveBadge({ visible }) {
  * The model, fallback and routing controls live in the same component.
  */
 export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
+  useLanguage();
   const [tab, setTab] = useState("chat");
   const [prefs, setPrefs] = useState(getOpenRouterPrefs());
   const [catalogs, setCatalogs] = useState({});
@@ -91,7 +94,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
     setError("");
     fetchCatalog(kind)
       .then((list) => setCatalogs((c) => ({ ...c, [kind]: list })))
-      .catch((e) => setError(e.message || "Não foi possível carregar o catálogo."))
+      .catch((e) => setError(e.message || t("routing.catalogError")))
       .finally(() => setLoading(false));
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -107,7 +110,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
     setError("");
     fetchCatalog(kind, { force: true })
       .then((list) => setCatalogs((c) => ({ ...c, [kind]: list })))
-      .catch((e) => setError(e.message || "Não foi possível carregar o catálogo."))
+      .catch((e) => setError(e.message || t("routing.catalogError")))
       .finally(() => setLoading(false));
   }, [refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -189,7 +192,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
               )}
               {t.label}
               <span className="sr-only">
-                {configured ? "(modelo definido)" : "(sem modelo)"}
+                {configured ? t("routing.modelSet") : t("routing.noModel")}
               </span>
             </button>
           );
@@ -198,22 +201,22 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
 
       <div>
         <label className="text-xs font-medium text-neutral-700" htmlFor="or-search">
-          Buscar modelo
+          {t("routing.searchLabel")}
         </label>
         <input
           id="or-search"
           className={`${INPUT} mt-1`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Nome, ID ou descrição — ex.: claude, flux, kokoro"
+          placeholder={t("routing.searchPlaceholder")}
         />
         {!loading && !error && list.length > 0 && (
           <p className="mt-1 text-[11px] text-neutral-400">
-            {results.length} {results.length === 1 ? "modelo" : "modelos"}
-            {query.trim() ? ` para “${query.trim()}”` : " no catálogo"}
+            {results.length} {results.length === 1 ? t("routing.model") : t("routing.models")}
+            {query.trim() ? t("routing.forQuery", { q: query.trim() }) : t("routing.inCatalog")}
           </p>
         )}
-        {loading && <p className="mt-1 text-xs text-neutral-500">Carregando catálogo oficial…</p>}
+        {loading && <p className="mt-1 text-xs text-neutral-500">{t("routing.loadingCatalog")}</p>}
         {error && (
           <p role="alert" className="mt-1 text-xs text-red-700">
             {error}
@@ -224,14 +227,13 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-medium text-neutral-700" htmlFor="or-model">
-            Modelo principal
+            {t("routing.primaryModel")}
           </label>
           <SaveBadge visible={saved} />
         </div>
         {unavailable && (
           <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            “{fn.model}” está indisponível no catálogo. Escolha outro modelo antes da próxima
-            chamada.
+            {t("routing.unavailableModel", { model: fn.model })}
           </p>
         )}
         <select
@@ -240,45 +242,44 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
           value={fn.model || ""}
           onChange={(e) => setFn({ model: e.target.value })}
         >
-          <option value="">Escolha um modelo…</option>
+          <option value="">{t("routing.chooseModel")}</option>
           {options.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name} · {m.id}
               {m.missing ? " (indisponível)" : ""}
               {tab === "canvas" && !m.missing && !supportsStructured(m)
-                ? " · sem saída estruturada"
+                ? t("routing.noStructured")
                 : ""}
             </option>
           ))}
         </select>
         <p className="text-xs text-neutral-500">
           {current
-            ? priceText || "Preço no catálogo"
+            ? priceText || t("routing.priceInCatalog")
             : fn.model
-              ? "Modelo fora do catálogo."
-              : "Nenhum modelo escolhido."}
+              ? t("routing.notInCatalog")
+              : t("routing.noModelChosen")}
         </p>
         {tab === "image" && current && (
           <p className="text-xs text-neutral-500">
             {supportsImageEdit(current)
-              ? "Aceita imagens de referência (edição)."
-              : "Só geração: não serve para edição com imagens de referência."}
+              ? t("routing.acceptsRefImages")
+              : t("routing.generationOnly")}
           </p>
         )}
         {tab === "decisions" && (
           <p className="text-xs text-neutral-500">
-            Roda antes da resposta para decidir formato, pesquisa e Canvas. Sem modelo escolhido, a
-            Decisions continua no Gemini.
+            {t("routing.decisionsHelp")}
           </p>
         )}
         {tab === "canvas" && current && !supportsStructured(current) && (
           <p className="text-xs text-amber-700">
-            Este modelo não anuncia saída estruturada; o Canvas pode falhar com ele.
+            {t("routing.noStructuredWarning")}
           </p>
         )}
         {isChatLike && current && !current.supportedParameters.includes("tools") && (
           <p className="text-xs text-amber-700">
-            Sem suporte a ferramentas: o chat funciona, mas ferramentas MCP não.
+            {t("routing.noToolsWarning")}
           </p>
         )}
       </div>
@@ -286,13 +287,12 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
       {tab === "speech" && (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={LABEL}>
-            Voz
-            <input
+            {t("routing.voice")}            <input
               className={`${INPUT} mt-1`}
               list="or-voices"
               value={fn.voice || ""}
               onChange={(e) => setFn({ voice: e.target.value })}
-              placeholder="padrão do modelo"
+              placeholder={t("routing.modelDefaultPlaceholder")}
             />
             <datalist id="or-voices">
               {voices.map((v) => (
@@ -301,18 +301,17 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
             </datalist>
             {fn.voice && voices.length > 0 && !voices.includes(fn.voice) && (
               <span className="mt-1 block text-[11px] text-amber-700">
-                Voz não listada pelo catálogo; será enviada mesmo assim.
+                {t("routing.voiceNotListed")}
               </span>
             )}
           </label>
           <label className={LABEL}>
-            Formato
-            <select
+            {t("routing.format")}            <select
               className={`${INPUT} mt-1`}
               value={fn.responseFormat || ""}
               onChange={(e) => setFn({ responseFormat: e.target.value })}
             >
-              <option value="">Automático (mp3 quando disponível)</option>
+              <option value="">{t("routing.autoMp3")}</option>
               {formats.map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -324,11 +323,10 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
       )}
 
       <div className="space-y-3 rounded-lg border border-neutral-100 bg-neutral-50/60 p-4">
-        <p className="text-xs font-medium text-neutral-700">Fallbacks (ordem de tentativa)</p>
+        <p className="text-xs font-medium text-neutral-700">{t("routing.fallbacksTitle")}</p>
         {fn.fallbacks.length === 0 && (
           <p className="text-xs text-neutral-500">
-            Nenhum fallback. Se o modelo principal falhar, a chamada para aí. Adicione modelos
-            dos resultados abaixo.
+            {t("routing.noFallback")}
           </p>
         )}
         <ul className="space-y-1">
@@ -347,7 +345,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                   className={BTN}
                   onClick={() => moveFallback(i, -1)}
                   disabled={i === 0}
-                  aria-label={`Subir ${id}`}
+                  aria-label={t("routing.moveUpAria", { id })}
                 >
                   ↑
                 </button>
@@ -356,7 +354,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                   className={BTN}
                   onClick={() => moveFallback(i, 1)}
                   disabled={i === fn.fallbacks.length - 1}
-                  aria-label={`Descer ${id}`}
+                  aria-label={t("routing.moveDownAria", { id })}
                 >
                   ↓
                 </button>
@@ -364,7 +362,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                   type="button"
                   className={BTN}
                   onClick={() => setFn({ fallbacks: fn.fallbacks.filter((x) => x !== id) })}
-                  aria-label={`Remover ${id}`}
+                  aria-label={t("routing.removeAria", { id })}
                 >
                   Remover
                 </button>
@@ -373,16 +371,16 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
           ))}
         </ul>
         <p className="text-[11px] text-neutral-500">
-          Um fallback pode mudar o custo. O modelo realmente usado vem na resposta.
+          {t("routing.fallbackCost")}
         </p>
 
         <div>
           <p className="text-[11px] font-medium text-neutral-600">
-            Adicionar dos resultados{query.trim() ? ` para “${query.trim()}”` : ""}
+            {t("routing.addFromResults")}{query.trim() ? t("routing.forQuery", { q: query.trim() }) : ""}
           </p>
           {fn.fallbacks.length >= MAX_FALLBACKS && (
             <p className="mt-1 text-[11px] text-neutral-500">
-              Limite de {MAX_FALLBACKS} fallbacks atingido. Remova um para adicionar outro.
+              {t("routing.fallbackLimit", { max: MAX_FALLBACKS })}
             </p>
           )}
           <ul className="mt-1 max-h-56 divide-y divide-neutral-100 overflow-auto rounded-md border border-neutral-200 bg-white">
@@ -409,14 +407,14 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                     disabled={added || fn.fallbacks.length >= MAX_FALLBACKS}
                     onClick={() => setFn({ fallbacks: [...fn.fallbacks, m.id] })}
                   >
-                    {added ? "Já incluído" : "Adicionar"}
+                    {added ? t("routing.alreadyAdded") : t("routing.add")}
                   </button>
                 </li>
               );
             })}
             {!loading && results.length === 0 && (
               <li className="px-2.5 py-3 text-xs text-neutral-500">
-                Nenhum modelo encontrado. Ajuste a busca.
+                {t("routing.noResults")}
               </li>
             )}
           </ul>
@@ -425,44 +423,41 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
 
       <details className="rounded-lg border border-neutral-200 bg-white">
         <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <span className="text-sm font-medium text-neutral-900">Roteamento avançado</span>
+          <span className="text-sm font-medium text-neutral-900">{t("routing.advanced")}</span>
           <span className="text-[11px] text-neutral-500">{summarizeRouting(routing)}</span>
         </summary>
         <div className="space-y-3 border-t border-neutral-100 p-4 text-xs text-neutral-700">
           <p className="text-neutral-500">
-            Vale para todas as funções. A ordem de provedores tem precedência sobre a ordenação;
-            ao definir ordem, a ordenação é desligada. <code>:nitro</code> e <code>:floor</code>{" "}
-            são atalhos de ordenação e podem cobrar mais.
+            {t("routing.advancedHelp1")}<code>:nitro</code>{t("routing.advancedHelp2")}<code>:floor</code>{" "}{t("routing.advancedHelp3")}
           </p>
           <label className="block">
-            Ordenação
-            <select
+            {t("routing.sortLabel")}            <select
               className={`${INPUT} mt-1`}
               value={routing.sort || ""}
               disabled={routing.order.length > 0}
               onChange={(e) => setRoute({ sort: e.target.value || null })}
             >
-              <option value="">Automática</option>
-              <option value="price">Preço</option>
-              <option value="throughput">Throughput</option>
-              <option value="latency">Latência</option>
+              <option value="">{t("routing.sortAuto")}</option>
+              <option value="price">{t("routing.sortPrice")}</option>
+              <option value="throughput">{t("routing.sortThroughput")}</option>
+              <option value="latency">{t("routing.sortLatency")}</option>
             </select>
           </label>
           {isChatLike && routing.sort && fn.fallbacks.length > 0 && (
             <label className="block">
-              Distribuição entre modelos
+              {t("routing.partitionLabel")}
               <select
                 className={`${INPUT} mt-1`}
                 value={routing.partition}
                 onChange={(e) => setRoute({ partition: e.target.value })}
               >
-                <option value="model">Por modelo (principal primeiro)</option>
-                <option value="none">Sem divisão (ordena entre todos)</option>
+                <option value="model">{t("routing.splitModel")}</option>
+                <option value="none">{t("routing.splitNone")}</option>
               </select>
             </label>
           )}
           <label className="block">
-            Ordem de provedores (separe por vírgula)
+            {t("routing.orderLabel")}
             <input
               className={`${INPUT} mt-1`}
               value={routing.order.join(", ")}
@@ -475,7 +470,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
             />
           </label>
           <label className="block">
-            Somente estes provedores
+            {t("routing.onlyLabel")}
             <input
               className={`${INPUT} mt-1`}
               value={routing.only.join(", ")}
@@ -483,7 +478,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
             />
           </label>
           <label className="block">
-            Ignorar estes provedores
+            {t("routing.ignoreLabel")}
             <input
               className={`${INPUT} mt-1`}
               value={routing.ignore.join(", ")}
@@ -497,7 +492,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
               checked={routing.allowFallbacks}
               onChange={(e) => setRoute({ allowFallbacks: e.target.checked })}
             />
-            Permitir fallback entre provedores (não remove os modelos de fallback acima)
+            {t("routing.allowFallbacksLabel")}
           </label>
           {isChatLike && (
             <label className="flex items-start gap-2">
@@ -507,18 +502,18 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
                 checked={routing.requireParameters}
                 onChange={(e) => setRoute({ requireParameters: e.target.checked })}
               />
-              Exigir provedores que suportem todos os parâmetros enviados (só Chat e Canvas)
+              {t("routing.requireParamsLabel")}
             </label>
           )}
           <label className="block">
-            Coleta de dados
+            {t("routing.dataCollectionLabel")}
             <select
               className={`${INPUT} mt-1`}
               value={routing.dataCollection}
               onChange={(e) => setRoute({ dataCollection: e.target.value })}
             >
-              <option value="allow">Permitir</option>
-              <option value="deny">Negar</option>
+              <option value="allow">{t("routing.allow")}</option>
+              <option value="deny">{t("routing.deny")}</option>
             </select>
           </label>
           <label className="flex items-start gap-2">
@@ -528,16 +523,16 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
               checked={routing.zdr}
               onChange={(e) => setRoute({ zdr: e.target.checked })}
             />
-            Somente provedores com retenção zero de dados (ZDR)
+            {t("routing.zdrLabel")}
           </label>
           {isChatLike && (
             <fieldset className="grid grid-cols-2 gap-2">
-              <legend className="mb-1">Preço máximo (vazio = sem limite)</legend>
+              <legend className="mb-1">{t("routing.maxPriceLabel")}</legend>
               {[
-                ["prompt", "Entrada"],
-                ["completion", "Saída"],
-                ["image", "Imagem"],
-                ["request", "Por pedido"],
+                ["prompt", t("routing.priceInput")],
+                ["completion", t("routing.priceOutput")],
+                ["image", t("routing.priceImage")],
+                ["request", t("routing.perRequest")],
               ].map(([key, label]) => (
                 <label key={key} className="block">
                   {label}
@@ -560,10 +555,10 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
               onClick={() => {
                 resetRouting();
                 setPrefs(getOpenRouterPrefs());
-                setStatus("Roteamento automático restaurado. Modelos e chaves foram mantidos.");
+                setStatus(t("routing.restored"));
               }}
             >
-              Restaurar roteamento automático
+              {t("routing.restoreLabel")}
             </button>
             {status && (
               <p role="status" className="text-emerald-700">

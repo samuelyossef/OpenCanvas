@@ -34,8 +34,8 @@ test("429 with limit 0 on the free plan becomes an error with no retry and no JS
   assert.equal(info.freeTier, true);
   assert.equal(info.model, "gemini-3.1-flash-image");
   assert.equal(info.retryAfterSeconds, 62667);
-  assert.match(info.message, /não tem cota para gerar imagens/);
-  assert.match(info.message, /Ative o faturamento/);
+  assert.match(info.message, /has no quota to generate images/);
+  assert.match(info.message, /Turn on billing/);
   assert.match(info.message, /OpenRouter/);
   assert.doesNotMatch(info.message, /\{|"error"|RESOURCE_EXHAUSTED/);
 
@@ -53,7 +53,7 @@ test("429 with positive quota indicates a wait and may try the fallback model", 
   const info = analyzeGeminiQuotaError(429, body);
   assert.equal(info.limitZero, false);
   assert.equal(info.retryAfterSeconds, 43);
-  assert.match(info.message, /cerca de 43 s/);
+  assert.match(info.message, /in about 43 s/);
   assert.equal(shouldTryFallbackModel({ quota: info, hasFallback: true }), true);
 });
 

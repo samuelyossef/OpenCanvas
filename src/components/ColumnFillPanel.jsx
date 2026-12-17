@@ -33,7 +33,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
       return;
     }
     if (!table || table.rows.length === 0) {
-      setError("Este Canvas não tem linhas de dados para preencher.");
+      setError(t("fill.noRows"));
       return;
     }
 
@@ -47,7 +47,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
     const preencherInicio = Date.now();
     logEvent({
       category: "preencher",
-      message: `Preencher coluna iniciado · ${table.rows.length} linha(s)`,
+      message: `${t("fill.started", { n: table.rows.length })}`,
       details: { linhas: table.rows.length, colunas: table.headers.length, modelo: prefs.model, reserva: prefs.fallbacks || [] },
     });
 
@@ -74,7 +74,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
       const confirmadas = collected.filter((c) => c.verdict === "confirmado" || c.verdict === "alta confiança").length;
       logEvent({
         category: "preencher",
-        message: `Preencher coluna concluído · ${collected.length} linha(s)`,
+        message: `${t("fill.done", { n: collected.length })}`,
         details: { linhas: collected.length, confirmadas, duracaoMs: Date.now() - preencherInicio },
       });
     } catch (err) {
@@ -82,13 +82,13 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
       logEvent({
         level: err?.name === "AbortError" ? "warn" : "error",
         category: "preencher",
-        message: err?.name === "AbortError" ? "Preencher coluna cancelado" : `Preencher coluna falhou: ${err?.message || "erro"}`,
+        message: err?.name === "AbortError" ? t("fill.cancelled") : t("fill.failed", { msg: err?.message || t("fill.errorWord") }),
         details: { duracaoMs: Date.now() - preencherInicio },
       });
       if (err?.name === "AbortError") {
         toastStore.add({ text: "Preenchimento cancelado.", tone: "neutral" });
       } else {
-        setError(err.message || "Falha ao preencher a coluna.");
+        setError(err.message || t("fill.genericFail"));
       }
     } finally {
       abortRef.current = null;
@@ -107,7 +107,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
     try {
       const next = addColumn(content, columnName, results.map((r) => r.value));
       onApply(next);
-      toastStore.add({ text: `Coluna "${columnName}" aplicada.`, tone: "success" });
+      toastStore.add({ text: t("fill.applied", { name: columnName }), tone: "success" });
     } catch (err) {
       setError(err.message);
     }
@@ -130,7 +130,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
             onChange={(e) => setRule(e.target.value)}
             disabled={running}
             rows={3}
-            placeholder="Nome da coluna: opção 1/opção 2/..."
+            placeholder={t("fill.namePlaceholder")}
             className="resize-none rounded-md border border-neutral-300 p-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </label>
@@ -152,7 +152,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
         {status === "done" && (
           <div className="flex min-h-0 flex-col gap-2 overflow-hidden">
             <p className="text-sm text-neutral-600">
-              {results.length} linhas avaliadas. {needsHuman} precisam de revisão humana.
+              {t("fill.evaluated", { n: results.length, human: needsHuman })}
             </p>
             <div className="min-h-0 overflow-auto rounded-md border border-neutral-200">
               <table className="w-full text-left text-sm">
@@ -182,7 +182,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
         <div className="flex justify-end gap-2">
           {running ? (
             <button type="button" onClick={cancel} className="rounded-md bg-neutral-200 px-4 py-2 text-neutral-800 hover:bg-neutral-300">
-              Cancelar avaliação
+              {t("fill.cancelEval")}
             </button>
           ) : (
             <>
@@ -200,7 +200,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
                   onClick={apply}
                   className="rounded-md bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700"
                 >
-                  Aplicar ao Canvas
+                  {t("fill.applyToCanvas")}
                 </button>
               )}
             </>
