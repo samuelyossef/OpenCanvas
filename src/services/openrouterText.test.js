@@ -324,22 +324,21 @@ test("image filter removes primary and fallbacks without image modality before t
   assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "image_url");
 });
 
-test("PDF requires file, document or pdf modality and does not go to an image-only model", async () => {
+test("PDF is sent as text, so any text model can take it (no file part)", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(openRouterResponse()));
 
   await openRouterGenerate(attachmentPayload("application/pdf"), "image-only", undefined, {
-    fallbacks: ["document-ready", "file-ready"],
+    fallbacks: ["document-ready"],
     catalog: [
       catalogModel("image-only", { inputs: ["text", "image"] }),
       catalogModel("document-ready", { inputs: ["text", "document"] }),
-      catalogModel("file-ready", { inputs: ["text", "file"] }),
     ],
   });
 
-  assert.equal(chatCalls()[0].body.model, "document-ready");
-  assert.equal(chatCalls()[0].body.models, undefined);
-  assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "file");
+  assert.equal(chatCalls()[0].body.model, "image-only");
+  const last = chatCalls()[0].body.messages.at(-1).content;
+  assert.ok(last.every((part) => part.type === "text"));
 });
 
 test("audio requires audio modality before sending input_audio", async () => {
