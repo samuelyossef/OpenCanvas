@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { useLanguage } from "../i18n/useLanguage.js";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Copy, Download, Search, Trash2 } from "lucide-react";
 
@@ -88,6 +90,7 @@ function LogRow({ event, expanded, onToggle }) {
 }
 
 export function LogsPanel() {
+  useLanguage();
   const [version, setVersion] = useState(0);
   const [enabled, setEnabled] = useState(() => isLogEnabled());
   const [level, setLevel] = useState("all");
@@ -139,7 +142,7 @@ export function LogsPanel() {
   return (
     <div className="space-y-4">
       <div className="border-b border-neutral-100 pb-4">
-        <h2 className="text-xl font-semibold tracking-tight text-neutral-900">Logs</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-neutral-900">{t("logs.title")}</h2>
         <p className="mt-1 text-xs text-neutral-500">
           Chamadas de modelo, tentativas e fallbacks, anexos e ações do Canvas, para diagnóstico. Os logs ficam só neste
           navegador (até {LOG_LIMIT} eventos) e nunca guardam chaves de API, cabeçalhos de autorização nem o texto das
@@ -149,7 +152,7 @@ export function LogsPanel() {
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200/90 bg-neutral-50/50 p-4">
         <div>
-          <div className="text-sm font-medium text-neutral-900">Registrar eventos</div>
+          <div className="text-sm font-medium text-neutral-900">{t("logs.recordEvents")}</div>
           <p className="mt-0.5 text-xs text-neutral-500">
             {enabled ? "Ligado: novos eventos são guardados neste navegador." : "Desligado: nada novo é guardado."}
           </p>
@@ -170,7 +173,7 @@ export function LogsPanel() {
               enabled ? "translate-x-5" : "translate-x-0.5"
             )}
           />
-          <span className="sr-only">Registrar eventos</span>
+          <span className="sr-only">{t("logs.recordEvents")}</span>
         </button>
       </div>
 
