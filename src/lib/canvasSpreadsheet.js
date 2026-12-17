@@ -12,7 +12,7 @@ const MAX_SHEET_NAME_LENGTH = 31;
 
 function sanitizeSheetName(value) {
   return String(value || "")
-    .replace(/[\[\]:*?/\\]/g, "-")
+    .replace(/[[\]:*?/\\]/g, "-")
     .trim()
     .slice(0, MAX_SHEET_NAME_LENGTH)
     .trim();
