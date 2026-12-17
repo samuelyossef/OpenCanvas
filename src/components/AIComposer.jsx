@@ -471,7 +471,7 @@ export const AIComposer = memo(function AIComposer({
                         : placeholderOverride ||
                           (imageMode
                             ? t("composer.describeImage")
-                            : prompts[promptIdx % prompts.length])}
+                            : t(prompts[promptIdx % prompts.length]))}
                     </motion.span>
                   </AnimatePresence>
                 </div>
