@@ -727,6 +727,7 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
   const { result } = await runWithModelFallback({
     modelIds: candidates,
     signal,
+    onAttempt: (event) => logFallbackAttempt("decisions", event),
     request: async (modelId) => {
       const body = { model: modelId, state, questions };
       if (Object.keys(provider).length) body.provider = provider;
