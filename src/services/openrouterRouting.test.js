@@ -95,7 +95,7 @@ test("runWithModelFallback with no compatible candidates throws and does not cal
   let called = 0;
   await assert.rejects(
     () => runWithModelFallback({ modelIds: ["a"], isCompatible: () => false, request: async () => { called += 1; } }),
-    /compatível/i,
+    /compatible/i,
   );
   assert.equal(called, 0);
 });

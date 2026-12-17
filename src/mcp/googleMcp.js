@@ -61,6 +61,7 @@ import {
   Info,
   CheckCheck,
 } from "lucide-react";
+import { t } from "../i18n/index.js";
 
 
 
@@ -89,7 +90,9 @@ export const AGENT_SKILLS = [
     id: "gemini_dev_expert",
     name: "Arquiteto Gemini API & SDK",
     slug: "gemini-api-dev",
-    description: "Consulta a documentação oficial do Google AI Studio via geminiDocs MCP antes de gerar código.",
+    get description() {
+      return t("mcp.desc.geminiDev");
+    },
     enabledByDefault: true,
     skillMd: `---
 name: gemini-api-dev
@@ -104,7 +107,9 @@ description: Especialista em Google AI Studio, SDK @google/genai, Interactions A
     id: "research_agent",
     name: "Pesquisador Profundo (Deep Research)",
     slug: "deep-research",
-    description: "Sintetiza múltiplas fontes web, compara evidências e entrega relatórios estruturados.",
+    get description() {
+      return t("mcp.desc.research");
+    },
     enabledByDefault: true,
     skillMd: `---
 name: deep-research
@@ -119,7 +124,9 @@ description: Conduz investigações aprofundadas com cruzamento de fontes e sín
     id: "data_analyst",
     name: "Analista de Dados & Python Sandbox",
     slug: "data-analyst",
-    description: "Executa cálculos, estatísticas e transformações sobre planilhas CSV/JSON.",
+    get description() {
+      return t("mcp.desc.data");
+    },
     enabledByDefault: true,
     skillMd: `---
 name: data-analyst
@@ -133,7 +140,9 @@ description: Análise quantitativa de planilhas CSV, TSV e payloads JSON usando 
     id: "editorial_writer",
     name: "Editor Executivo & Canvas",
     slug: "editorial-canvas",
-    description: "Redige e refina artigos, ensaios, planos estratégicos e documentação técnica.",
+    get description() {
+      return t("mcp.desc.writing");
+    },
     enabledByDefault: true,
     skillMd: `---
 name: editorial-canvas
@@ -152,7 +161,9 @@ export const GOOGLE_MCP_SERVERS = [
     name: "Gemini Docs MCP",
     namespace: "mcp.google.ai.docs",
     requiresGoogleLogin: false,
-    description: "Pesquisar e ler a documentação oficial atualizada do Google AI Studio e Gemini API",
+    get description() {
+      return t("mcp.desc.geminiDocs");
+    },
     tools: ["gemini_search_docs", "gemini_get_doc"],
     writeTools: [],
   },
@@ -179,7 +190,9 @@ export const GOOGLE_MCP_SERVERS = [
     name: "Google Agenda",
     namespace: "mcp.google.calendar",
     requiresGoogleLogin: true,
-    description: "Consultar compromissos e agendar novas reuniões",
+    get description() {
+      return t("mcp.desc.calendar");
+    },
     tools: ["calendar_list_events", "calendar_create_event"],
     writeTools: ["calendar_create_event"],
   },
@@ -212,7 +225,7 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     {
       name: "gemini_search_docs",
       description:
-        "Pesquisa tópicos, guias, modelos e referências na documentação oficial do Google AI Studio / Gemini API (llms.txt).",
+        "Searches topics, guides, models and references in the official Google AI Studio / Gemini API documentation (llms.txt).",
       parameters: {
         type: "OBJECT",
         properties: {
@@ -227,13 +240,13 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     {
       name: "gemini_get_doc",
       description:
-        "Obtém o conteúdo completo em Markdown de uma página específica da documentação oficial do Google AI Studio.",
+        "Gets the full Markdown content of one page of the official Google AI Studio documentation.",
       parameters: {
         type: "OBJECT",
         properties: {
           slug: {
             type: "STRING",
-            description: "Caminho da documentação (ex: 'choosing-a-model', 'decisions-api', 'coding-agents', 'function-calling').",
+            description: "Documentation path (e.g. 'choosing-a-model', 'decisions-api', 'coding-agents', 'function-calling').",
           },
         },
         required: ["slug"],
@@ -244,7 +257,7 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     {
       name: "google_drive_search",
       description:
-        "Pesquisa arquivos e pastas no Google Drive do usuário por nome, tipo ou palavra-chave.",
+        "Searches the user's files and folders in Google Drive by name, type or keyword.",
       parameters: {
         type: "OBJECT",
         properties: {
@@ -261,13 +274,13 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     {
       name: "gmail_list_messages",
       description:
-        "Lista e pesquisa e-mails recentes na caixa de entrada do Gmail do usuário.",
+        "Lists and searches recent emails in the user's Gmail inbox.",
       parameters: {
         type: "OBJECT",
         properties: {
           query: {
             type: "STRING",
-            description: "Filtro de busca no Gmail (ex: remetente, assunto, não lidos).",
+            description: "Gmail search filter (e.g. sender, subject, unread).",
           },
         },
         required: ["query"],
@@ -276,11 +289,11 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     {
       name: "gmail_create_draft",
       description:
-        "Cria um rascunho de e-mail no Gmail pronto para revisão e envio.",
+        "Creates an email draft in Gmail, ready for review and sending.",
       parameters: {
         type: "OBJECT",
         properties: {
-          to: { type: "STRING", description: "Endereço de e-mail do destinatário." },
+          to: { type: "STRING", description: "Recipient's email address." },
           subject: { type: "STRING", description: "Assunto do e-mail." },
           body: { type: "STRING", description: "Corpo completo da mensagem." },
         },
@@ -292,13 +305,13 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     {
       name: "calendar_list_events",
       description:
-        "Consulta os próximos eventos e reuniões na Google Agenda do usuário.",
+        "Checks the user's upcoming events and meetings in Google Calendar.",
       parameters: {
         type: "OBJECT",
         properties: {
           dateRange: {
             type: "STRING",
-            description: "Período desejado (ex: hoje, esta semana, próximos 7 dias).",
+            description: "Requested period (e.g. today, this week, next 7 days).",
           },
         },
         required: ["dateRange"],
@@ -306,13 +319,13 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     },
     {
       name: "calendar_create_event",
-      description: "Agenda um novo compromisso ou reunião na Google Agenda.",
+      description: "Schedules a new appointment or meeting in Google Calendar.",
       parameters: {
         type: "OBJECT",
         properties: {
-          title: { type: "STRING", description: "Título do evento." },
-          dateTime: { type: "STRING", description: "Data e horário de início em ISO 8601 (ex: 2026-01-31T15:00:00)." },
-          durationMinutes: { type: "NUMBER", description: "Duração em minutos." },
+          title: { type: "STRING", description: "Event title." },
+          dateTime: { type: "STRING", description: "Start date and time in ISO 8601 (e.g. 2026-01-31T15:00:00)." },
+          durationMinutes: { type: "NUMBER", description: "Duration in minutes." },
         },
         required: ["title", "dateTime"],
       },
@@ -322,13 +335,13 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     {
       name: "docs_read_document",
       description:
-        "Lê o conteúdo estruturado de um documento do Google Docs pelo título ou ID.",
+        "Reads the structured content of a Google Docs document by title or ID.",
       parameters: {
         type: "OBJECT",
         properties: {
           titleOrId: {
             type: "STRING",
-            description: "Título ou identificador do Google Doc.",
+            description: "Title or ID of the Google Doc.",
           },
         },
         required: ["titleOrId"],
@@ -339,7 +352,7 @@ export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
     {
       name: "sheets_read_range",
       description:
-        "Lê dados e métricas de uma planilha do Google Sheets pelo nome ou intervalo.",
+        "Reads data and metrics from a Google Sheets spreadsheet by name or range.",
       parameters: {
         type: "OBJECT",
         properties: {
@@ -481,7 +494,7 @@ export async function executeGoogleMcpToolCall(fnCall, mcpConfig = {}) {
       app: "Google Workspace MCP",
       status: "not_connected",
       message:
-        "Sem acesso real à conta Google (modo demonstração). Nada foi lido nem criado. Peça ao usuário para informar o Google OAuth Client ID nas Configurações e entrar novamente.",
+        t("mcp.result.demo"),
     };
   }
 
@@ -494,7 +507,7 @@ export async function executeGoogleMcpToolCall(fnCall, mcpConfig = {}) {
       const detail = await res.text().catch(() => "");
       const hint =
         res.status === 401 || res.status === 403
-          ? " Reconecte a Conta Google e confira se a API está ativada no Google Cloud."
+          ? t("mcp.result.reconnect")
           : "";
       throw new Error(`Google API ${res.status}.${hint} ${detail.slice(0, 300)}`);
     }

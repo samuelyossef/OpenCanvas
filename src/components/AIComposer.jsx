@@ -419,7 +419,7 @@ export const AIComposer = memo(function AIComposer({
                         e.stopPropagation();
                         removeFile(a.id);
                       }}
-                      aria-label={`Remover ${a.file.name}`}
+                      aria-label={t("composer.removeFile", { name: a.file.name })}
                       className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-[#888] transition-colors hover:bg-white hover:text-[#111]"
                     >
                       <X className="size-3" />
@@ -571,7 +571,7 @@ export const AIComposer = memo(function AIComposer({
                         </div>
                         {!hasOpenRouterKey && (
                           <p className="mt-1 px-1 text-[11px] text-[#888]">
-                            OpenRouter precisa de chave em Modelos e roteadores.
+                            {t("composer.openRouterKeyNeeded")}
                           </p>
                         )}
                       </li>

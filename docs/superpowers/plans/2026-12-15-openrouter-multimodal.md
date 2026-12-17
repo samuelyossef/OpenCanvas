@@ -1,10 +1,10 @@
-# OpenRouter multimodal e roteamento — Implementation Plan
+# OpenRouter Multimodal and Routing — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Configurar e executar modelos OpenRouter por função — Chat, Canvas, Imagem, Voz e Decisions — com catálogo atualizado, fallbacks e roteamento global de provedores.
+**Goal:** Configure and run OpenRouter models per function — Chat, Canvas, Image, Voice and Decisions — with an updated catalog, fallbacks and global provider routing.
 
-**Architecture:** Adicionar módulos pequenos para preferências, descoberta de modelos, política de provedor e APIs multimodais. Manter o adaptador Gemini↔OpenAI existente, integrando cada chamada à sua rota documentada. Introduzir testes com `node:test` e mock de `fetch`, sem backend ou dependências de produção.
+**Architecture:** Add small modules for preferences, model discovery, provider policy and multimodal APIs. Keep the existing Gemini↔OpenAI adapter, connecting each call to its documented route. Introduce tests with `node:test` and a mocked `fetch`, with no backend or production dependencies.
 
 **Tech Stack:** React 18, JSX, Vite 5, Tailwind CSS 4, OpenRouter HTTP API, Node.js built-in test runner
 
@@ -12,43 +12,43 @@
 
 ## Global Constraints
 
-- Usar `GET /api/v1/models?output_modalities=all` para descoberta completa e os catálogos dedicados para as rotas de Imagem e Voz.
-- Chat e Canvas usam `POST /api/v1/chat/completions`; Imagem usa `POST /api/v1/images`; Voz usa `POST /api/v1/audio/speech`; Decisions usa `POST /api/v1/decisions`.
-- Cada função salva um modelo principal e até **3** fallbacks, com IDs únicos.
-- Manter compatibilidade com a preferência antiga `openrouter/auto` e com todos os caminhos Gemini quando não houver chave OpenRouter.
-- Não enviar anexos ou referências a modelos sem as modalidades necessárias.
-- Não enviar `require_parameters` ou `max_price` para Imagem, Voz ou Decisions.
-- Não armazenar chaves no código, em logs, em URLs ou no catálogo; permanecem no `localStorage` e no header `Authorization`.
-- Não adicionar backend, SDK, conta de usuário, vídeo, transcrição, embeddings, reranking ou clonagem de voz.
-- Migrar busca para `openrouter:web_search` com `engine: "exa"`, `max_uses: 3`, `max_results: 5`; não reverter silenciosamente ao plugin obsoleto.
-- Não repetir chamadas após cancelamento; `401` interrompe fallbacks.
-- Não inicializar Git neste diretório; ele não é repositório. Cada etapa registra verificação sem commit.
+- Use `GET /api/v1/models?output_modalities=all` for full discovery and the dedicated catalogs for the Image and Voice routes.
+- Chat and Canvas use `POST /api/v1/chat/completions`; Image uses `POST /api/v1/images`; Voice uses `POST /api/v1/audio/speech`; Decisions uses `POST /api/v1/decisions`.
+- Each function saves one primary model and up to **3** fallbacks, with unique IDs.
+- Keep compatibility with the old `openrouter/auto` preference and with all Gemini paths when there is no OpenRouter key.
+- Do not send attachments or references to models without the required modalities.
+- Do not send `require_parameters` or `max_price` for Image, Voice or Decisions.
+- Do not store keys in code, logs, URLs or the catalog; they remain in `localStorage` and in the `Authorization` header.
+- Do not add a backend, SDK, user account, video, transcription, embeddings, reranking or voice cloning.
+- Migrate search to `openrouter:web_search` with `engine: "exa"`, `max_uses: 3`, `max_results: 5`; do not silently revert to the obsolete plugin.
+- Do not repeat calls after cancellation; `401` stops fallbacks.
+- Do not initialize Git in this directory; it is not a repository. Each step records verification without a commit.
 
 ## Review Focus
 
-- Modelo salvo que desapareceu do catálogo: deve aparecer como indisponível e exigir escolha antes da chamada.
-- Fallback de edição que não aceita imagem ou de TTS que não aceita a voz/formato: deve ser ignorado antes do envio.
-- `401` ou cancelamento durante uma tentativa: nenhum modelo adicional deve ser chamado.
-- Sem chave OpenRouter: chamadas Gemini e TTS Nano Banana devem manter o comportamento anterior.
-- Lista extensa ou resposta de catálogo inválida: a interface deve permanecer utilizável e exibir erro recuperável.
+- A saved model that disappeared from the catalog: it must appear as unavailable and require a choice before the call.
+- An edit fallback that does not accept images, or a TTS fallback that does not accept the voice/format: it must be skipped before sending.
+- `401` or cancellation during an attempt: no additional model may be called.
+- No OpenRouter key: Gemini calls and Nano Banana TTS must keep the previous behavior.
+- Extensive list or invalid catalog response: the interface must remain usable and show a recoverable error.
 
 ---
 
-## Estrutura de arquivos
+## File structure
 
-- `src/config/openRouterPrefs.js`: preferências versionadas, migração, roteamento e seleção por função.
-- `src/services/openRouterCatalog.js`: descoberta, cache de sessão, filtros e metadados.
-- `src/services/openRouterRouting.js`: serialização de `provider`, política de fallbacks e cancelamento.
-- `src/services/openrouter.js`: adaptador de texto existente, server tool e resposta convertida.
-- `src/services/openRouterMedia.js`: geração/edição de imagens e TTS.
-- `src/services/openRouterDecisions.js`: payload e execução de Decisions.
-- `src/components/OpenRouterModelPicker.jsx`: busca, seleção e lista ordenada de fallbacks.
-- `src/components/OpenRouterRoutingSettings.jsx`: preferências globais e explicações.
-- `src/components/ModelsRoutersPanel.jsx`: abas, credenciais e composição dos novos controles.
-- `src/services/gemini.js`: integração das cinco rotas sem alterar o caminho Gemini.
-- `tests/*.test.js`: testes unitários e de contrato HTTP, executáveis sem navegador ou chave real.
+- `src/config/openRouterPrefs.js`: versioned preferences, migration, routing and selection per function.
+- `src/services/openRouterCatalog.js`: discovery, session cache, filters and metadata.
+- `src/services/openRouterRouting.js`: `provider` serialization, fallback policy and cancellation.
+- `src/services/openrouter.js`: existing text adapter, server tool and converted response.
+- `src/services/openRouterMedia.js`: image generation/editing and TTS.
+- `src/services/openRouterDecisions.js`: Decisions payload and execution.
+- `src/components/OpenRouterModelPicker.jsx`: search, selection and ordered list of fallbacks.
+- `src/components/OpenRouterRoutingSettings.jsx`: global preferences and explanations.
+- `src/components/ModelsRoutersPanel.jsx`: tabs, credentials and composition of the new controls.
+- `src/services/gemini.js`: integration of the five routes without changing the Gemini path.
+- `tests/*.test.js`: unit and HTTP contract tests, runnable without a browser or a real key.
 
-### Task 1: Preferências, catálogo e política de roteamento
+### Task 1: Preferences, catalog and routing policy
 
 **Files:**
 - Create: `src/config/openRouterPrefs.js`
@@ -60,7 +60,7 @@
 - Modify: `package.json`
 
 **Interfaces:**
-- Consumes: `getOpenRouterModel()` e `setOpenRouterModel()` de `src/config/apiKey.js`.
+- Consumes: `getOpenRouterModel()` and `setOpenRouterModel()` from `src/config/apiKey.js`.
 - Produces:
   - `OPENROUTER_FUNCTIONS = ["chat", "canvas", "image", "speech", "decisions"]`
   - `getOpenRouterPreferences(): Preferences`
@@ -74,57 +74,57 @@
   - `buildProviderPreferences(preferences, route, modelCount): object | undefined`
   - `runWithModelFallback({ modelIds, request, isCompatible, signal }): Promise<Result>`
 
-- [ ] **Step 1: Criar testes RED para migração, descoberta e serialização**
+- [ ] **Step 1: Create RED tests for migration, discovery and serialization**
 
-Em `tests/openRouterPrefs.test.js`, usar `node:test`, `assert/strict` e um `localStorage` em memória. Asserts mínimos:
-- preferência antiga migra `openrouter/auto` para Chat e Canvas;
-- cada função aceita no máximo 3 fallbacks únicos;
-- alterações de uma função não alteram outra;
-- JSON inválido retorna preferências seguras.
+In `tests/openRouterPrefs.test.js`, use `node:test`, `assert/strict` and an in-memory `localStorage`. Minimum asserts:
+- the old preference migrates `openrouter/auto` to Chat and Canvas;
+- each function accepts at most 3 unique fallbacks;
+- changes to one function do not change another;
+- invalid JSON returns safe preferences.
 
-Em `tests/openRouterCatalog.test.js`, mockar `global.fetch` e verificar:
-- `output_modalities=all` é solicitado;
-- os endpoints `/images/models` e `/audio/speech/models` são usados;
-- texto, imagem, speech e decisions são filtrados por saída;
-- cache é reutilizado e `force: true` recarrega;
-- edição sem `input_references` e voz/formato incompatíveis são excluídos;
-- erro de rede é propagado sem armazenar catálogo parcial.
+In `tests/openRouterCatalog.test.js`, mock `global.fetch` and verify:
+- `output_modalities=all` is requested;
+- the `/images/models` and `/audio/speech/models` endpoints are used;
+- text, image, speech and decisions are filtered by output;
+- the cache is reused and `force: true` reloads;
+- edits without `input_references` and incompatible voice/format are excluded;
+- a network error propagates without storing a partial catalog.
 
-Em `tests/openRouterRouting.test.js`, verificar:
-- `order`, `only`, `ignore`, `allow_fallbacks`, `data_collection` e `zdr` são enviados nas rotas;
-- `order` suprime `sort`;
-- Chat/Canvas recebe `require_parameters`, `max_price` e `sort.partition` apenas quando aplicável;
-- Imagem/Voz/Decisions não recebe `require_parameters` ou `max_price`;
-- `401` e `AbortError` não fazem nova tentativa;
-- `429` chama o próximo modelo compatível e devolve `result.model` e `result.attempts`.
+In `tests/openRouterRouting.test.js`, verify:
+- `order`, `only`, `ignore`, `allow_fallbacks`, `data_collection` and `zdr` are sent on the routes;
+- `order` suppresses `sort`;
+- Chat/Canvas receive `require_parameters`, `max_price` and `sort.partition` only when applicable;
+- Image/Voice/Decisions do not receive `require_parameters` or `max_price`;
+- `401` and `AbortError` do not retry;
+- `429` calls the next compatible model and returns `result.model` and `result.attempts`.
 
-- [ ] **Step 2: Executar os testes e observar RED**
+- [ ] **Step 2: Run the tests and observe RED**
 
 Run: `node --test tests/openRouterPrefs.test.js tests/openRouterCatalog.test.js tests/openRouterRouting.test.js`
 
-Expected: falhas por módulos ainda inexistentes.
+Expected: failures because the modules do not exist yet.
 
-- [ ] **Step 3: Implementar os módulos de configuração, catálogo e política**
+- [ ] **Step 3: Implement the configuration, catalog and policy modules**
 
-Em `openRouterPrefs.js`, usar a chave `espaco-branco:openrouter-preferences-v1`, migrar o modelo legado uma única vez, preservar voz/formato TTS e devolver cópias defensivas. Preferência de cada função: `{ model, fallbacks, voice?, responseFormat? }`. Modelo padrão Chat/Canvas: `openrouter/auto`.
+In `openRouterPrefs.js`, use the key `espaco-branco:openrouter-preferences-v1`, migrate the legacy model only once, preserve TTS voice/format and return defensive copies. Preference per function: `{ model, fallbacks, voice?, responseFormat? }`. Default model for Chat/Canvas: `openrouter/auto`.
 
-Em `openRouterCatalog.js`, buscar o catálogo completo e os catálogos dedicados em paralelo, autorizando somente quando houver chave. Manter cache em memória por sessão com `loadedAt`; nunca usar `localStorage`. Normalizar os descritores `architecture` e `supported_parameters`. `requirements` aceita `{ inputModalities = [], requireImageReferences = false, voice = "", responseFormat = "", requiredParameters = [] }`.
+In `openRouterCatalog.js`, fetch the full catalog and the dedicated catalogs in parallel, sending authorization only when a key exists. Keep an in-memory session cache with `loadedAt`; never use `localStorage`. Normalize the `architecture` and `supported_parameters` descriptors. `requirements` accepts `{ inputModalities = [], requireImageReferences = false, voice = "", responseFormat = "", requiredParameters = [] }`.
 
-Em `openRouterRouting.js`, serializar preferências com slugs deduplicados e números positivos finitos. `runWithModelFallback` chama `request(modelId)` em ordem, ignora incompatíveis, propaga cancelamento e `401`, tenta o próximo em `400/402/403/404/408/409/413/422/429/5xx`, e devolve o último erro quando não resta modelo. O resultado de sucesso preserva o valor retornado por `request` e acrescenta metadados de tentativa sem exigir formato específico.
+In `openRouterRouting.js`, serialize preferences with deduplicated slugs and positive finite numbers. `runWithModelFallback` calls `request(modelId)` in order, skips incompatible models, propagates cancellation and `401`, tries the next one on `400/402/403/404/408/409/413/422/429/5xx`, and returns the last error when no model remains. The successful result preserves the value returned by `request` and adds attempt metadata without requiring a specific format.
 
-- [ ] **Step 4: Adicionar o comando de testes e verificar GREEN**
+- [ ] **Step 4: Add the test command and verify GREEN**
 
-Em `package.json`, adicionar `"test": "node --test tests/*.test.js"`.
+In `package.json`, add `"test": "node --test tests/*.test.js"`.
 
 Run: `npm test`
 
-Expected: todos os testes da Task 1 passam.
+Expected: all Task 1 tests pass.
 
-- [ ] **Step 5: Registrar verificação da etapa**
+- [ ] **Step 5: Record the verification of this step**
 
-Registrar no ledger desta etapa que não há commit Git, por decisão do projeto, e que o comando `npm test` passou.
+Record in this step's log that there is no Git commit, by project decision, and that `npm test` passed.
 
-### Task 2: Chat, Canvas, server tool e modelo efetivamente utilizado
+### Task 2: Chat, Canvas, server tool and the model actually used
 
 **Files:**
 - Modify: `src/services/openrouter.js`
@@ -132,47 +132,47 @@ Registrar no ledger desta etapa que não há commit Git, por decisão do projeto
 - Create: `tests/openrouterText.test.js`
 
 **Interfaces:**
-- Consumes: preferências e roteamento da Task 1.
+- Consumes: preferences and routing from Task 1.
 - Produces:
   - `toOpenRouterBody(payload, model, options = {}): object`
   - `openRouterGenerate(payload, model, signal, options = {}): Promise<Response>`
-  - `fromOpenRouter(json): { model, candidates }` preservado.
+  - `fromOpenRouter(json): { model, candidates }` preserved.
 
-- [ ] **Step 1: Escrever testes RED do payload e integração de Chat/Canvas**
+- [ ] **Step 1: Write RED tests for the payload and Chat/Canvas integration**
 
-Verificar:
-- `models: [principal, ...fallbacks]` sem duplicatas;
-- `provider` é incluído conforme a política;
-- `google_search` gera `{ type: "openrouter:web_search", parameters: { engine: "exa", max_uses: 3, max_results: 5 } }` em `tools`;
-- não há `plugins: [{ id: "web" }]` nem ferramenta `openrouter:web_search` duplicada;
-- MCP continua como `type: "function"` no mesmo array;
-- a resposta `json.model` é mantida no formato Gemini convertido;
-- chamadas de texto usam preferência `chat` e Canvas estruturado usa `canvas`, não um único modelo global;
-- sem chave OpenRouter o corpo Gemini e fallback Gemini não mudam.
+Verify:
+- `models: [primary, ...fallbacks]` without duplicates;
+- `provider` is included according to the policy;
+- `google_search` generates `{ type: "openrouter:web_search", parameters: { engine: "exa", max_uses: 3, max_results: 5 } }` in `tools`;
+- there is no `plugins: [{ id: "web" }]` nor a duplicated `openrouter:web_search` tool;
+- MCP stays as `type: "function"` in the same array;
+- the response `json.model` is kept in the converted Gemini format;
+- text calls use the `chat` preference and structured Canvas uses `canvas`, not a single global model;
+- without an OpenRouter key, the Gemini body and Gemini fallback do not change.
 
-- [ ] **Step 2: Executar testes e observar RED**
+- [ ] **Step 2: Run the tests and observe RED**
 
 Run: `node --test tests/openrouterText.test.js`
 
-Expected: falhas porque `options`, o server tool e as preferências por função ainda não existem.
+Expected: failures because `options`, the server tool and the per-function preferences do not exist yet.
 
-- [ ] **Step 3: Implementar a integração de texto**
+- [ ] **Step 3: Implement the text integration**
 
-Em `openrouter.js`, aceitar `options.functionId`, `options.catalog` e `options.requirements`, construir o array de modelos e as preferências pela Task 1. Manter a assinatura antiga válida como `functionId: "chat"`. Converter a resposta sem perder ferramentas e citações.
+In `openrouter.js`, accept `options.functionId`, `options.catalog` and `options.requirements`, and build the models array and the preferences from Task 1. Keep the old signature valid as `functionId: "chat"`. Convert the response without losing tools and citations.
 
-Em `gemini.js`, substituir `getOpenRouterModel()` pelas preferências da função correspondente. Exibir `OpenRouter · modelo-configurado` antes e o `data.model` efetivamente utilizado após a resposta, sem confundir fallback com escolha. Em Canvas, selecionar apenas modelos com `structured_outputs` quando o catálogo estiver carregado; não enviar fallback incompatível.
+In `gemini.js`, replace `getOpenRouterModel()` with the preferences of the corresponding function. Show `OpenRouter · configured-model` before, and the `data.model` actually used after the response, without confusing fallback with choice. In Canvas, select only models with `structured_outputs` when the catalog is loaded; do not send an incompatible fallback.
 
-- [ ] **Step 4: Executar testes e build**
+- [ ] **Step 4: Run tests and build**
 
 Run: `npm test && npm run build`
 
-Expected: testes verdes e build exitoso.
+Expected: green tests and a successful build.
 
-- [ ] **Step 5: Registrar verificação da etapa**
+- [ ] **Step 5: Record the verification of this step**
 
-Registrar ausência de commit Git e os resultados dos comandos.
+Record the absence of a Git commit and the results of the commands.
 
-### Task 3: Geração e edição de imagens pelo OpenRouter
+### Task 3: Image generation and editing through OpenRouter
 
 **Files:**
 - Create: `src/services/openRouterMedia.js`
@@ -180,47 +180,47 @@ Registrar ausência de commit Git e os resultados dos comandos.
 - Create: `tests/openRouterImage.test.js`
 
 **Interfaces:**
-- Consumes: catálogo e `runWithModelFallback` da Task 1.
+- Consumes: catalog and `runWithModelFallback` from Task 1.
 - Produces:
   - `openRouterGenerateImage({ prompt, references = [], signal, fetchImpl = fetch }): Promise<{ imageUrl, rawBase64, mimeType, caption, modelName, model }>`
   - `references`: `{ mimeType: string, data: string }[]`.
 
-- [ ] **Step 1: Escrever testes RED de Imagem**
+- [ ] **Step 1: Write RED tests for Image**
 
-Verificar:
-- POST para `/api/v1/images` com `model`, `prompt`, `response_format: "b64_json"`;
-- referências usam `{ type: "image_url", image_url: { url: "data:<mime>;base64,<data>" } }`;
-- modelo sem `input_references` é ignorado quando há edição;
-- `429` no principal tenta o próximo modelo compatível;
-- `401` e cancelamento não tentam o próximo;
-- resposta `b64_json` produz o mesmo contrato atual de imagem;
-- URL de resposta é baixada e convertida quando possível;
-- erro de download de URL é explícito;
-- sem chave OpenRouter continua usando Nano Banana.
+Verify:
+- POST to `/api/v1/images` with `model`, `prompt`, `response_format: "b64_json"`;
+- references use `{ type: "image_url", image_url: { url: "data:<mime>;base64,<data>" } }`;
+- a model without `input_references` is skipped when there is an edit;
+- `429` on the primary tries the next compatible model;
+- `401` and cancellation do not try the next one;
+- a `b64_json` response produces the same current image contract;
+- a response URL is downloaded and converted when possible;
+- a URL download error is explicit;
+- without an OpenRouter key, it keeps using Nano Banana.
 
-- [ ] **Step 2: Executar testes e observar RED**
+- [ ] **Step 2: Run the tests and observe RED**
 
 Run: `node --test tests/openRouterImage.test.js`
 
-Expected: falha porque a rota `/images` ainda não existe.
+Expected: failure because the `/images` route does not exist yet.
 
-- [ ] **Step 3: Implementar a API de imagem e integrar**
+- [ ] **Step 3: Implement the image API and integrate it**
 
-Em `openRouterMedia.js`, implementar a chamada autenticada, parsing de `data[0]` e fallback pelo runner da Task 1. Carregar o catálogo antes de enviar referências; quando não houver referências, todos os modelos de imagem podem participar. Informar o modelo usado no retorno.
+In `openRouterMedia.js`, implement the authenticated call, the parsing of `data[0]` and the fallback through the Task 1 runner. Load the catalog before sending references; when there are no references, all image models may take part. Report the model used in the return value.
 
-Em `callNanoBananaImageAPI`, converter anexos/imagem anterior uma única vez e delegar ao OpenRouter quando houver chave. Manter a implementação Gemini inalterada no outro caminho. Não usar Chat Completions para modelos de imagem.
+In `callNanoBananaImageAPI`, convert attachments/the previous image once and delegate to OpenRouter when there is a key. Keep the Gemini implementation unchanged on the other path. Do not use Chat Completions for image models.
 
-- [ ] **Step 4: Executar testes e build**
+- [ ] **Step 4: Run tests and build**
 
 Run: `npm test && npm run build`
 
-Expected: testes verdes e build exitoso.
+Expected: green tests and a successful build.
 
-- [ ] **Step 5: Registrar verificação da etapa**
+- [ ] **Step 5: Record the verification of this step**
 
-Registrar ausência de commit Git e os resultados dos comandos.
+Record the absence of a Git commit and the results of the commands.
 
-### Task 4: TTS com modelos, vozes e formatos reais
+### Task 4: TTS with real models, voices and formats
 
 **Files:**
 - Modify: `src/services/openRouterMedia.js`
@@ -228,46 +228,46 @@ Registrar ausência de commit Git e os resultados dos comandos.
 - Create: `tests/openRouterSpeech.test.js`
 
 **Interfaces:**
-- Consumes: preferências de `speech`, catálogo e runner da Task 1.
+- Consumes: `speech` preferences, catalog and runner from Task 1.
 - Produces:
   - `openRouterGenerateSpeech({ text, voiceName, signal, fetchImpl = fetch }): Promise<{ audioUrl, model, voice, responseFormat }>`
-  - `openRouterGenerateImage(...)` permanece compatível com Task 3.
+  - `openRouterGenerateImage(...)` stays compatible with Task 3.
 
-- [ ] **Step 1: Escrever testes RED de TTS**
+- [ ] **Step 1: Write RED tests for TTS**
 
-Verificar:
-- POST para `/api/v1/audio/speech` com `model`, `input`, `voice` e `response_format`;
-- `output_delivery` não é enviado;
-- voz/formato são validados no catálogo antes da chamada;
-- fallback incompatível com a voz escolhida é ignorado;
-- `audio/mpeg` vira Object URL sem conversão;
-- `audio/pcm` é encapsulado em WAV, preservando taxa quando disponível;
-- erro de `401` não tenta próximo modelo;
-- sem chave OpenRouter o caminho Gemini TTS continua inalterado.
+Verify:
+- POST to `/api/v1/audio/speech` with `model`, `input`, `voice` and `response_format`;
+- `output_delivery` is not sent;
+- voice/format are validated against the catalog before the call;
+- a fallback incompatible with the chosen voice is skipped;
+- `audio/mpeg` becomes an Object URL without conversion;
+- `audio/pcm` is wrapped in WAV, preserving the sample rate when available;
+- a `401` error does not try the next model;
+- without an OpenRouter key, the Gemini TTS path stays unchanged.
 
-- [ ] **Step 2: Executar testes e observar RED**
+- [ ] **Step 2: Run the tests and observe RED**
 
 Run: `node --test tests/openRouterSpeech.test.js`
 
-Expected: falha porque a rota `/audio/speech` ainda não existe.
+Expected: failure because the `/audio/speech` route does not exist yet.
 
-- [ ] **Step 3: Implementar TTS e integrar ao player**
+- [ ] **Step 3: Implement TTS and integrate it with the player**
 
-Em `openRouterMedia.js`, escolher preferência de voz e formato persistida; preferir `mp3` se disponível, depois `pcm`, e `wav` somente se anunciado. Ler bytes e Content-Type, encapsular PCM cru com utilitário compartilhado e criar Object URL. Quando a taxa não for publicada, usar 24 kHz e registrar esse fallback no retorno, não como fato confirmado do provedor.
+In `openRouterMedia.js`, choose the persisted voice and format preference; prefer `mp3` if available, then `pcm`, and `wav` only if announced. Read the bytes and Content-Type, wrap raw PCM with the shared utility and create an Object URL. When the rate is not published, use 24 kHz and record that fallback in the return value, not as a confirmed provider fact.
 
-Em `callGeminiTTSAPI`, usar o OpenRouter quando houver chave, mantendo o retorno string atual para compatibilidade com o player. Se necessário para telemetria, retornar um objeto compatível com o chamador somente depois de adaptar todos os pontos de uso; não quebrar o player existente.
+In `callGeminiTTSAPI`, use OpenRouter when there is a key, keeping the current string return for compatibility with the player. If telemetry needs it, return an object compatible with the caller only after adapting all usage points; do not break the existing player.
 
-- [ ] **Step 4: Executar testes e build**
+- [ ] **Step 4: Run tests and build**
 
 Run: `npm test && npm run build`
 
-Expected: testes verdes e build exitoso.
+Expected: green tests and a successful build.
 
-- [ ] **Step 5: Registrar verificação da etapa**
+- [ ] **Step 5: Record the verification of this step**
 
-Registrar ausência de commit Git e os resultados dos comandos.
+Record the absence of a Git commit and the results of the commands.
 
-### Task 5: Decisions multimodal e regras locais
+### Task 5: Multimodal Decisions and local rules
 
 **Files:**
 - Create: `src/services/openRouterDecisions.js`
@@ -275,44 +275,44 @@ Registrar ausência de commit Git e os resultados dos comandos.
 - Create: `tests/openRouterDecisions.test.js`
 
 **Interfaces:**
-- Consumes: preferências `decisions`, catálogo e runner da Task 1.
+- Consumes: `decisions` preferences, catalog and runner from Task 1.
 - Produces:
   - `openRouterDecide({ questions, state, signal, fetchImpl = fetch }): Promise<DecisionsResponse | null>`
   - `toOpenRouterDecisionState(inputBlocks): string | Array`
 
-- [ ] **Step 1: Escrever testes RED de Decisions**
+- [ ] **Step 1: Write RED tests for Decisions**
 
-Verificar:
-- `choice`, `score` e `noul` são enviados sem alteração;
-- blocos de imagem viram `image_url`; PDFs viram `file`; áudio e vídeo têm suas formas documentadas;
-- texto vira `state` string quando não há mídia;
-- modelos sem modalidade necessária são ignorados;
-- sucesso devolve `answers` e `model` para o parsing atual;
-- falha de todos os modelos devolve `null`, acionando regras locais;
-- cancelamento propaga `AbortError`;
-- sem chave OpenRouter o endpoint Gemini Decisions permanece inalterado.
+Verify:
+- `choice`, `score` and `noul` are sent unchanged;
+- image blocks become `image_url`; PDFs become `file`; audio and video have their documented shapes;
+- text becomes a string `state` when there is no media;
+- models without the required modality are skipped;
+- success returns `answers` and `model` for the current parsing;
+- failure of all models returns `null`, triggering the local rules;
+- cancellation propagates `AbortError`;
+- without an OpenRouter key, the Gemini Decisions endpoint stays unchanged.
 
-- [ ] **Step 2: Executar testes e observar RED**
+- [ ] **Step 2: Run the tests and observe RED**
 
 Run: `node --test tests/openRouterDecisions.test.js`
 
-Expected: falha porque o adaptador Decisions não existe.
+Expected: failure because the Decisions adapter does not exist.
 
-- [ ] **Step 3: Implementar Decisions e integrar**
+- [ ] **Step 3: Implement Decisions and integrate it**
 
-Em `openRouterDecisions.js`, converter o `state`, aplicar política e retornar `null` após falhas recuperáveis; `401` deve propagar para revisão da chave, não ser mascarado como falta de decisão. Em `gemini.js`, montar as perguntas uma vez e escolher OpenRouter ou Gemini, preservando parsing, thresholds e badges atuais. Usar o modelo efetivamente usado no badge quando disponível.
+In `openRouterDecisions.js`, convert the `state`, apply the policy and return `null` after recoverable failures; `401` must propagate to key review, not be masked as a lack of decision. In `gemini.js`, build the questions once and choose OpenRouter or Gemini, preserving the current parsing, thresholds and badges. Use the model actually used in the badge when available.
 
-- [ ] **Step 4: Executar testes e build**
+- [ ] **Step 4: Run tests and build**
 
 Run: `npm test && npm run build`
 
-Expected: testes verdes e build exitoso.
+Expected: green tests and a successful build.
 
-- [ ] **Step 5: Registrar verificação da etapa**
+- [ ] **Step 5: Record the verification of this step**
 
-Registrar ausência de commit Git e os resultados dos comandos.
+Record the absence of a Git commit and the results of the commands.
 
-### Task 6: Interface com abas, pesquisa, fallbacks e preferências globais
+### Task 6: Interface with tabs, search, fallbacks and global preferences
 
 **Files:**
 - Create: `src/components/OpenRouterModelPicker.jsx`
@@ -322,52 +322,52 @@ Registrar ausência de commit Git e os resultados dos comandos.
 - Create: `tests/openRouterUIContracts.test.js`
 
 **Interfaces:**
-- Consumes: todas as preferências e o catálogo da Task 1.
+- Consumes: all preferences and the catalog from Task 1.
 - Produces:
   - `<OpenRouterModelPicker functionId catalog requirements />`
   - `<OpenRouterRoutingSettings preferences onChange />`
   - `OpenRouterField({ onCredentialsChanged }): JSX.Element`
-  - `ModelsRoutersPanel()` com abas `chat`, `canvas`, `image`, `speech`, `decisions`.
+  - `ModelsRoutersPanel()` with tabs `chat`, `canvas`, `image`, `speech`, `decisions`.
 
-- [ ] **Step 1: Escrever testes RED dos contratos da interface**
+- [ ] **Step 1: Write RED tests for the interface contracts**
 
-Usar testes de comportamento com ReactDOM e `act` quando praticável, ou testes de contrato de funções puras extraídas do componente. Verificar:
-- cinco abas na ordem definida;
-- busca encontra nome, ID e descrição sem diferenciar maiúsculas;
-- modelos selecionados ausentes são sinalizados como indisponíveis;
-- adicionar fallback respeita unicidade e máximo 3;
-- subir/descer altera a ordem persistida;
-- salvar credencial dispara atualização do catálogo;
-- mudar ordenação para `order` não produz `sort`;
-- não há opções de embedding/reranking/vídeo nas abas.
+Use behavior tests with ReactDOM and `act` when practical, or contract tests of pure functions extracted from the component. Verify:
+- five tabs in the defined order;
+- search finds name, ID and description, case-insensitively;
+- selected models that are missing are flagged as unavailable;
+- adding a fallback respects uniqueness and the maximum of 3;
+- moving up/down changes the persisted order;
+- saving a credential triggers a catalog update;
+- changing the sort to `order` does not produce `sort`;
+- there are no embedding/reranking/video options in the tabs.
 
-- [ ] **Step 2: Executar testes e observar RED**
+- [ ] **Step 2: Run the tests and observe RED**
 
 Run: `node --test tests/openRouterUIContracts.test.js`
 
-Expected: falhas porque os componentes/contratos não existem.
+Expected: failures because the components/contracts do not exist.
 
-- [ ] **Step 3: Implementar os componentes**
+- [ ] **Step 3: Implement the components**
 
-Em `OpenRouterModelPicker`, exibir campo de busca, lista filtrada com janelamento simples se necessário, badges de capacidades, contexto e preço, principal e fallbacks reordenáveis. Manter seleção atual mesmo quando indisponível, sem apagá-la silenciosamente.
+In `OpenRouterModelPicker`, show a search field, a filtered list with simple windowing if needed, capability badges, context and price, and primary and reorderable fallbacks. Keep the current selection even when it is unavailable, without silently erasing it.
 
-Em `OpenRouterRoutingSettings`, implementar controles globais, explicações de custo/privacidade, campos de `max_price` apenas para texto, partição apenas quando houver múltiplos modelos, e botão “Restaurar roteamento automático”.
+In `OpenRouterRoutingSettings`, implement global controls, cost/privacy explanations, `max_price` fields only for text, partition only when there are multiple models, and a "Restore automatic routing" button.
 
-Em `ModelsRoutersPanel`, manter as seções Gemini existentes e acrescentar uma área OpenRouter com as cinco abas. Remover o campo único de modelo da `OpenRouterField`, mantendo chave, explicações e salvamento; `onCredentialsChanged` recarrega o catálogo. Em Imagem e Voz, mostrar controles compatíveis com o catálogo carregado.
+In `ModelsRoutersPanel`, keep the existing Gemini sections and add an OpenRouter area with the five tabs. Remove the single model field from `OpenRouterField`, keeping key, explanations and saving; `onCredentialsChanged` reloads the catalog. In Image and Speech, show controls compatible with the loaded catalog.
 
-- [ ] **Step 4: Executar testes, build e inspeção no navegador**
+- [ ] **Step 4: Run tests, build and browser inspection**
 
 Run: `npm test && npm run build`
 
-Expected: todos os testes e build passam.
+Expected: all tests and the build pass.
 
-Em `http://127.0.0.1:5173`, abrir Modelos e roteadores e verificar as cinco abas, pesquisa, fallback, preferências globais, atualização do catálogo e ausência de erros novos no console.
+At `http://127.0.0.1:5173`, open Models and routers and verify the five tabs, search, fallback, global preferences, catalog update and no new errors in the console.
 
-- [ ] **Step 5: Registrar verificação da etapa**
+- [ ] **Step 5: Record the verification of this step**
 
-Registrar ausência de commit Git e os resultados dos comandos e inspeção.
+Record the absence of a Git commit and the results of the commands and the inspection.
 
-### Task 7: Verificação integrada e documentação
+### Task 7: Integrated verification and documentation
 
 **Files:**
 - Modify: `README.md`
@@ -375,29 +375,29 @@ Registrar ausência de commit Git e os resultados dos comandos e inspeção.
 - Modify: `docs/superpowers/plans/2026-12-15-openrouter-multimodal-progress.md`
 
 **Interfaces:**
-- Consumes: todas as interfaces anteriores.
-- Produces: fluxo completo de configuração e execução, sem chave real em testes.
+- Consumes: all the previous interfaces.
+- Produces: the complete configuration and execution flow, without a real key in tests.
 
-- [ ] **Step 1: Escrever testes RED dos fluxos integrados**
+- [ ] **Step 1: Write RED tests for the integrated flows**
 
-Mockar HTTP e validar os cinco fluxos: chat com fallback server-side; Canvas com JSON; imagem com referência; TTS com voz/formato; Decisions com mídia. Incluir casos do Review Focus: modelo removido, `401`, cancelamento e ausência de chave.
+Mock HTTP and validate the five flows: chat with server-side fallback; Canvas with JSON; image with reference; TTS with voice/format; Decisions with media. Include the cases from Review Focus: removed model, `401`, cancellation and absence of key.
 
-- [ ] **Step 2: Executar testes e observar RED se algum contrato não estiver conectado**
+- [ ] **Step 2: Run the tests and observe RED if any contract is not connected**
 
 Run: `node --test tests/openRouterIntegration.test.js`
 
-Expected: falhas apenas em integrações ainda incompletas; se todos já estiverem conectados, registrar que os testes foram adicionados como cobertura de contrato antes de qualquer correção e executar os testes existentes para provar regressão.
+Expected: failures only in integrations that are still incomplete; if all are already connected, record that the tests were added as contract coverage before any fix and run the existing tests to prove there is no regression.
 
-- [ ] **Step 3: Completar integrações e documentar**
+- [ ] **Step 3: Complete the integrations and document**
 
-Atualizar README com os endpoints, funções, privacidade, fallback, limites de custo e configuração. Não alterar contratos documentados sem atualizar seus testes.
+Update the README with the endpoints, functions, privacy, fallback, cost limits and configuration. Do not change documented contracts without updating their tests.
 
-- [ ] **Step 4: Verificação final completa**
+- [ ] **Step 4: Complete final verification**
 
 Run: `npm test && npm run build`
 
-Expected: todos os testes e build passam, sem avisos novos. Inspecionar o app e confirmar ausência de regressões nos caminhos Gemini.
+Expected: all tests and the build pass, without new warnings. Inspect the app and confirm there are no regressions in the Gemini paths.
 
-- [ ] **Step 5: Registrar resultado e revisão final**
+- [ ] **Step 5: Record the result and final review**
 
-Registrar todos os resultados, decisões e limitações. Como não há Git, não inicializar repositório nem criar commit; o histórico do plano é o registro desta implementação.
+Record all results, decisions and limitations. Since there is no Git, do not initialize a repository or create a commit; the plan's history is the record of this implementation.

@@ -1,66 +1,54 @@
-# Canvas: revisão, colunas inteligentes e comparação — design
+# Canvas: review, smart columns and comparison — design
 
-Data: 2026-12-15
-Status: aprovado em conversa (plano integrado)
+Date: 2026-12-15
+Status: approved in conversation (integrated plan)
 
-## Intenção
+## Intent
 
-Transformar o Canvas de um editor que reescreve o documento inteiro em uma
-bancada de revisão: julgar cada item (linha de planilha ou parágrafo), comparar
-com o original e aplicar só o que for aprovado. O caso de referência é a revisão
-de contabilidade com Jev: uma pergunta por transação, confiança por resposta,
-divergências primeiro, incerteza vai para uma pessoa, nada é alterado sozinho.
+Turn the Canvas from an editor that rewrites the whole document into a review bench: judge each item (spreadsheet row or paragraph), compare it with the original and apply only what is approved. The reference case is accounting review with Jev: one question per transaction, confidence per answer, divergences first, uncertainty goes to a person, nothing changes on its own.
 
-## Capacidades e fases
+## Capabilities and phases
 
-1. **Base** — versões do Canvas, desfazer e comparação com versão anterior.
-2. **Coluna inteligente** — preencher ou revisar uma coluna de planilha avaliando
-   cada linha separadamente, com presets (Urgência, Categoria, Sim/Não) e regra
-   livre com plano aprovado.
-3. **Documento** — sugestões por parágrafo com motivo e diff, aceitar/rejeitar,
-   substituição em massa com prévia.
-4. **Planilhas** — criar planilha, criação por instrução e transformações em massa.
-5. **Comparar arquivos** — opcional, dois uploads.
+1. **Base** — Canvas versions, undo and comparison with the previous version.
+2. **Smart column** — fill or review a spreadsheet column by evaluating each row separately, with presets (Urgency, Category, Yes/No) and a free rule with an approved plan.
+3. **Document** — per-paragraph suggestions with reason and diff, accept/reject, bulk replacement with preview.
+4. **Spreadsheets** — create a spreadsheet, create from an instruction and bulk transformations.
+5. **Compare files** — optional, two uploads.
 
-## Arquitetura
+## Architecture
 
-- `src/lib/canvasVersions.js` (puro): snapshots podados por quantidade e tamanho.
-- `src/lib/textDiff.js` (puro): diff de linhas por LCS, com resumo.
-- `src/lib/canvasSpreadsheet.js`: ler tabela e escrever coluna no Markdown.
-- `src/services/columnFill.js` (puro): plano, perguntas, veredito, CSV, estado da linha.
-- `src/services/decisionsClient.js`: Decisions no OpenRouter ou Gemini, resposta normalizada.
-- `src/services/columnFillPlan.js`: regra livre → plano JSON (uma chamada de texto).
-- `src/components/CanvasComparePanel.jsx`: histórico, diff e restaurar.
-- `src/components/ColumnFillPanel.jsx`: regra, plano, progresso, tabela de revisão,
-  aplicar, exportar CSV e desfazer.
+- `src/lib/canvasVersions.js` (pure): snapshots pruned by count and size.
+- `src/lib/textDiff.js` (pure): line diff by LCS, with a summary.
+- `src/lib/canvasSpreadsheet.js`: read a table and write a column in Markdown.
+- `src/services/columnFill.js` (pure): plan, questions, verdict, CSV, row state.
+- `src/services/decisionsClient.js`: Decisions on OpenRouter or Gemini, normalized response.
+- `src/services/columnFillPlan.js`: free rule → JSON plan (one text call).
+- `src/components/CanvasComparePanel.jsx`: history, diff and restore.
+- `src/components/ColumnFillPanel.jsx`: rule, plan, progress, review table, apply, export CSV and undo.
 
-## Decisões
+## Decisions
 
-- Coluna nova por padrão; sobrescrever exige confirmação.
-- Presets não gastam chamada de planejamento; regra livre mostra o plano antes.
-- Veredito "precisa de humano" quando confiança < 0,50, empate < 0,15 ou a
-  pergunta "há informação suficiente?" < 0,5.
-- Nota (score) vira rótulo pelo bucket de maior probabilidade; a nota esperada
-  aparece como detalhe.
-- Uma chamada de decisão por linha, 3 em paralelo, teto de 200 linhas por rodada.
-- Falha isolada vira "erro" e a rodada segue; 401 e cancelamento param tudo.
-- Sem chave/modelo de decisions no OpenRouter, usa Gemini; sem nenhum, avisa.
-- Snapshots automáticos em ação rápida, chat do Canvas, aplicação de revisão e
-  restauração; edição manual usa "Salvar versão".
-- Versões ficam em `canvasData.versions`, podadas (6 por conversa e orçamento de
-  caracteres) e persistidas por `sanitizeChatsForStorage`.
+- New column by default; overwriting requires confirmation.
+- Presets do not spend a planning call; a free rule shows the plan first.
+- Verdict "needs a human" when confidence < 0.50, tie < 0.15, or the question "is there enough information?" < 0.5.
+- The score becomes a label by the highest-probability bucket; the expected score appears as a detail.
+- One decision call per row, 3 in parallel, cap of 200 rows per round.
+- An isolated failure becomes "error" and the round continues; 401 and cancellation stop everything.
+- Without an OpenRouter decisions key/model, it uses Gemini; with neither, it warns.
+- Automatic snapshots on quick action, Canvas chat, review application and restore; manual editing uses "Save version".
+- Versions live in `canvasData.versions`, pruned (6 per conversation and a character budget) and persisted by `sanitizeChatsForStorage`.
 
-## Não-objetivos
+## Non-goals
 
-- Reescrever tudo automaticamente sem aprovação.
-- Regras que dependem de outras linhas (duplicadas, totais) na v1.
-- Sincronizar com QuickBooks/Xero; a entrada é uma tabela do Canvas.
-- Enviar conteúdo do documento a qualquer serviço além da chamada de julgamento.
+- Rewriting everything automatically without approval.
+- Rules that depend on other rows (duplicates, totals) in v1.
+- Syncing with QuickBooks/Xero; the input is a Canvas table.
+- Sending document content to any service beyond the judgment call.
 
-## Aceite
+## Acceptance
 
-- Comparar mostra apenas o que mudou; restaurar volta ao conteúdo exato.
-- Tabela de 30 linhas → coluna Urgência aplicada, incertos marcados, desfazer ok.
-- Cancelar no meio não escreve nada; 401 para com mensagem clara.
-- Rodada só-Gemini funciona.
-- `npm test` e `npm run build` verdes.
+- Compare shows only what changed; restore returns to the exact content.
+- A 30-row table → Urgency column applied, uncertain rows marked, undo works.
+- Cancelling midway writes nothing; 401 stops with a clear message.
+- A Gemini-only round works.
+- `npm test` and `npm run build` are green.

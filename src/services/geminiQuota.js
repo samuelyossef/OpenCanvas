@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Gemini API quota errors (HTTP 429): user-facing messages and retry rule.
 // Pure module (no fetch or localStorage) so it can be tested in Node.
 
@@ -20,7 +21,7 @@ export class GeminiQuotaError extends Error {
 export class GeminiBusyError extends Error {
   constructor() {
     super(
-      "O modelo de imagem do Gemini está com alta demanda agora. É temporário: o app tentou de novo algumas vezes e não conseguiu. Aguarde um pouco e tente de novo."
+      t("svc.geminiBusy")
     );
     this.name = "GeminiBusyError";
     this.code = "busy";
@@ -90,15 +91,13 @@ export function imageQuotaMessage({ model, freeTier, limitZero, retryAfterSecond
   const modelLabel = model ? ` (${model})` : "";
   if (limitZero) {
     return (
-      `Sua chave Gemini não tem cota para gerar imagens${modelLabel}: o plano gratuito não inclui esse modelo. ` +
-      `Repetir não resolve. Ative o faturamento no Google AI Studio para liberar a cota (${GEMINI_BILLING_URL}), ` +
-      `escolha outro modelo de imagem no seletor da mensagem ou use o OpenRouter, se tiver chave.`
+      t("svc.quotaZero", { modelLabel, url: GEMINI_BILLING_URL })
     );
   }
   const wait = formatRetryWait(retryAfterSeconds);
-  const when = wait ? `Tente de novo em cerca de ${wait}` : "Tente de novo em alguns minutos";
-  const plan = freeTier ? " Seu plano gratuito tem limite baixo para imagens." : "";
-  return `Cota do Gemini esgotada para o modelo de imagem${modelLabel}.${plan} ${when}, ou confira seus limites em ${AI_STUDIO_RATE_LIMIT_URL}.`;
+  const when = wait ? t("svc.retryIn", { wait }) : t("svc.retryMinutes");
+  const plan = freeTier ? ` ${t("svc.quotaFreeTier")}` : "";
+  return t("svc.quotaExhausted", { modelLabel, plan, when, url: AI_STUDIO_RATE_LIMIT_URL });
 }
 
 /** Error ready to throw when the response is a quota 429; otherwise null. */

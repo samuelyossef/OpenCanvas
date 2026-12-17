@@ -90,7 +90,7 @@ function EditableGrid({ headers = [], rows = [], alignments = [], onChange }) {
   const addRow = () => emit(headers, [...grid, headers.map(() => "")], aligns);
   const delRow = (r) => emit(headers, grid.filter((_, i) => i !== r), aligns);
   const addCol = () =>
-    emit([...headers, `Coluna ${width + 1}`], grid.map((row) => [...row, ""]), [...aligns, "left"]);
+    emit([...headers, t("data.columnN", { n: width + 1 })], grid.map((row) => [...row, ""]), [...aligns, "left"]);
   const delCol = (c) => {
     if (width <= 1) return;
     emit(
@@ -120,8 +120,8 @@ function EditableGrid({ headers = [], rows = [], alignments = [], onChange }) {
                     <button
                       type="button"
                       onClick={() => delCol(c)}
-                      title="Remover coluna"
-                      aria-label={`Remover coluna ${c + 1}`}
+                      title={t("data.removeColumn")}
+                      aria-label={t("data.removeColumnN", { n: c + 1 })}
                       className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-900"
                     >
                       <Trash2 className="size-3" />
@@ -142,7 +142,7 @@ function EditableGrid({ headers = [], rows = [], alignments = [], onChange }) {
                     type="text"
                     value={row[c]}
                     onChange={(e) => setCell(r, c, e.target.value)}
-                    aria-label={`Linha ${r + 1}, coluna ${c + 1}`}
+                    aria-label={t("data.cellAria", { row: r + 1, col: c + 1 })}
                     style={{ textAlign: alignAt(c) }}
                     className="w-full min-w-[5rem] rounded-md border border-transparent bg-transparent px-2 py-1 text-neutral-800 outline-none hover:border-neutral-200 focus:border-neutral-400 focus:bg-white"
                   />
@@ -152,8 +152,8 @@ function EditableGrid({ headers = [], rows = [], alignments = [], onChange }) {
                 <button
                   type="button"
                   onClick={() => delRow(r)}
-                  title="Remover linha"
-                  aria-label={`Remover linha ${r + 1}`}
+                  title={t("data.removeRow")}
+                  aria-label={t("data.removeRowN", { n: r + 1 })}
                   className="grid size-6 cursor-pointer place-items-center rounded-full text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-900"
                 >
                   <Trash2 className="size-3" />
@@ -170,7 +170,7 @@ function EditableGrid({ headers = [], rows = [], alignments = [], onChange }) {
           className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 font-medium text-neutral-700 hover:bg-neutral-100"
         >
           <Plus className="size-3" />
-          <span>Linha</span>
+          <span>{t("data.row")}</span>
         </button>
         <button
           type="button"
@@ -178,7 +178,7 @@ function EditableGrid({ headers = [], rows = [], alignments = [], onChange }) {
           className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 font-medium text-neutral-700 hover:bg-neutral-100"
         >
           <Plus className="size-3" />
-          <span>Coluna</span>
+          <span>{t("data.column")}</span>
         </button>
       </div>
     </div>
@@ -210,7 +210,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
   }, [expanded]);
 
   const inlineChartConfig = useMemo(
-    () => buildChartConfigFromTable({ headers, rows }, "Visualização Gráfica da Tabela"),
+    () => buildChartConfigFromTable({ headers, rows }, t("data.chartTitle")),
     [headers, rows]
   );
 
@@ -306,7 +306,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
           {visibleRows.length === 0 ? (
             <tr>
               <td colSpan={headers.length} className="px-4 py-6 text-center text-neutral-400">
-                Nenhuma linha encontrada para &quot;{query}&quot;.
+                {t("data.noRows", { query })}
               </td>
             </tr>
           ) : (
@@ -324,7 +324,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
       </table>
       {isTruncated && (
         <p className="px-3.5 py-2 text-[11px] text-neutral-500">
-          Mostrando {visibleRows.length} de {filteredAndSortedRows.length} linhas. Use o filtro ou baixe o CSV para ver o restante.
+          {t("data.showing", { shown: visibleRows.length, total: filteredAndSortedRows.length })}
         </p>
       )}
     </div>
@@ -369,7 +369,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
                 )}
               >
                 <Pencil className="size-3" />
-                <span>{editing ? "Concluir" : "Editar"}</span>
+                <span>{editing ? t("data.done") : t("data.edit")}</span>
               </button>
             )}
             {inlineChartConfig && (
@@ -384,7 +384,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
                 )}
               >
                 <BarChart3 className="size-3" />
-                <span>{showInlineChart ? "Ocultar Gráfico" : "Gráfico"}</span>
+                <span>{showInlineChart ? t("data.hideChart") : t("data.chart")}</span>
               </button>
             )}
             <button
@@ -457,7 +457,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
               <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-neutral-900">
                   <Table2 className="size-4" />
-                  <span>Visualização Expandida da Tabela ({filteredAndSortedRows.length} linhas)</span>
+                  <span>{t("data.expandedTable", { n: filteredAndSortedRows.length })}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -471,7 +471,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
                   <button
                     type="button"
                     onClick={() => setExpanded(false)}
-                    aria-label="Fechar tabela expandida"
+                    aria-label={t("data.closeExpandedTable")}
                     className="grid size-7 cursor-pointer place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
                   >
                     <X className="size-4" />
@@ -521,7 +521,7 @@ export const DataChartBlockView = memo(function DataChartBlockView({
     });
 
     return {
-      title: config?.title || "Gráfico de Dados",
+      title: config?.title || t("data.chartDefaultTitle"),
       defaultType: ["bar", "line", "area", "pie", "table"].includes(config?.type) ? config.type : "bar",
       xKey,
       series: detectedSeries,
@@ -633,10 +633,10 @@ export const DataChartBlockView = memo(function DataChartBlockView({
           <div className="flex items-center rounded-full border border-neutral-200/80 bg-white p-0.5 text-[10.5px]">
             {[
               { id: "bar", label: "Barras", Icon: BarChart3 },
-              { id: "line", label: "Linha", Icon: LineChart },
+              { id: "line", label: t("data.lineType"), Icon: LineChart },
               { id: "area", label: "Área", Icon: LineChart },
               { id: "pie", label: "Pizza", Icon: PieChart },
-              { id: "table", label: "Tabela", Icon: Table2 },
+              { id: "table", label: t("data.tableType"), Icon: Table2 },
             ].map(({ id, label, Icon }) => {
               const active = chartType === id;
               return (
@@ -667,14 +667,14 @@ export const DataChartBlockView = memo(function DataChartBlockView({
             <button
               type="button"
               onClick={() => setDataEditing((v) => !v)}
-              title="Editar dados do gráfico"
+              title={t("data.editChartData")}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-medium transition-colors",
                 dataEditing ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900"
               )}
             >
               <Pencil className="size-3" />
-              <span>{dataEditing ? "Concluir" : "Editar"}</span>
+              <span>{dataEditing ? t("data.done") : t("data.edit")}</span>
             </button>
           )}
           {chartType !== "table" && (
@@ -1065,7 +1065,7 @@ export const DataChartBlockView = memo(function DataChartBlockView({
                   <button
                     type="button"
                     onClick={() => setExpanded(false)}
-                    aria-label="Fechar gráfico expandido"
+                    aria-label={t("data.closeExpandedChart")}
                     className="grid size-7 cursor-pointer place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
                   >
                     <X className="size-4" />

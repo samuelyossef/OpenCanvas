@@ -103,7 +103,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
         <Suspense
           fallback={
             <div className="grid h-full place-items-center text-sm text-neutral-400">
-              Carregando planilha…
+              {t("canvas.loadingSheet")}
             </div>
           }
         >
@@ -124,7 +124,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
         <Suspense
           fallback={
             <div className="grid h-full place-items-center text-sm text-neutral-400">
-              Carregando planilha…
+              {t("canvas.loadingSheet")}
             </div>
           }
         >
@@ -157,7 +157,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
           <textarea
             value={canvasData?.content || ""}
             onChange={(e) => onUpdateCanvasData({ content: e.target.value })}
-            placeholder="Comece a escrever seu documento aqui ou use o chat flutuante para pedir revisões à IA…"
+            placeholder={t("canvas.docPlaceholder")}
             className="min-h-[62dvh] w-full resize-none bg-transparent text-[15px] leading-relaxed text-neutral-800 placeholder-neutral-300 outline-none"
           />
         </div>
@@ -177,8 +177,8 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
           ) : (
             <p className="py-12 text-center text-sm text-neutral-400">
               {isPureTextCanvas
-                ? "Nenhum conteúdo neste documento ainda. Alterne para Editor ou peça ao assistente no canto inferior."
-                : "Nenhum conteúdo gerado ainda."}
+                ? t("canvas.emptyDocHint")
+                : t("canvas.noContentYet")}
             </p>
           )}
 

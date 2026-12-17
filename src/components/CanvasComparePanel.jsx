@@ -25,7 +25,7 @@ export default function CanvasComparePanel({ chatId, canvasData, onUpdateCanvasD
     setComparisonResult(null);
 
     if (versions.length < 2) {
-      toastStore.add({ text: "Precisa de pelo menos duas versões para comparar", tone: "neutral", duration: 4000 });
+      toastStore.add({ text: t("compare.needTwo"), tone: "neutral", duration: 4000 });
       return;
     }
 
@@ -48,11 +48,11 @@ export default function CanvasComparePanel({ chatId, canvasData, onUpdateCanvasD
     const version = findVersion(versions, selectedVersion);
     const patch = restoreFromVersion(version);
     if (!patch) {
-      setError("Escolha uma versão para restaurar");
+      setError(t("compare.chooseVersion"));
       return;
     }
     if (!chatId || typeof onUpdateCanvasData !== "function") {
-      setError("Não foi possível restaurar esta versão");
+      setError(t("compare.restoreFailed"));
       return;
     }
 
@@ -95,7 +95,7 @@ export default function CanvasComparePanel({ chatId, canvasData, onUpdateCanvasD
 
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
-          <strong>Erro:</strong> {error}
+          <strong>{t("compare.error")}:</strong> {error}
         </div>
       )}
 

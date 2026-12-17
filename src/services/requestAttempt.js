@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Uma tentativa a um modelo: tempo limite próprio e regra de passar ao modelo reserva.
 // Sem imports nem acesso a window: testável no node.
 //
@@ -19,13 +20,13 @@ export function isNetworkFailure(err) {
 }
 
 function userAbortError() {
-  const abort = new Error("A requisição foi cancelada.");
+  const abort = new Error(t("svc.requestCancelled"));
   abort.name = "AbortError";
   return abort;
 }
 
 function attemptTimeoutError(timeoutMs) {
-  const err = new Error(`O modelo não respondeu em ${Math.round(timeoutMs / 1000)} s.`);
+  const err = new Error(t("svc.modelTimeout", { seconds: Math.round(timeoutMs / 1000) }));
   err.name = "TimeoutError";
   err.code = "ATTEMPT_TIMEOUT";
   return err;
@@ -70,7 +71,7 @@ export async function sendWithReserve({ send, model, reserve, reserveStatuses = 
     res = await send(model);
   } catch (err) {
     if (!canFallback || !isNetworkFailure(err)) throw err;
-    onFallback?.({ modelo: model, reserva: reserve, motivo: isAttemptTimeout(err) ? "tempo esgotado" : "falha de rede" });
+    onFallback?.({ modelo: model, reserva: reserve, motivo: isAttemptTimeout(err) ? t("svc.timeoutReason") : t("svc.networkReason") });
     return { response: await send(reserve), model: reserve };
   }
   if (canFallback && !res.ok && reserveStatuses.includes(res.status)) {

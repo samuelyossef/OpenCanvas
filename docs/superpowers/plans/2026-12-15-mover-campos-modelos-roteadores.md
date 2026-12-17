@@ -1,10 +1,10 @@
-# Mover campos de credenciais para Modelo de texto padrão — Implementation Plan
+# Move credential fields to Default text model — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Exibir as chaves do Gemini e do OpenRouter na seção Modelos e roteadores, imediatamente abaixo de Modelo de texto padrão.
+**Goal:** Show the Gemini and OpenRouter keys in the Models and routers section, immediately below Default text model.
 
-**Architecture:** Reutilizar os componentes `ApiKeyField` e `OpenRouterField` sem alterar sua lógica ou persistência. Remover a renderização global desses componentes em `SettingsView` e composá-los dentro de `ModelsRoutersPanel`, preservando a ordem solicitada e as demais preferências.
+**Architecture:** Reuse the `ApiKeyField` and `OpenRouterField` components without changing their logic or persistence. Remove the global rendering of these components in `SettingsView` and compose them inside `ModelsRoutersPanel`, preserving the requested order and the other preferences.
 
 **Tech Stack:** React 18, JSX, Vite 5, Tailwind CSS 4
 
@@ -12,64 +12,64 @@
 
 ## Global Constraints
 
-- Não alterar os serviços de API, o armazenamento das chaves ou o comportamento de seleção de modelos.
-- Preservar validação, salvamento, mensagens de status, persistência em `localStorage` e estilos visuais atuais.
-- Não alterar as seções Modelo de imagem padrão e Decisions API.
-- Posicionar os formulários logo abaixo do seletor Modelo de texto padrão e antes de Modelo de imagem padrão.
+- Do not change the API services, the key storage or the model selection behavior.
+- Preserve validation, saving, status messages, `localStorage` persistence and the current visual styles.
+- Do not change the Default image model and Decisions API sections.
+- Place the forms just below the Default text model selector and before Default image model.
 
 ## Review Focus
 
-- Chave Gemini vazia: o aviso de ausência de chave deve continuar exibindo quando também não houver chave OpenRouter.
-- Chave OpenRouter vazia ao salvar: deve informar que chat e Canvas usam o Gemini.
-- Chave OpenRouter preenchida ao salvar: deve informar que chat e Canvas usam o OpenRouter.
-- Chave Gemini preenchida: deve permanecer mascarada e persistir ao clicar em Salvar.
-- Selecionar Modelos e roteadores: ambos os formulários devem aparecer juntos e na ordem correta.
+- Empty Gemini key: the missing-key warning must keep showing when there is also no OpenRouter key.
+- Empty OpenRouter key on save: it must say that chat and Canvas use Gemini.
+- Filled OpenRouter key on save: it must say that chat and Canvas use OpenRouter.
+- Filled Gemini key: it must stay masked and persist when Save is clicked.
+- Selecting Models and routers: both forms must appear together and in the correct order.
 
 ---
 
-## Estrutura de arquivos
+## File structure
 
-- Modificar: `src/components/SettingsView.jsx` — remover a renderização global dos formulários de chave.
-- Modificar: `src/components/ModelsRoutersPanel.jsx` — importar e renderizar os formulários no local correto.
-- Manter sem alterações funcionais: `src/components/ApiKeyField.jsx` — continuar responsável pela entrada, validação e persistência das chaves.
+- Modify: `src/components/SettingsView.jsx` — remove the global rendering of the key forms.
+- Modify: `src/components/ModelsRoutersPanel.jsx` — import and render the forms in the correct place.
+- Keep without functional changes: `src/components/ApiKeyField.jsx` — still responsible for key input, validation and persistence.
 
-### Task 1: Posicionar os formulários em Modelo de texto padrão
+### Task 1: Place the forms in Default text model
 
 **Files:**
 - Modify: `src/components/SettingsView.jsx:1-2,94-98`
 - Modify: `src/components/ModelsRoutersPanel.jsx:1-2,24-50`
-- Test: verificação de build e inspeção do HTML servido
+- Test: build check and inspection of the served HTML
 
 **Interfaces:**
-- Consumes: `ApiKeyField(): JSX.Element` e `OpenRouterField(): JSX.Element` de `src/components/ApiKeyField.jsx`.
-- Produces: `ModelsRoutersPanel(): JSX.Element` contendo os dois formulários diretamente após o seletor de modelo de texto.
+- Consumes: `ApiKeyField(): JSX.Element` and `OpenRouterField(): JSX.Element` from `src/components/ApiKeyField.jsx`.
+- Produces: `ModelsRoutersPanel(): JSX.Element` containing the two forms directly after the text model selector.
 
-- [ ] **Step 1: Registrar a condição de falha atual**
+- [ ] **Step 1: Record the current failure condition**
 
-Executar no diretório do projeto:
+Run in the project directory:
 
 ```bash
 npm run build
 ```
 
-Registrar o resultado atual. Este projeto não possui suíte de testes automatizados; o build e a inspeção do HTML servido serão as verificações executáveis disponíveis.
+Record the current result. This project has no automated test suite; the build and the inspection of the served HTML are the available executable checks.
 
-- [ ] **Step 2: Remover os formulários do topo global de Configurações**
+- [ ] **Step 2: Remove the forms from the global top of Settings**
 
-Em `src/components/SettingsView.jsx`:
+In `src/components/SettingsView.jsx`:
 
-- Remover o import `import { ApiKeyField, OpenRouterField } from "./ApiKeyField";`.
-- Remover as chamadas `<ApiKeyField />` e `<OpenRouterField />` que ficam imediatamente antes do contêiner principal das configurações.
+- Remove the import `import { ApiKeyField, OpenRouterField } from "./ApiKeyField";`.
+- Remove the `<ApiKeyField />` and `<OpenRouterField />` calls that sit immediately before the main settings container.
 
 **Interfaces:**
-- Produces: `SettingsView` sem nenhuma renderização direta de `ApiKeyField` ou `OpenRouterField`.
+- Produces: `SettingsView` with no direct rendering of `ApiKeyField` or `OpenRouterField`.
 
-- [ ] **Step 3: Renderizar os formulários no painel de modelos**
+- [ ] **Step 3: Render the forms in the models panel**
 
-Em `src/components/ModelsRoutersPanel.jsx`:
+In `src/components/ModelsRoutersPanel.jsx`:
 
-- Adicionar `import { ApiKeyField, OpenRouterField } from "./ApiKeyField";`.
-- Após o elemento `<select>` que controla `chatModel`, e antes do bloco que inicia **Modelo de imagem padrão**, renderizar:
+- Add `import { ApiKeyField, OpenRouterField } from "./ApiKeyField";`.
+- After the `<select>` element that controls `chatModel`, and before the block that starts **Default image model**, render:
 
 ```jsx
 <div className="border-b border-neutral-100 pb-5 pt-2">
@@ -78,31 +78,31 @@ Em `src/components/ModelsRoutersPanel.jsx`:
 </div>
 ```
 
-- Preservar a posição do seletor e as demais seções exatamente como descritas no design.
+- Keep the selector's position and the other sections exactly as described in the design.
 
 **Interfaces:**
-- Consumes: `ApiKeyField(): JSX.Element` e `OpenRouterField(): JSX.Element`.
-- Produces: `ModelsRoutersPanel` com os dois formulários dentro da seção visual de Modelo de texto padrão.
+- Consumes: `ApiKeyField(): JSX.Element` and `OpenRouterField(): JSX.Element`.
+- Produces: `ModelsRoutersPanel` with the two forms inside the visual Default text model section.
 
-- [ ] **Step 4: Executar o build**
+- [ ] **Step 4: Run the build**
 
 Run: `npm run build`
 
-Expected: exit code `0`, bundle de produção gerado em `dist/` sem erros de compilação ou imports.
+Expected: exit code `0`, production bundle generated in `dist/` without compilation or import errors.
 
-- [ ] **Step 5: Verificar a posição no navegador**
+- [ ] **Step 5: Check the position in the browser**
 
-Acessar `http://127.0.0.1:5173`, abrir **Configurações** e selecionar **Modelos e roteadores**. Confirmar:
+Open `http://127.0.0.1:5173`, open **Settings** and select **Models and routers**. Confirm:
 
-1. **Chave da API Gemini** aparece diretamente abaixo do seletor **Modelo de texto padrão**.
-2. **OpenRouter (opcional)** aparece abaixo de Gemini.
-3. Nenhum dos dois campos aparece no topo global de Configurações.
-4. **Modelo de imagem padrão** continua abaixo dos campos.
-5. Salvar, validar e limpar as chaves produz as mesmas mensagens de status anteriores.
+1. **Gemini API key** appears directly below the **Default text model** selector.
+2. **OpenRouter (optional)** appears below Gemini.
+3. Neither field appears at the global top of Settings.
+4. **Default image model** remains below the fields.
+5. Saving, validating and clearing the keys produces the same status messages as before.
 
 - [ ] **Step 6: Commit**
 
-Como este diretório não é um repositório Git, registrar a ausência de commit Git e não inicializar um repositório sem solicitação explícita. Os arquivos alterados e verificados são:
+Because this directory is not a Git repository, record the absence of a Git commit and do not initialize a repository without an explicit request. The changed and verified files are:
 
 ```text
 src/components/SettingsView.jsx

@@ -2,35 +2,35 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Exibir tabelas Markdown do Preview do Canvas como planilhas XLSX em tela cheia, com grade, cabeçalhos, números de linha, zoom, busca e abas, sem alterar o Markdown persistido.
+**Goal:** Show the Markdown tables in the Canvas Preview as full-screen XLSX spreadsheets, with grid, headers, row numbers, zoom, search and tabs, without changing the persisted Markdown.
 
-**Architecture:** Um utilitário puro converte as tabelas já extraídas do Markdown em um `ArrayBuffer` XLSX. Um componente React carregado sob demanda transforma esse buffer em uma URL temporária para o `extend-hq/xlsx-viewer`; o Canvas ativa esse componente e troca o contêiner editorial por um contêiner flexível de tela cheia somente quando houver tabela no Preview.
+**Architecture:** A pure utility converts the tables already extracted from the Markdown into an XLSX `ArrayBuffer`. A lazily loaded React component turns that buffer into a temporary URL for `extend-hq/xlsx-viewer`; the Canvas activates this component and swaps the editorial container for a flexible full-screen container only when there is a table in the Preview.
 
-**Tech Stack:** React 18, JavaScript/JSX, Vite 5, Tailwind CSS 4, `@extend-ai/react-xlsx`, SheetJS 0.20.3, testes nativos `node:test`.
+**Tech Stack:** React 18, JavaScript/JSX, Vite 5, Tailwind CSS 4, `@extend-ai/react-xlsx`, SheetJS 0.20.3, native `node:test` tests.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-canvas-xlsx-viewer-design.md`
 
 ## Global Constraints
 
-- Aplicar somente ao Preview do Canvas; não alterar `DataTableBlockView` nem as tabelas do chat.
-- Não editar células diretamente e não alterar o formato persistido de `canvasData`.
-- Quando houver texto e tabela, o Preview prioriza a planilha e todo o texto permanece na aba Editor.
-- Cada tabela Markdown vira uma aba XLSX; nomes devem ser válidos, únicos e ter no máximo 31 caracteres.
-- Usar SheetJS 0.20.3 da distribuição oficial, não o `xlsx@0.18.5` desatualizado do npm.
-- O projeto não é um repositório Git; não inicializar Git nem criar commits como parte desta implementação.
-- Não adicionar framework de testes: usar `node:test` e `node:assert/strict` do Node 24 já instalado.
+- Apply only to the Canvas Preview; do not change `DataTableBlockView` or the chat tables.
+- Do not edit cells directly and do not change the persisted format of `canvasData`.
+- When there is text and a table, the Preview prioritizes the spreadsheet and all the text stays in the Editor tab.
+- Each Markdown table becomes an XLSX tab; names must be valid, unique and at most 31 characters.
+- Use SheetJS 0.20.3 from the official distribution, not the outdated `xlsx@0.18.5` from npm.
+- The project is not a Git repository; do not initialize Git or create commits as part of this implementation.
+- Do not add a test framework: use `node:test` and `node:assert/strict` from the Node 24 already installed.
 
 ## Review Focus
 
-- Valores iniciados por `=`, `+`, `-` ou `@`: devem permanecer texto literal, nunca fórmulas ativas; coberto por `keeps formula-like cells as literal strings` na Task 1.
-- Tabelas dentro de blocos de código: não devem virar planilhas; coberto por `ignores markdown tables inside fenced code blocks` na Task 1.
-- Títulos longos, duplicados ou com `[]:*?/\\`: devem gerar nomes de abas válidos e únicos; coberto por `sanitizes and deduplicates sheet names` na Task 1.
-- Células vazias, acentos e caracteres XML como `&` e `<`: devem sobreviver à conversão; coberto por `round-trips empty and special-character cells` na Task 1.
-- Alternância Preview/Editor e documentos mistos: nenhum texto pode ser apagado e o Editor deve recuperar o layout editorial; coberto pela verificação de navegador na Task 2, Steps 8–9.
+- Values starting with `=`, `+`, `-` or `@`: they must remain literal text, never active formulas; covered by `keeps formula-like cells as literal strings` in Task 1.
+- Tables inside code blocks: they must not become spreadsheets; covered by `ignores markdown tables inside fenced code blocks` in Task 1.
+- Long, duplicated or `[]:*?/\\` titles: they must generate valid and unique tab names; covered by `sanitizes and deduplicates sheet names` in Task 1.
+- Empty cells, accents and XML characters such as `&` and `<`: they must survive the conversion; covered by `round-trips empty and special-character cells` in Task 1.
+- Preview/Editor switching and mixed documents: no text may be erased and the Editor must recover the editorial layout; covered by the browser verification in Task 2, Steps 8–9.
 
 ---
 
-### Task 1: Conversão testável de Markdown para XLSX
+### Task 1: Testable Markdown → XLSX conversion
 
 **Files:**
 - Create: `src/lib/canvasSpreadsheet.js`
@@ -39,11 +39,11 @@
 - Modify: `package-lock.json`
 
 **Interfaces:**
-- Consumes: `extractMarkdownTables(text)` e `stripInlineMarkdown(value)` de `src/lib/utils.js`.
+- Consumes: `extractMarkdownTables(text)` and `stripInlineMarkdown(value)` from `src/lib/utils.js`.
 - Produces: `hasCanvasTables(content: string): boolean`.
-- Produces: `createCanvasWorkbook(content: string, title?: string): ArrayBuffer | null`; retorna `null` quando não houver tabela.
+- Produces: `createCanvasWorkbook(content: string, title?: string): ArrayBuffer | null`; returns `null` when there is no table.
 
-- [ ] **Step 1: Instalar a versão mantida do SheetJS**
+- [ ] **Step 1: Install the maintained SheetJS version**
 
 Run:
 
@@ -52,11 +52,11 @@ npm install xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
 npm ls xlsx
 ```
 
-Expected: `xlsx@0.20.3` instalado e registrado em `package.json`/`package-lock.json`.
+Expected: `xlsx@0.20.3` installed and recorded in `package.json`/`package-lock.json`.
 
-- [ ] **Step 2: Escrever os testes que devem falhar**
+- [ ] **Step 2: Write the tests that must fail**
 
-Criar `src/lib/canvasSpreadsheet.test.js` com `node:test` e estas verificações:
+Create `src/lib/canvasSpreadsheet.test.js` with `node:test` and these checks:
 
 ```js
 test("detects tables in mixed canvas content", () => {
@@ -71,83 +71,83 @@ test("ignores markdown tables inside fenced code blocks", () => {
 });
 
 test("round-trips empty and special-character cells", () => {
-  // Gerar uma tabela com **Receita**, célula vazia, "A & B <Q1>" e acentos.
-  // Ler o ArrayBuffer com XLSX.read e comparar cabeçalhos e valores por aoa_to_sheet.
+  // Generate a table with **Receita**, an empty cell, "A & B <Q1>" and accents.
+  // Read the ArrayBuffer with XLSX.read and compare headers and values via aoa_to_sheet.
 });
 
 test("keeps formula-like cells as literal strings", () => {
-  // Para =1+1, +1, -1 e @texto, confirmar cell.t === "s" e cell.f === undefined.
+  // For =1+1, +1, -1 and @texto, confirm cell.t === "s" and cell.f === undefined.
 });
 
 test("sanitizes and deduplicates sheet names", () => {
-  // Com título "Receita/2026", a primeira aba é "Receita-2026".
-  // Com título "Tabela 2" e duas tabelas, os nomes finais devem ser diferentes.
-  // Um título longo deve ficar com <= 31 caracteres mesmo após o sufixo de unicidade.
-  // Nenhum nome pode conter []:*?/\.
+  // With the title "Receita/2026", the first tab is "Receita-2026".
+  // With the title "Tabela 2" and two tables, the final names must differ.
+  // A long title must stay <= 31 characters even after the uniqueness suffix.
+  // No name may contain []:*?/\.
 });
 
 test("creates one worksheet per markdown table", () => {
-  // Duas tabelas no conteúdo produzem SheetNames.length === 2 e preservam sua ordem.
+  // Two tables in the content produce SheetNames.length === 2 and preserve their order.
 });
 ```
 
-- [ ] **Step 3: Executar os testes e confirmar a falha**
+- [ ] **Step 3: Run the tests and confirm the failure**
 
 Run: `node --test src/lib/canvasSpreadsheet.test.js`
-Expected: FAIL com `Cannot find module './canvasSpreadsheet.js'`.
+Expected: FAIL with `Cannot find module './canvasSpreadsheet.js'`.
 
-- [ ] **Step 4: Implementar o utilitário mínimo**
+- [ ] **Step 4: Implement the minimal utility**
 
-Em `src/lib/canvasSpreadsheet.js`:
+In `src/lib/canvasSpreadsheet.js`:
 
-1. `hasCanvasTables(content)` retorna `extractMarkdownTables(content).length > 0`.
-2. `createCanvasWorkbook(content, title = "Planilha")` reutiliza a mesma extração e retorna `null` para uma lista vazia.
-3. Para cada tabela, criar uma matriz `[headers, ...rows]`, aplicando `stripInlineMarkdown` a cada célula e preservando vazios como `""`.
-4. Converter a matriz com `XLSX.utils.aoa_to_sheet`; strings não devem ser transformadas em fórmulas.
-5. Sanitizar o título substituindo `[]:*?/\\` por `-`, removendo espaços das extremidades e limitando a 31 caracteres. Usar `Tabela 1` como fallback e `Tabela 2`, `Tabela 3`... nas tabelas seguintes, garantindo unicidade após o limite de caracteres.
-6. Gerar com `XLSX.write(workbook, { type: "array", bookType: "xlsx" })` e retornar o `ArrayBuffer`.
+1. `hasCanvasTables(content)` returns `extractMarkdownTables(content).length > 0`.
+2. `createCanvasWorkbook(content, title = "Planilha")` reuses the same extraction and returns `null` for an empty list.
+3. For each table, create a matrix `[headers, ...rows]`, applying `stripInlineMarkdown` to each cell and keeping empty values as `""`.
+4. Convert the matrix with `XLSX.utils.aoa_to_sheet`; strings must not be turned into formulas.
+5. Sanitize the title by replacing `[]:*?/\\` with `-`, trimming the ends and limiting it to 31 characters. Use `Tabela 1` as the fallback and `Tabela 2`, `Tabela 3`... for the following tables, guaranteeing uniqueness after the character limit.
+6. Generate with `XLSX.write(workbook, { type: "array", bookType: "xlsx" })` and return the `ArrayBuffer`.
 
-- [ ] **Step 5: Executar os testes e confirmar o sucesso**
+- [ ] **Step 5: Run the tests and confirm success**
 
 Run: `node --test src/lib/canvasSpreadsheet.test.js`
-Expected: todos os testes PASS, sem warnings de fórmula ou falhas de round-trip.
+Expected: all tests PASS, with no formula warnings or round-trip failures.
 
-- [ ] **Step 6: Adicionar o script de teste**
+- [ ] **Step 6: Add the test script**
 
-Adicionar `"test": "node --test src/lib/canvasSpreadsheet.test.js"` a `package.json`.
+Add `"test": "node --test src/lib/canvasSpreadsheet.test.js"` to `package.json`.
 
 Run: `npm test`
-Expected: o mesmo conjunto de testes PASS pelo script do projeto.
+Expected: the same set of tests PASS through the project script.
 
 ---
 
-### Task 2: Viewer sob demanda e Canvas em tela cheia
+### Task 2: On-demand viewer and full-screen Canvas
 
 **Files:**
 - Create: `src/components/CanvasSpreadsheetView.jsx`
-- Create by CLI: `src/components/extend/xlsx-viewer.*` e eventuais dependências de UI geradas pelo registry
+- Created by the CLI: `src/components/extend/xlsx-viewer.*` and any UI dependencies generated by the registry
 - Modify: `src/components/CanvasDocumentView.jsx`
 - Modify: `src/App.jsx`
 - Modify: `vite.config.js`
 - Modify: `package.json`
 - Modify: `package-lock.json`
-- Modify if generated by CLI: `src/index.css`
+- Modify if generated by the CLI: `src/index.css`
 
 **Interfaces:**
-- Consumes: `hasCanvasTables(content)` e `createCanvasWorkbook(content, title)` da Task 1.
-- Produces: `CanvasSpreadsheetView({ content: string, title: string }): ReactElement`, exportação default.
-- Consumes: `CanvasDocumentView` passa a receber `isSpreadsheetPreview: boolean` além das props atuais.
-- Produces: `isSpreadsheetPreview = canvasTab === "preview" && mode !== "image" && hasCanvasTables(content)` em `App.jsx`.
+- Consumes: `hasCanvasTables(content)` and `createCanvasWorkbook(content, title)` from Task 1.
+- Produces: `CanvasSpreadsheetView({ content: string, title: string }): ReactElement`, default export.
+- Consumes: `CanvasDocumentView` now receives `isSpreadsheetPreview: boolean` in addition to the current props.
+- Produces: `isSpreadsheetPreview = canvasTab === "preview" && mode !== "image" && hasCanvasTables(content)` in `App.jsx`.
 
-- [ ] **Step 1: Instalar o componente indicado pelo usuário**
+- [ ] **Step 1: Install the component indicated by the user**
 
 Run: `npx @21st-dev/cli add extend-hq/xlsx-viewer`
 
-Expected: `XlsxViewerPreview` e suas dependências instalados, sem substituir arquivos existentes não relacionados. Se o CLI exigir uma credencial ou estiver indisponível, executar a via oficial equivalente `npx shadcn@latest add @extend/xlsx-viewer`, mantendo o mesmo `XlsxViewerPreview` e todos os recursos do desenho. Registrar a fallback no resultado final. Se nenhuma via disponibilizar o componente completo, interromper e informar o bloqueio; não criar uma tabela HTML substituta nem trocar por um viewer básico sem busca/abas.
+Expected: `XlsxViewerPreview` and its dependencies installed, without replacing unrelated existing files. If the CLI requires a credential or is unavailable, run the equivalent official route `npx shadcn@latest add @extend/xlsx-viewer`, keeping the same `XlsxViewerPreview` and all the features in the design. Record the fallback in the final result. If no route provides the complete component, stop and report the blocker; do not create a substitute HTML table nor switch to a basic viewer without search/tabs.
 
-- [ ] **Step 2: Aplicar a configuração Vite exigida pelo viewer**
+- [ ] **Step 2: Apply the Vite configuration the viewer requires**
 
-Em `vite.config.js`, preservar os plugins existentes e adicionar:
+In `vite.config.js`, keep the existing plugins and add:
 
 ```js
 optimizeDeps: {
@@ -160,24 +160,24 @@ optimizeDeps: {
 },
 ```
 
-Se o código gerado usar `@/`, configurar o alias para `src` com `path.resolve`/`fileURLToPath`; preservar as adaptações de tema do CLI sem apagar `@import "tailwindcss"`.
+If the generated code uses `@/`, configure the alias to `src` with `path.resolve`/`fileURLToPath`; keep the CLI's theme adaptations without deleting `@import "tailwindcss"`.
 
-- [ ] **Step 3: Criar `CanvasSpreadsheetView` com ciclo de vida da URL**
+- [ ] **Step 3: Create `CanvasSpreadsheetView` with the URL lifecycle**
 
-No componente default `CanvasSpreadsheetView({ content, title })`:
+In the default component `CanvasSpreadsheetView({ content, title })`:
 
-1. Calcular o workbook com `useMemo(() => createCanvasWorkbook(content, title), [content, title])`.
-2. Em `useEffect`, criar um `Blob` XLSX e `URL.createObjectURL`, atualizar o estado da URL e revogar essa mesma URL no cleanup e na troca de conteúdo.
-3. Enquanto a URL não existir, mostrar `Preparando planilha…`; se não houver workbook, não renderizar o viewer.
-4. Para o componente do registry, renderizar `XlsxViewerPreview` com `src`, `fileName={`${title || "planilha"}.xlsx`}`, `showUpload={false}`, `showDownload`, tema claro funcional e `className="h-full! min-h-0 w-full rounded-none border-0"`.
-5. Garantir que a aba da primeira planilha permaneça visível mesmo com uma única tabela; com várias tabelas, as abas seguem a ordem do Markdown.
-6. Não oferecer upload nem edição de células; manter download XLSX, zoom, busca e seleção somente leitura.
+1. Compute the workbook with `useMemo(() => createCanvasWorkbook(content, title), [content, title])`.
+2. In `useEffect`, create an XLSX `Blob` and `URL.createObjectURL`, update the URL state and revoke that same URL in the cleanup and when the content changes.
+3. While the URL does not exist yet, show `Preparando planilha…`; if there is no workbook, do not render the viewer.
+4. For the registry component, render `XlsxViewerPreview` with `src`, `fileName={`${title || "planilha"}.xlsx`}`, `showUpload={false}`, `showDownload`, a functional light theme and `className="h-full! min-h-0 w-full rounded-none border-0"`.
+5. Ensure the first spreadsheet tab stays visible even with a single table; with several tables, the tabs follow the Markdown order.
+6. Do not offer upload or cell editing; keep XLSX download, zoom, search and selection read-only.
 
-- [ ] **Step 4: Carregar a planilha somente quando necessário**
+- [ ] **Step 4: Load the spreadsheet only when needed**
 
-Em `CanvasDocumentView.jsx`, importar `lazy` e `Suspense`, declarar o lazy import de `./CanvasSpreadsheetView` fora do componente e adicionar a prop `isSpreadsheetPreview`.
+In `CanvasDocumentView.jsx`, import `lazy` and `Suspense`, declare the lazy import of `./CanvasSpreadsheetView` outside the component and add the `isSpreadsheetPreview` prop.
 
-Quando ela for verdadeira, retornar apenas:
+When it is true, return only:
 
 ```jsx
 <div className="h-full min-h-0 w-full">
@@ -187,11 +187,11 @@ Quando ela for verdadeira, retornar apenas:
 </div>
 ```
 
-Manter imagem, Editor e documentos sem tabela no fluxo atual.
+Keep the image, the Editor and documents without a table in the current flow.
 
-- [ ] **Step 5: Derivar o modo planilha em `App.jsx`**
+- [ ] **Step 5: Derive the spreadsheet mode in `App.jsx`**
 
-Importar `hasCanvasTables` e criar próximo a `isPureTextCanvas`:
+Import `hasCanvasTables` and create, next to `isPureTextCanvas`:
 
 ```js
 const isSpreadsheetPreview = useMemo(
@@ -203,19 +203,19 @@ const isSpreadsheetPreview = useMemo(
 );
 ```
 
-Passar `isSpreadsheetPreview={isSpreadsheetPreview}` para `CanvasDocumentView`.
+Pass `isSpreadsheetPreview={isSpreadsheetPreview}` to `CanvasDocumentView`.
 
-- [ ] **Step 6: Trocar o contêiner editorial somente no modo planilha**
+- [ ] **Step 6: Swap the editorial container only in spreadsheet mode**
 
-No contêiner atualmente definido como `min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8 sm:py-12`:
+In the container currently defined as `min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8 sm:py-12`:
 
-- quando `isSpreadsheetPreview` for falso, manter todas as classes atuais;
-- quando for verdadeiro, usar `min-h-0 w-full flex-1 overflow-hidden p-0`, sem padding responsivo e sem rolagem externa;
-- manter a barra Preview/Editor e o chat flutuante existentes.
+- when `isSpreadsheetPreview` is false, keep all the current classes;
+- when it is true, use `min-h-0 w-full flex-1 overflow-hidden p-0`, with no responsive padding and no external scrolling;
+- keep the existing Preview/Editor bar and the floating chat.
 
-Expected: o viewer ocupa toda a área entre a barra do Canvas e a borda inferior da viewport; documentos comuns permanecem com `max-w-[740px]` e padding editorial.
+Expected: the viewer fills the whole area between the Canvas bar and the bottom edge of the viewport; ordinary documents keep `max-w-[740px]` and editorial padding.
 
-- [ ] **Step 7: Rodar testes e build de produção**
+- [ ] **Step 7: Run tests and the production build**
 
 Run:
 
@@ -224,14 +224,14 @@ npm test
 npm run build
 ```
 
-Expected: testes PASS e Vite build concluído sem erros de imports, aliases, workers ou WASM.
+Expected: tests PASS and the Vite build completes without errors in imports, aliases, workers or WASM.
 
-- [ ] **Step 8: Verificar a grade real no navegador**
+- [ ] **Step 8: Check the real grid in the browser**
 
-Iniciar `npm run dev -- --host 127.0.0.1` e abrir a aplicação no navegador. Usar uma sessão de teste isolada; se não for possível, salvar o valor anterior de `espaco_branco_chats_v2` e restaurá-lo ao final, sem apagar conversas do usuário. Carregar uma conversa local cuja `canvasData.content` contenha:
+Start `npm run dev -- --host 127.0.0.1` and open the application in the browser. Use an isolated test session; if that is not possible, save the previous value of `espaco_branco_chats_v2` and restore it at the end, without deleting the user's conversations. Load a local conversation whose `canvasData.content` contains:
 
 ```md
-Texto preservado no Editor.
+Text preserved in the Editor.
 
 | Metric | Q1 | Q2 | Q3 | Q4 |
 | --- | ---: | ---: | ---: | ---: |
@@ -240,20 +240,20 @@ Texto preservado no Editor.
 | Gross profit | 81000 | 99000 | 108000 | 120000 |
 ```
 
-Abrir o Canvas pela ação existente da mensagem. Expected: colunas A–E visíveis, linhas numeradas, células vazias e linhas de grade além dos dados, zoom/busca funcionais, aba da planilha visível, nenhum limite de 740 px e nenhuma barra de rolagem do documento externo.
+Open the Canvas through the message's existing action. Expected: columns A–E visible, numbered rows, empty cells and gridlines beyond the data, zoom/search working, the spreadsheet tab visible, no 740 px limit and no external document scrollbar.
 
-- [ ] **Step 9: Verificar preservação e responsividade**
+- [ ] **Step 9: Check preservation and responsiveness**
 
-1. Alternar para Editor: todo o texto introdutório e o Markdown original devem estar intactos; o padding editorial deve voltar.
-2. Voltar ao Preview: a planilha deve ser recriada sem erro e sem acumular URLs de blob após repetir a alternância.
-3. Adicionar uma segunda tabela no Editor: duas abas devem aparecer na ordem correta.
-4. Remover todas as tabelas: o Preview editorial normal deve voltar.
-5. Testar viewport desktop e estreita: a grade deve usar rolagem interna, sem estourar a página nem bloquear Preview/Editor.
-6. Conferir console: nenhum erro de WASM/worker, React ou `URL.revokeObjectURL`.
+1. Switch to Editor: all the introductory text and the original Markdown must be intact; the editorial padding must return.
+2. Return to the Preview: the spreadsheet must be recreated without error and without accumulating blob URLs after repeated switching.
+3. Add a second table in the Editor: two tabs must appear in the correct order.
+4. Remove all the tables: the normal editorial Preview must return.
+5. Test desktop and narrow viewports: the grid must use internal scrolling, without overflowing the page or blocking the Preview/Editor.
+6. Check the console: no WASM/worker, React or `URL.revokeObjectURL` errors.
 
 ---
 
-### Task 3: Verificação final e escopo entregue
+### Task 3: Final verification and delivered scope
 
 **Files:**
 - Review: `src/lib/canvasSpreadsheet.js`
@@ -265,14 +265,14 @@ Abrir o Canvas pela ação existente da mensagem. Expected: colunas A–E visív
 - Review: `package.json`
 
 **Interfaces:**
-- Consumes: toda a implementação das Tasks 1–2.
-- Produces: evidência final de testes, build e comportamento visual; nenhuma nova API.
+- Consumes: the whole implementation of Tasks 1–2.
+- Produces: final evidence of tests, build and visual behavior; no new API.
 
-- [ ] **Step 1: Revisar os arquivos alterados e gerados**
+- [ ] **Step 1: Review the changed and generated files**
 
-Como não há Git no projeto, revisar diretamente os arquivos listados no plano e confirmar que `DataTableBlockView`, chat, persistência e exportação Markdown não foram alterados, que nenhuma configuração/chave API foi gravada e que arquivos preexistentes não relacionados não foram sobrescritos pelo CLI.
+As the project has no Git, review the files listed in the plan directly and confirm that `DataTableBlockView`, the chat, persistence and Markdown export were not changed, that no configuration or API key was written, and that unrelated pre-existing files were not overwritten by the CLI.
 
-- [ ] **Step 2: Executar a verificação completa**
+- [ ] **Step 2: Run the full verification**
 
 Run:
 
@@ -282,8 +282,8 @@ npm run build
 npm ls xlsx @extend-ai/react-xlsx
 ```
 
-Expected: testes e build PASS; SheetJS `0.20.3`; viewer oficial instalado uma única vez na árvore.
+Expected: tests and build PASS; SheetJS `0.20.3`; the official viewer installed once in the tree.
 
-- [ ] **Step 3: Registrar o resultado**
+- [ ] **Step 3: Record the result**
 
-Informar arquivos alterados, comportamento verificado no navegador, eventual fallback do registry e qualquer limitação restante. Não declarar conclusão sem as saídas reais dos comandos e da inspeção visual.
+Report the changed files, the behavior verified in the browser, any registry fallback and any remaining limitation. Do not declare completion without the real command output and the visual inspection.

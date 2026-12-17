@@ -101,9 +101,9 @@ export const SettingsView = memo(function SettingsView({
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-5 py-8 sm:px-8 md:flex-row">
         <aside className="w-full shrink-0 md:w-64">
           <div className="mb-4 px-2">
-            <h1 className="text-lg font-semibold tracking-tight text-neutral-900">Configurações</h1>
+            <h1 className="text-lg font-semibold tracking-tight text-neutral-900">{t("settings.title")}</h1>
             <p className="mt-0.5 text-xs text-neutral-500">
-              Agentes, Skills, MCP e preferências do espaço.
+              {t("settings.subtitle")}
             </p>
           </div>
 
@@ -120,7 +120,7 @@ export const SettingsView = memo(function SettingsView({
             >
               <span className="flex items-center gap-2">
                 <Bot className="size-3.5" />
-                <span>Agentes & Skills</span>
+                <span>{t("settings.tab.agents")}</span>
               </span>
               <span
                 className={cn(
@@ -146,7 +146,7 @@ export const SettingsView = memo(function SettingsView({
             >
               <span className="flex items-center gap-2">
                 <Plug className="size-3.5" />
-                <span>Servidores MCP</span>
+                <span>{t("settings.tab.mcp")}</span>
               </span>
               <span
                 className={cn(
@@ -171,7 +171,7 @@ export const SettingsView = memo(function SettingsView({
               )}
             >
               <Layers className="size-3.5" />
-              <span>Modelos e roteadores</span>
+              <span>{t("settings.tab.models")}</span>
             </button>
 
             <button
@@ -185,7 +185,7 @@ export const SettingsView = memo(function SettingsView({
               )}
             >
               <PenLine className="size-3.5" />
-              <span>Instruções</span>
+              <span>{t("settings.tab.instructions")}</span>
             </button>
 
             <button
@@ -199,7 +199,7 @@ export const SettingsView = memo(function SettingsView({
               )}
             >
               <Settings className="size-3.5" />
-              <span>Geral e Armazenamento</span>
+              <span>{t("settings.tab.general")}</span>
             </button>
 
             <button
@@ -214,7 +214,7 @@ export const SettingsView = memo(function SettingsView({
             >
               <span className="flex items-center gap-2">
                 <ScrollText className="size-3.5" />
-                <span>Logs</span>
+                <span>{t("settings.tab.logs")}</span>
               </span>
             </button>
           </nav>
@@ -227,14 +227,13 @@ export const SettingsView = memo(function SettingsView({
                 <div>
                   <div className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
                     <Layers className="size-3" />
-                    <span>Padrão .agents/ (Google AI Studio)</span>
+                    <span>{t("settings.agents.badge")}</span>
                   </div>
                   <h2 className="mt-2 text-xl font-semibold tracking-tight text-neutral-900">
-                    Agentes & Skills Modulares
+                    {t("settings.agents.title")}
                   </h2>
                   <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-500">
-                    Defina as regras permanentes do projeto em <strong>AGENTS.md</strong> e ative{" "}
-                    <strong>SKILL.md</strong> carregadas sob demanda conforme a intenção detectada.
+                    {t("settings.agents.desc1")}<strong>AGENTS.md</strong>{t("settings.agents.desc2")}{" "}<strong>SKILL.md</strong>{t("settings.agents.desc3")}
                   </p>
                 </div>
 
@@ -244,7 +243,7 @@ export const SettingsView = memo(function SettingsView({
                   className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90"
                 >
                   <Download className="size-3.5" />
-                  <span>Exportar AGENTS.md</span>
+                  <span>{t("settings.agents.export")}</span>
                 </button>
               </div>
 
@@ -253,7 +252,7 @@ export const SettingsView = memo(function SettingsView({
                   <div className="flex items-center gap-2">
                     <BookOpen className="size-4 text-neutral-800" />
                     <span className="text-sm font-semibold text-neutral-900">
-                      AGENTS.md (Instruções Globais do Workspace)
+                      {t("settings.agents.globalTitle")}
                     </span>
                   </div>
                   <button
@@ -261,7 +260,7 @@ export const SettingsView = memo(function SettingsView({
                     onClick={onResetAgentsMd}
                     className="cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
                   >
-                    Restaurar padrão
+                    {t("settings.agents.reset")}
                   </button>
                 </div>
                 <textarea
@@ -274,7 +273,7 @@ export const SettingsView = memo(function SettingsView({
 
               <div className="space-y-3">
                 <span className="block text-xs font-semibold text-neutral-800">
-                  Habilidades Modulares (.agents/skills/&lt;skill&gt;/SKILL.md)
+                  {t("settings.agents.skillsTitle")}
                 </span>
 
                 {AGENT_SKILLS.map((skill) => {
@@ -301,7 +300,7 @@ export const SettingsView = memo(function SettingsView({
                             onClick={() => setExpandedSkillId(isExpanded ? null : skill.id)}
                             className="mt-2 inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-900"
                           >
-                            <span>{isExpanded ? "Ocultar SKILL.md" : "Ver conteúdo SKILL.md"}</span>
+                            <span>{isExpanded ? t("settings.agents.hideSkill") : t("settings.agents.showSkill")}</span>
                             <ChevronDown
                               className={cn(
                                 "size-3 transition-transform",
@@ -343,11 +342,10 @@ export const SettingsView = memo(function SettingsView({
               <div className="flex items-center justify-between gap-4 rounded-2xl border border-neutral-200/90 bg-white p-4">
                 <div>
                   <div className="text-sm font-semibold text-neutral-900">
-                    Governança Human-in-the-Loop (Aprovação de Escrita)
+                    {t("settings.hitl.title")}
                   </div>
                   <p className="mt-0.5 text-xs text-neutral-500">
-                    Quando ativo, ferramentas que criam rascunhos no Gmail ou eventos na Agenda
-                    pedem confirmação antes de executar.
+                    {t("settings.hitl.desc")}
                   </p>
                 </div>
                 <button
@@ -380,15 +378,13 @@ export const SettingsView = memo(function SettingsView({
               <div className="border-b border-neutral-100 pb-5">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
                   <Plug className="size-3" />
-                  <span>Model Context Protocol (MCP)</span>
+                  <span>{t("settings.mcp.badge")}</span>
                 </div>
                 <h2 className="mt-2 text-xl font-semibold tracking-tight text-neutral-900">
-                  Servidores MCP (Gemini Docs & Google Workspace)
+                  {t("settings.mcp.title")}
                 </h2>
                 <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-500">
-                  O <strong>Gemini Docs MCP</strong> mantém os agentes atualizados com a
-                  documentação oficial do Google AI Studio. Conecte sua Conta Google abaixo para
-                  habilitar também Drive, Gmail, Agenda, Docs e Planilhas.
+                  {t("settings.mcp.desc1")}<strong>Gemini Docs MCP</strong>{t("settings.mcp.desc2")}
                 </p>
               </div>
 
@@ -416,14 +412,14 @@ export const SettingsView = memo(function SettingsView({
                           </span>
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
                             <Check className="size-2.5" />
-                            Conta Google Conectada
+                            {t("settings.google.connected")}
                           </span>
                         </div>
                         <p className="truncate text-xs text-neutral-500">
                           {mcpConfig.googleAccount.email}
                         </p>
                         <p className="mt-0.5 text-[11px] text-neutral-400">
-                          {activeMcpCount} de {GOOGLE_MCP_SERVERS.length} aplicativos autorizados no contexto MCP
+                          {t("settings.google.appsCount", { active: activeMcpCount, total: GOOGLE_MCP_SERVERS.length })}
                         </p>
                       </div>
                     </div>
@@ -434,14 +430,14 @@ export const SettingsView = memo(function SettingsView({
                         onClick={onStartGoogleLogin}
                         className="cursor-pointer rounded-full border border-neutral-200 px-3.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
                       >
-                        Trocar conta
+                        {t("settings.google.switch")}
                       </button>
                       <button
                         type="button"
                         onClick={onDisconnectGoogle}
                         className="cursor-pointer rounded-full border border-red-200 bg-red-50/60 px-3.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-100"
                       >
-                        Desconectar
+                        {t("settings.google.disconnect")}
                       </button>
                     </div>
                   </div>
@@ -449,11 +445,10 @@ export const SettingsView = memo(function SettingsView({
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="space-y-1">
                       <h3 className="text-sm font-semibold text-neutral-900">
-                        Conectar com sua Conta Google
+                        {t("settings.google.connectTitle")}
                       </h3>
                       <p className="max-w-xl text-xs text-neutral-500">
-                        Faça login com sua conta Google para vincular o Google Workspace MCP ao seu
-                        perfil e liberar o acesso aos aplicativos selecionados abaixo.
+                        {t("settings.google.connectDesc")}
                       </p>
                     </div>
 
@@ -468,7 +463,7 @@ export const SettingsView = memo(function SettingsView({
                       ) : (
                         <GoogleLogoIcon />
                       )}
-                      <span>Entrar com Google</span>
+                      <span>{t("settings.google.signIn")}</span>
                     </button>
                   </div>
                 )}
@@ -477,11 +472,11 @@ export const SettingsView = memo(function SettingsView({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-neutral-800">
-                    Servidores MCP Disponíveis
+                    {t("settings.google.available")}
                   </span>
                   {!mcpConfig.googleAccount?.email && (
                     <span className="text-[11px] text-amber-700">
-                      Conecte sua Conta Google acima para ativar os apps do Workspace
+                      {t("settings.google.connectFirst")}
                     </span>
                   )}
                 </div>
@@ -530,11 +525,11 @@ export const SettingsView = memo(function SettingsView({
                             >
                               {enabled
                                 ? srv.requiresGoogleLogin
-                                  ? "Autorizado"
-                                  : "Ativo"
+                                  ? t("settings.status.authorized")
+                                  : t("settings.status.active")
                                 : isAccountReady
-                                ? "Desativado"
-                                : "Aguardando login"}
+                                ? t("settings.status.off")
+                                : t("settings.status.waiting")}
                             </span>
                           </div>
                           <p className="mt-1 text-xs text-neutral-500">{srv.description}</p>
@@ -582,11 +577,10 @@ export const SettingsView = memo(function SettingsView({
               <div className="space-y-3 rounded-2xl border border-neutral-200/90 bg-white p-5">
                 <div>
                   <h3 className="text-sm font-semibold text-neutral-900">
-                    Credencial OAuth 2.0 do Google Cloud (Opcional)
+                    {t("settings.google.oauthTitle")}
                   </h3>
                   <p className="mt-0.5 text-xs text-neutral-500">
-                    Informe seu Google OAuth 2.0 Client ID para abrir o pop-up oficial de
-                    consentimento do Google e consultar suas APIs reais do Drive, Gmail e Agenda.
+                    {t("settings.google.oauthDesc")}
                   </p>
                 </div>
 
@@ -606,7 +600,7 @@ export const SettingsView = memo(function SettingsView({
 
                   <div>
                     <label className="mb-1 block text-[11px] font-medium text-neutral-600">
-                      Gateway MCP Remoto (Opcional)
+                      {t("settings.google.gateway")}
                     </label>
                     <input
                       type="url"
@@ -628,7 +622,7 @@ export const SettingsView = memo(function SettingsView({
                   Geral e Armazenamento
                 </h2>
                 <p className="mt-1 text-xs text-neutral-500">
-                  Gerencie as conversas salvas localmente no navegador.
+                  {t("settings.general.desc")}
                 </p>
               </div>
 
@@ -651,10 +645,10 @@ export const SettingsView = memo(function SettingsView({
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200/90 bg-neutral-50/50 p-4">
                 <div>
                   <div className="text-sm font-medium text-neutral-900">
-                    Conversas armazenadas localmente
+                    {t("settings.general.storedTitle")}
                   </div>
                   <p className="mt-0.5 text-xs text-neutral-500">
-                    {chatsCount} conversa(s) ativa(s) ou arquivada(s) neste dispositivo.
+                    {t("settings.general.count", { count: chatsCount })}
                   </p>
                 </div>
                 <button
@@ -662,7 +656,7 @@ export const SettingsView = memo(function SettingsView({
                   onClick={onSaveContextNow}
                   className="cursor-pointer rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
                 >
-                  Salvar contexto agora
+                  {t("settings.general.saveNow")}
                 </button>
               </div>
             </div>

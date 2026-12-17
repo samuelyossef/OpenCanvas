@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Official OpenRouter catalogs, fetched on demand (no fixed list in the code).
 // Each tab uses the catalog that describes its route. Responses are cached per session (in memory).
 const BASE = "https://openrouter.ai/api/v1";
@@ -106,10 +107,10 @@ function bearerHeaders(apiKey) {
  */
 export async function fetchCatalog(kind, { signal, force = false, apiKey } = {}) {
   const url = CATALOG_URLS[kind];
-  if (!url) throw new Error(`Catálogo desconhecido: ${kind}`);
+  if (!url) throw new Error(t("svc.unknownCatalog", { kind }));
   if (!force && cache.has(kind)) return cache.get(kind).list;
   const res = await fetch(url, { signal, headers: bearerHeaders(apiKey) });
-  if (!res.ok) throw new Error(`Não foi possível carregar o catálogo (${res.status}).`);
+  if (!res.ok) throw new Error(t("svc.catalogLoadFailed", { status: res.status }));
   const json = await res.json();
   const data = asArray(asPlainObject(json).data);
   const list = data.map(normalizeModel).filter((m) => m.id);
@@ -171,15 +172,15 @@ export function formatModelPrice(pricing) {
   const prompt = toMillions(pricing.prompt);
   const completion = toMillions(pricing.completion);
   if (prompt == null && completion == null) {
-    return pricing.prompt != null || pricing.completion != null ? "Preço variável" : null;
+    return pricing.prompt != null || pricing.completion != null ? t("svc.priceVariable") : null;
   }
   const amount = (value) => `US$ ${priceFormatter.format(value)}`;
   if (prompt != null && completion != null && Math.abs(prompt - completion) < 0.005) {
-    return `${amount(prompt)} /1M (entrada e saída)`;
+    return t("svc.priceBoth", { price: amount(prompt) });
   }
   const parts = [];
-  if (prompt != null) parts.push(`Entrada ${amount(prompt)} /1M`);
-  if (completion != null) parts.push(`Saída ${amount(completion)} /1M`);
+  if (prompt != null) parts.push(t("svc.priceInput", { price: amount(prompt) }));
+  if (completion != null) parts.push(t("svc.priceOutput", { price: amount(completion) }));
   return parts.join(" · ");
 }
 

@@ -185,7 +185,7 @@ export const CodeBlockView = memo(function CodeBlockView({ language, code }) {
           ) : (
             <>
               <Copy className="size-3" />
-              <span>Copiar</span>
+              <span>{t("common.copy")}</span>
             </>
           )}
         </button>
@@ -327,7 +327,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({ headers = [
           <button
             type="button"
             onClick={() => handleCopy("csv")}
-            title="Copiar como CSV"
+            title={t("ui.copyCsv")}
             className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900"
           >
             {copiedMode === "csv" ? (
@@ -345,7 +345,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({ headers = [
           <button
             type="button"
             onClick={() => handleCopy("md")}
-            title="Copiar como Markdown"
+            title={t("ui.copyMarkdown")}
             className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900"
           >
             {copiedMode === "md" ? (
@@ -372,8 +372,8 @@ export const DataTableBlockView = memo(function DataTableBlockView({ headers = [
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            title={isModal ? "Fechar visualização expandida" : "Expandir tabela"}
-            aria-label={isModal ? "Fechar visualização expandida" : "Expandir tabela"}
+            title={isModal ? t("ui.closeExpanded") : t("ui.expandTable")}
+            aria-label={isModal ? t("ui.closeExpanded") : t("ui.expandTable")}
             className="grid size-6 cursor-pointer place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900"
           >
             {isModal ? <X className="size-3.5" /> : <Maximize2 className="size-3" />}
@@ -429,7 +429,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({ headers = [
                   colSpan={Math.max(headers.length, 1)}
                   className="px-4 py-6 text-center text-xs text-neutral-400"
                 >
-                  Nenhum registro corresponde ao filtro "{query}".
+                  {t("ui.noMatch", { query })}
                 </td>
               </tr>
             ) : (

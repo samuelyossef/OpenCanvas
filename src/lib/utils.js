@@ -62,6 +62,7 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { OFFICE_FORMATS } from "./fileFormats.js";
+import { t } from "../i18n/index.js";
 
 
 
@@ -197,7 +198,7 @@ export function selectGeminiTextModel(
     return {
       apiModel: "gemini-4-hydrogen",
       fallbackApiModel: "gemini-3-flash-preview",
-      resolvedLabel: "Auto · Pairing Rápido",
+      resolvedLabel: t("model.autoFast"),
       thinkingLevel: "LOW",
     };
   }
@@ -330,7 +331,7 @@ export function extractDocumentTitle(prompt, content) {
   if (cleanPrompt) {
     return cleanPrompt.charAt(0).toUpperCase() + cleanPrompt.slice(1, 56);
   }
-  return "Documento sem título";
+  return t("doc.untitled");
 }
 
 /** Creates the default initial structure of a new conversation and its Canvas state */

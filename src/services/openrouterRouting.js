@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Pure assembly of OpenRouter routing fields. No imports or window access: testable in Node.
 
 export const MAX_FALLBACKS = 3;
@@ -76,7 +77,7 @@ function delay(ms, signal) {
       "abort",
       () => {
         clearTimeout(timer);
-        const abort = new Error("A requisição foi cancelada.");
+        const abort = new Error(t("svc.requestCancelled"));
         abort.name = "AbortError";
         reject(abort);
       },
@@ -109,7 +110,7 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
     const modelId = candidates[i];
     if (isCompatible && !isCompatible(modelId)) continue;
     if (signal?.aborted) {
-      const abort = new Error("A requisição foi cancelada.");
+      const abort = new Error(t("svc.requestCancelled"));
       abort.name = "AbortError";
       throw abort;
     }
@@ -134,7 +135,7 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
     }
   }
   if (lastError) throw lastError;
-  const err = new Error("Nenhum modelo compatível disponível para esta operação.");
+  const err = new Error(t("svc.noCompatibleModelOp"));
   err.code = "NO_COMPATIBLE_MODEL";
   throw err;
 }

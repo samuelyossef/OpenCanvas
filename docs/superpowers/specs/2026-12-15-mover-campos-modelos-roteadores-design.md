@@ -1,33 +1,33 @@
-# Design: mover campos de credenciais para Modelo de texto padrão
+# Design: move credential fields to Default text model
 
-**Data:** 2026-12-15
+**Date:** 2026-12-15
 
-## Objetivo
+## Goal
 
-Mover os campos **Chave da API Gemini** e **OpenRouter (opcional)** do topo global da tela de Configurações para a seção **Modelos e roteadores**, vinculados visualmente a **Modelo de texto padrão**.
+Move the **Gemini API key** and **OpenRouter (optional)** fields from the global top of the Settings screen into the **Models and routers** section, placed visually next to **Default text model**.
 
-## Escopo
+## Scope
 
-- Remover os dois formulários do topo de `SettingsView`.
-- Renderizar os componentes existentes `ApiKeyField` e `OpenRouterField` no painel `ModelsRoutersPanel`.
-- Posicionar os formulários logo abaixo do seletor **Modelo de texto padrão**, antes da seção **Modelo de imagem padrão**.
-- Preservar o comportamento atual: validação, salvamento, mensagens de status, persistência em `localStorage` e estilos visuais.
+- Remove the two forms from the top of `SettingsView`.
+- Render the existing `ApiKeyField` and `OpenRouterField` components in the `ModelsRoutersPanel`.
+- Place the forms just below the **Default text model** selector, before the **Default image model** section.
+- Preserve the current behavior: validation, saving, status messages, `localStorage` persistence and visual styles.
 
-## Abordagens consideradas
+## Approaches considered
 
-1. **Mover os componentes existentes para o painel de modelos** — escolhido por preservar a lógica atual e evitar duplicação.
-2. **Recriar os campos dentro do painel** — rejeitado por duplicar a lógica de credenciais.
-3. **Exibir os campos em modal ou painel separado** — rejeitado porque contrariaria o posicionamento solicitado.
+1. **Move the existing components into the models panel** — chosen because it keeps the current logic and avoids duplication.
+2. **Recreate the fields inside the panel** — rejected because it duplicates the credential logic.
+3. **Show the fields in a modal or separate panel** — rejected because it would go against the requested placement.
 
-## Fora do escopo
+## Out of scope
 
-- Alterar os serviços de API, o armazenamento das chaves ou o comportamento de seleção de modelos.
-- Redesenhar os formulários ou modificar a página de Configurações além da remoção dos campos do topo.
-- Alterar as seções **Modelo de imagem padrão** e **Decisions API**.
+- Changing the API services, how keys are stored or the model selection behavior.
+- Redesigning the forms or changing the Settings page beyond removing the fields from the top.
+- Changing the **Default image model** and **Decisions API** sections.
 
-## Critérios de aceite
+## Acceptance criteria
 
-- Os campos não aparecem mais no topo global de Configurações.
-- Ao abrir **Modelos e roteadores**, ambos aparecem logo abaixo de **Modelo de texto padrão**.
-- Gemini, OpenRouter e o modelo do OpenRouter continuam funcionando e salvando como antes.
-- A aplicação compila sem erros.
+- The fields no longer appear at the global top of Settings.
+- When **Models and routers** is opened, both appear just below **Default text model**.
+- Gemini, OpenRouter and the OpenRouter model keep working and saving as before.
+- The application builds without errors.

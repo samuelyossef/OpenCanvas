@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Formats accepted as attachments in the composer. No dependencies: used by the interface and the tests.
 
 /** Limit per attached file. Above this, the attachment is rejected with a clear message. */
@@ -61,10 +62,10 @@ export function getAttachmentProblem(file) {
   const name = file?.name || "arquivo";
   if (!isSupportedFile(file)) {
     const ext = getExtension(name);
-    return `Formato não suportado${ext ? ` (.${ext})` : ""}: "${name}". Aceitos: ${SUPPORTED_FORMATS_TEXT}.`;
+    return t("files.unsupported", { ext: ext ? ` (.${ext})` : "", name, formats: SUPPORTED_FORMATS_TEXT });
   }
   if (file.size > MAX_ATTACHMENT_BYTES) {
-    return `"${name}" tem ${formatMegabytes(file.size)}; o limite por arquivo é ${formatMegabytes(MAX_ATTACHMENT_BYTES)}.`;
+    return t("files.tooLarge", { name, size: formatMegabytes(file.size), limit: formatMegabytes(MAX_ATTACHMENT_BYTES) });
   }
   return null;
 }

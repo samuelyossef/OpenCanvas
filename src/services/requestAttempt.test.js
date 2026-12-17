@@ -78,7 +78,7 @@ test("Gemini: falha de rede passa ao reserva e registra o motivo", async () => {
   assert.deepEqual(calls, ["gemini-4-hydrogen", "gemini-3-flash-preview"]);
   assert.equal(out.model, "gemini-3-flash-preview");
   assert.equal(out.response.status, 200);
-  assert.deepEqual(events, [{ modelo: "gemini-4-hydrogen", reserva: "gemini-3-flash-preview", motivo: "falha de rede" }]);
+  assert.deepEqual(events, [{ modelo: "gemini-4-hydrogen", reserva: "gemini-3-flash-preview", motivo: "network failure" }]);
 });
 
 test("Gemini: modelo travado passa ao reserva depois do tempo limite", async () => {
@@ -95,7 +95,7 @@ test("Gemini: modelo travado passa ao reserva depois do tempo limite", async () 
     onFallback: (e) => events.push(e),
   });
   assert.equal(out.model, "gemini-3-flash-preview");
-  assert.equal(events[0].motivo, "tempo esgotado");
+  assert.equal(events[0].motivo, "timed out");
 });
 
 test("Gemini: 503 continua passando ao reserva, como antes", async () => {
