@@ -54,8 +54,8 @@ Without the client ID, the app runs in demo mode: nothing is read or created in 
 Requirements: Node.js 18 or higher.
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/espaco-branco.git
-cd espaco-branco
+git clone https://github.com/samuelyossef/openconvas.git
+cd openconvas
 npm install
 npm run dev
 ```
@@ -69,6 +69,14 @@ npm run build
 npm run preview
 ```
 
+To run the test suite (Node's built-in test runner, no extra setup):
+
+```bash
+npm test
+```
+
+The interface is available in English (default), Portuguese, and Spanish; you can switch the language in the header.
+
 ## Deploy on Vercel
 
 1. Import the repository on Vercel.
@@ -81,24 +89,27 @@ npm run preview
 src/
   App.jsx                 root component and send/edit flows
   main.jsx                entry point
-  config/
-    constants.js          models, editorial rules, quick actions
-    apiKey.js             reading and saving the user's key
-  services/
-    gemini.js             Gemini API calls (Decisions, text, TTS, image)
+  config/                 constants, API key storage, user preferences
+  i18n/                   interface strings (en, pt, es) and the language hook
+  services/               Gemini and OpenRouter clients, quotas, routing, column fill
   mcp/
     googleMcp.js          MCP tools for Google Workspace
-  lib/
-    utils.js              formatting, files, model routing, tables
-    notifications.jsx     toasts and synthesized audio
-  components/             composer, messages, Canvas, settings
+  lib/                    parsers, file extraction, Canvas helpers, notifications
+  components/             composer, messages, Canvas views, settings, UI primitives
 ```
+
+Tests live next to the code as `*.test.js` and run with `npm test`.
 
 ## Security
 
 - API keys are not kept in the code. The `.env.example` file exists only as a reference, with no values.
 - Calls use the `x-goog-api-key` header, not `?key=` in the URL, so the key does not show up in access logs.
 - Write actions in Google Workspace (creating an email draft, creating an event) require confirmation, unless you enable automatic approval in Settings.
+- To report a vulnerability, see [SECURITY.md](./SECURITY.md).
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a PR.
 
 ## License
 
