@@ -11,6 +11,9 @@ import { openRouterDecisions } from "../services/openrouter";
  * Panel to fill a new Canvas column (Markdown table) using the OpenRouter Decisions API.
  * Evaluation runs row by row; the Canvas only changes when the user clicks "Apply to Canvas".
  */
+// Linhas avaliadas ao mesmo tempo: rápido sem disparar 429 em série.
+const FILL_CONCURRENCY = 3;
+
 export default function ColumnFillPanel({ content, onApply, onClose }) {
   const table = useMemo(() => findTable(content), [content]);
   const [rule, setRule] = useState("");
@@ -54,22 +57,31 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
 
     const collected = [];
     try {
-      for (let index = 0; index < table.rows.length; index += 1) {
-        const state = `Colunas: ${table.headers.join(", ")}\nLinha: ${table.rows[index].join(" | ")}`;
-        const evaluation = await evaluateCell({
-          state,
-          plan,
-          signal: controller.signal,
-          decide: (args) =>
-            openRouterDecisions({
-              model: prefs.model,
-              fallbacks: prefs.fallbacks || [],
-              ...args,
-            }),
-        });
-        collected.push(evaluation);
-        setProgress({ done: index + 1, total: table.rows.length });
-      }
+      // Rows run in small parallel groups; results keep the row order.
+      const ordered = new Array(table.rows.length);
+      let nextIndex = 0;
+      const worker = async () => {
+        while (nextIndex < table.rows.length) {
+          const index = nextIndex;
+          nextIndex += 1;
+          const state = `Colunas: ${table.headers.join(", ")}\nLinha: ${table.rows[index].join(" | ")}`;
+          ordered[index] = await evaluateCell({
+            state,
+            plan,
+            signal: controller.signal,
+            decide: (args) =>
+              openRouterDecisions({
+                model: prefs.model,
+                fallbacks: prefs.fallbacks || [],
+                ...args,
+              }),
+          });
+          setProgress((p) => ({ done: p.done + 1, total: table.rows.length }));
+        }
+      };
+      const groupSize = Math.min(FILL_CONCURRENCY, table.rows.length);
+      await Promise.all(Array.from({ length: groupSize }, worker));
+      collected.push(...ordered);
       setResults(collected);
       setStatus("done");
       const confirmadas = collected.filter((c) => c.verdict === "confiável").length;
