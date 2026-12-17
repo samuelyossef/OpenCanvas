@@ -24,7 +24,6 @@ import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, p
 import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
-import { ocrAttachment } from "./ocr/ocrAttachments.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
@@ -383,6 +382,7 @@ async function callGeminiTextAPIImpl({
       });
       if (getOcrEnabled()) {
         // OCR local: o texto das imagens e das páginas escaneadas vai junto, com a fonte de cada trecho.
+        const { ocrAttachment } = await import("./ocr/ocrAttachments.js");
         const ocr = await ocrAttachment(f, desc.category);
         if (ocr.error) {
           userParts.push({ text: `[OCR local não foi possível para "${f.name}": ${ocr.error}]` });
