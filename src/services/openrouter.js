@@ -283,7 +283,40 @@ function logFallbackAttempt(category, { modelId, status, nextCandidate }) {
   });
 }
 
+/**
+ * PDFs go to the chat as text: most free models in the queue do not accept files, so the
+ * payload would find no compatible model. The text is read here, in the browser.
+ */
+export async function pdfPartsToText(payload) {
+  const hasPdf = (payload.contents || []).some((c) =>
+    (c.parts || []).some((p) => String(p.inlineData?.mimeType || "").toLowerCase() === "application/pdf")
+  );
+  if (!hasPdf) return payload;
+  const { extractPdfText } = await import("../lib/pdfText.js");
+  const contents = await Promise.all(
+    payload.contents.map(async (content) => ({
+      ...content,
+      parts: await Promise.all(
+        (content.parts || []).map(async (part) => {
+          if (String(part.inlineData?.mimeType || "").toLowerCase() !== "application/pdf") return part;
+          const name = part.inlineData?.displayName || "anexo.pdf";
+          try {
+            const text = await extractPdfText(part.inlineData.data);
+            if (!text) return { text: `[PDF "${name}" sem texto extraível]` };
+            return { text: `[Conteúdo do PDF "${name}"]\n${text}` };
+          } catch (err) {
+            logEvent({ level: "warn", category: "anexo", message: `Não consegui ler o PDF "${name}"`, details: { erro: err?.message } });
+            return { text: `[PDF "${name}" não pôde ser lido: ${err?.message || "erro desconhecido"}]` };
+          }
+        })
+      ),
+    }))
+  );
+  return { ...payload, contents };
+}
+
 export async function openRouterGenerate(payload, model, signal, opts = {}) {
+  payload = await pdfPartsToText(payload);
   const modelIds = await resolveCompatibleModels(payload, model, opts, signal);
   // One request per model, in list order: without `models`, so there is no double attempt
   // (the provider does not repeat the fallbacks the app already tries).
