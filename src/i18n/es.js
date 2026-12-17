@@ -56,7 +56,7 @@ export default {
   "app.canvasNoChange": "El modelo no devolvió el documento, así que el Canvas no cambió.",
   "app.canvasTurnFailed": "El documento no cambió: {message}",
   "app.welcomeTitle": "Simplicidad en blanco.",
-  "app.welcomeBody": "Una pantalla limpia, silenciosa y libre de distracciones. Lista para recibir tus ideas, textos o proyectos.",
+  "app.welcomeBody": "Un espacio en blanco para tus ideas, textos o proyectos. Escribe algo o pide al asistente que empiece.",
   "prompt.essay": "Escribe un ensayo corto sobre el minimalismo digital…",
   "prompt.summary": "Resume un artículo a partir de un enlace o PDF…",
   "prompt.photo": "Genera una fotografía editorial minimalista…",
