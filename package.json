@@ -5,11 +5,22 @@
   "description": "espaço.branco: editorial and conversational workspace with Gemini (BYOK).",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/samuelyossef/openconvas.git"
+  },
+  "bugs": {
+    "url": "https://github.com/samuelyossef/openconvas/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test \"src/**/*.test.js\""
+    "test": "node --test \"src/**/*.test.js\"",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -25,8 +36,13 @@
     "xlsx": "file:vendor/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/vite": "^4.0.0",
     "@vitejs/plugin-react": "^4.3.3",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^15.15.0",
     "tailwindcss": "^4.0.0",
     "tw-animate-css": "^1.5.0",
     "vite": "^6.4.6"

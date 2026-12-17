@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import React, { useMemo, useState } from "react";
 import { findVersion, restoreFromVersion, versionsForStorage } from "../lib/canvasVersions";
 import { diffLines, summarizeDiff } from "../lib/textDiff";
