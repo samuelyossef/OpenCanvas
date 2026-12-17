@@ -134,6 +134,21 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 </div>
               )}
               <p className="whitespace-pre-line">{message.text}</p>
+              {message.attachments?.some((att) => att.ocrSources) && (
+                <div className="mt-2 border-t border-neutral-200/80 pt-2 text-[11px] text-neutral-500">
+                  <p className="font-semibold text-neutral-600">{t("ocr.sourcesTitle")}</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {message.attachments
+                      .flatMap((att) => att.ocrSources || [])
+                      .map((src, idx) => (
+                        <li key={idx}>
+                          {src.label}
+                          {src.confidence != null && ` · ${Math.round(src.confidence * 100)}%`}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
               {message.attachments?.filter((att) => att.table).map((att, idx) => (
                 <AttachmentTablePreview key={`${att.name}-${idx}`} attachment={att} />
               ))}

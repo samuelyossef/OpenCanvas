@@ -1,30 +1,57 @@
 // Runs the local OCR on attachments and returns the text block with its sources.
 // Images are always read. PDFs are read only on pages without a text layer (scanned pages).
+// Results are cached per File, so the OCR starts when the file is attached and the send reuses it.
 // Never throws: a failure comes back as { error }, so the send goes on without the OCR text.
 import { fileToBase64 } from "../../lib/utils.js";
-import { OCR_MAX_PAGES, buildOcrBlock, ocrSourcesSummary, pageNeedsOcr } from "../../lib/ocrText.js";
+import { OCR_MAX_PAGES, buildOcrBlock, ocrSourceList, pageNeedsOcr } from "../../lib/ocrText.js";
 import { t } from "../../i18n/index.js";
 
 const NONE = { block: "", sources: [] };
 
+// File -> Promise of the result (in progress or done). Failures are removed, so a retry can work.
+const pending = new WeakMap();
+// File -> the finished result, for the chat message to read synchronously.
+const finished = new WeakMap();
+
 /**
- * For the Gemini path: the attachment is a File from the composer.
- * @returns {Promise<{ block: string, sources: string[] } | { error: string }>}
+ * For the Gemini path and for attaching: the attachment is a File from the composer.
+ * @returns {Promise<{ block: string, sources: { label: string, confidence: number | null }[] } | { error: string }>}
  *   block is "" when there is no text to recognize (a PDF with a full text layer, for example).
  */
-export async function ocrAttachment(file, category) {
-  try {
-    if (category === "image") return await announce(await ocrImage(file, file.name));
-    if (category === "pdf") return await announce(await ocrPdf(await fileToBase64(file), file.name));
-    return NONE;
-  } catch (err) {
-    return { error: err?.message || "erro desconhecido" };
+export function ocrAttachment(file, category) {
+  if (!pending.has(file)) {
+    const run = (async () => {
+      if (category === "image") return await announce(await ocrImage(file, file.name));
+      if (category === "pdf") return await announce(await ocrPdf(await fileToBase64(file), file.name));
+      return NONE;
+    })()
+      .catch((err) => ({ error: err?.message || "erro desconhecido" }))
+      .then((result) => {
+        if (result.error) pending.delete(file);
+        else finished.set(file, result);
+        return result;
+      });
+    pending.set(file, run);
   }
+  return pending.get(file);
+}
+
+/** Starts the OCR of a newly attached file in the background, and tells the person of a failure. */
+export function prefetchOcr(file, category) {
+  ocrAttachment(file, category).then((result) => {
+    if (result.error) reportError(file, result.error);
+  });
+}
+
+/** Sources of a finished OCR, for the chat message. Undefined while the OCR is running or when there is none. */
+export function getOcrSources(file) {
+  const result = finished.get(file);
+  return result?.sources?.length ? result.sources : undefined;
 }
 
 /**
  * For the OpenRouter path: the attachment is already a base64 inline part, as the chat payload has it.
- * Same contract as ocrAttachment.
+ * Not cached per File (the payload has no File object); same contract as ocrAttachment.
  */
 export async function ocrInlinePart(inlineData, fileName) {
   try {
@@ -41,7 +68,7 @@ async function ocrImage(blob, fileName) {
   const { recognizeImage } = await import("./paddleOcr.js");
   const lines = await recognizeImage(blob);
   const results = [{ source: { fileName }, lines }];
-  return { block: buildOcrBlock(results), sources: ocrSourcesSummary(results) };
+  return { block: buildOcrBlock(results), sources: ocrSourceList(results) };
 }
 
 async function ocrPdf(base64, fileName) {
@@ -59,7 +86,7 @@ async function ocrPdf(base64, fileName) {
       const lines = await recognizeImage(blob);
       results.push({ source: { fileName, page: number }, lines });
     }
-    return { block: buildOcrBlock(results), sources: ocrSourcesSummary(results) };
+    return { block: buildOcrBlock(results), sources: ocrSourceList(results) };
   } finally {
     doc.destroy();
   }
@@ -70,9 +97,15 @@ async function announce(result) {
   if (result.sources?.length) {
     // Dynamic: the toast store is a React-side module, kept out of the test suite's imports.
     const { toastStore } = await import("../../lib/notifications.jsx");
-    toastStore.add({ text: t("ocr.sources", { list: result.sources.join(", ") }), tone: "info", duration: 6000 });
+    const list = result.sources.map((s) => s.label).join(", ");
+    toastStore.add({ text: t("ocr.sources", { list }), tone: "info", duration: 6000 });
   }
   return result;
+}
+
+async function reportError(file, message) {
+  const { toastStore } = await import("../../lib/notifications.jsx");
+  toastStore.add({ text: t("ocr.failed", { name: file.name, error: message }), tone: "error", duration: 7000 });
 }
 
 function base64ToBlob(data, mimeType) {

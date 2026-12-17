@@ -368,6 +368,8 @@ export default {
   "svc.priceInput": "Entrada {price} /1M",
   "svc.tried": "Probó {model} ({why}), {next}",
   "svc.noResponse": "(sin respuesta)",
+  "ocr.failed": "El OCR local no pudo leer {name}: {error}",
+  "ocr.sourcesTitle": "Fuentes del OCR local",
   "ocr.title": "OCR local",
   "ocr.help": "Lee el texto de imágenes y de páginas escaneadas de PDF en el propio navegador (PaddleOCR) antes de enviarlo al modelo. Cada fragmento guarda su fuente: archivo, página y confianza. Activado por defecto. El modelo de OCR se descarga en el primer uso.",
   "ocr.toggleLabel": "Usar OCR local",
