@@ -127,33 +127,33 @@ export const InlineFormattedText = memo(function InlineFormattedText({ text }) {
 
   return (
     <>
-      {tokens.map((t, idx) => {
-        if (t.type === "bold") return <strong key={idx} className="font-semibold text-neutral-900">{t.value}</strong>;
-        if (t.type === "italic") return <em key={idx} className="italic text-neutral-700">{t.value}</em>;
-        if (t.type === "code") {
+      {tokens.map((token, idx) => {
+        if (token.type === "bold") return <strong key={idx} className="font-semibold text-neutral-900">{token.value}</strong>;
+        if (token.type === "italic") return <em key={idx} className="italic text-neutral-700">{token.value}</em>;
+        if (token.type === "code") {
           return (
             <code
               key={idx}
               className="rounded-md border border-neutral-200/80 bg-neutral-100 px-1.5 py-0.5 font-mono text-[13px] text-neutral-800"
             >
-              {t.value}
+              {token.value}
             </code>
           );
         }
-        if (t.type === "link") {
+        if (token.type === "link") {
           return (
             <a
               key={idx}
-              href={t.href}
+              href={token.href}
               target="_blank"
               rel="noreferrer"
               className="font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-4 transition-colors hover:decoration-neutral-900"
             >
-              {t.label}
+              {token.label}
             </a>
           );
         }
-        return <React.Fragment key={idx}>{t.value}</React.Fragment>;
+        return <React.Fragment key={idx}>{token.value}</React.Fragment>;
       })}
     </>
   );
