@@ -1,5 +1,6 @@
 // OpenRouter como provedor de texto. Recebe o payload no formato Gemini e devolve a resposta
 // in this same format, so chat, Canvas and the MCP loop keep working unchanged.
+import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { getOpenRouterApiKey } from "../config/apiKey.js";
 import { logEvent } from "../lib/activityLog.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
@@ -293,23 +294,41 @@ export async function pdfPartsToText(payload) {
   );
   if (!hasPdf) return payload;
   const { extractPdfText } = await import("../lib/pdfText.js");
+  const { ocrInlinePart } = await import("./ocr/ocrAttachments.js");
   const contents = await Promise.all(
     payload.contents.map(async (content) => ({
       ...content,
-      parts: await Promise.all(
-        (content.parts || []).map(async (part) => {
-          if (String(part.inlineData?.mimeType || "").toLowerCase() !== "application/pdf") return part;
-          const name = part.inlineData?.displayName || "anexo.pdf";
-          try {
-            const text = await extractPdfText(part.inlineData.data);
-            if (!text) return { text: `[PDF "${name}" sem texto extraível]` };
-            return { text: `[Conteúdo do PDF "${name}"]\n${text}` };
-          } catch (err) {
-            logEvent({ level: "warn", category: "anexo", message: `Não consegui ler o PDF "${name}"`, details: { erro: err?.message } });
-            return { text: `[PDF "${name}" não pôde ser lido: ${err?.message || "erro desconhecido"}]` };
-          }
-        })
-      ),
+      parts: (
+        await Promise.all(
+          (content.parts || []).map(async (part) => {
+            if (String(part.inlineData?.mimeType || "").toLowerCase() !== "application/pdf") return [part];
+            const name = part.inlineData?.displayName || "anexo.pdf";
+            let text = "";
+            let readError = null;
+            try {
+              text = await extractPdfText(part.inlineData.data);
+            } catch (err) {
+              readError = err;
+              logEvent({ level: "warn", category: "anexo", message: `Não consegui ler o PDF "${name}"`, details: { erro: err?.message } });
+            }
+            // OCR local: páginas escaneadas (sem camada de texto) são lidas aqui, com a fonte de cada trecho.
+            const ocr = getOcrEnabled()
+              ? await ocrInlinePart(part.inlineData, name)
+              : { block: "", sources: [] };
+            const out = [];
+            if (readError) {
+              if (!ocr.block) out.push({ text: `[PDF "${name}" não pôde ser lido: ${readError?.message || "erro desconhecido"}]` });
+            } else if (text) {
+              out.push({ text: `[Conteúdo do PDF "${name}"]\n${text}` });
+            } else if (!ocr.block) {
+              out.push({ text: `[PDF "${name}" sem texto extraível]` });
+            }
+            if (ocr.block) out.push({ text: ocr.block });
+            else if (ocr.error) out.push({ text: `[OCR local não foi possível para "${name}": ${ocr.error}]` });
+            return out;
+          })
+        )
+      ).flat(),
     }))
   );
   return { ...payload, contents };

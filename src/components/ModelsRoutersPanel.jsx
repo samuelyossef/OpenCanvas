@@ -15,6 +15,7 @@ import {
   setDefaultImageModel,
   setDecisionsEnabled,
 } from "../config/modelPrefs";
+import { getOcrEnabled, setOcrEnabled } from "../config/ocrPrefs";
 
 const SELECT_CLASS =
   "w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-400";
@@ -40,6 +41,7 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
   const [chatModel, setChatModel] = useState(getDefaultChatModel());
   const [imageModel, setImageModel] = useState(getDefaultImageModel());
   const [decisions, setDecisions] = useState(isDecisionsEnabled());
+  const [ocr, setOcr] = useState(getOcrEnabled);
   // Keys live in localStorage; this counter tells the OpenRouter catalog to reload on save.
   const [keyVersion, setKeyVersion] = useState(0);
   const refreshKeys = () => setKeyVersion((version) => version + 1);
@@ -197,6 +199,34 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
                 <span
                   className={`inline-block size-4 transform rounded-full bg-white transition-transform ${
                     decisions ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+          </section>
+
+          <section className={CARD}>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-semibold text-neutral-900">{t("ocr.title")}</h3>
+                <p className="mt-1 max-w-xl text-xs leading-relaxed text-neutral-500">{t("ocr.help")}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={ocr}
+                aria-label={t("ocr.toggleLabel")}
+                onClick={() => {
+                  setOcr(!ocr);
+                  setOcrEnabled(!ocr);
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                  ocr ? "bg-neutral-900" : "bg-neutral-300"
+                }`}
+              >
+                <span
+                  className={`inline-block size-4 transform rounded-full bg-white transition-transform ${
+                    ocr ? "translate-x-6" : "translate-x-1"
                   }`}
                 />
               </button>
