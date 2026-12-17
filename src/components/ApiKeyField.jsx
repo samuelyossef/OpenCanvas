@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { useLanguage } from "../i18n/useLanguage.js";
 import React, { useState } from "react";
 import {
   getGeminiApiKey,
@@ -14,19 +16,19 @@ const MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models?page
  * The key is sent only in the header and is never logged to the console or shown on screen.
  */
 async function validateGeminiApiKey(key) {
-  if (!key) return { status: "invalid", message: "Cole uma chave antes de validar." };
+  if (!key) return { status: "invalid", message: t("key.noKey") };
   try {
     const res = await fetch(MODELS_URL, { headers: { "x-goog-api-key": key } });
-    if (res.ok) return { status: "valid", message: "Chave válida. Pode usar o app." };
+    if (res.ok) return { status: "valid", message: t("key.valid") };
     if (res.status === 400 || res.status === 401 || res.status === 403) {
-      return { status: "invalid", message: "Chave inválida ou sem permissão para a API Gemini." };
+      return { status: "invalid", message: t("key.invalid") };
     }
     if (res.status === 429) {
-      return { status: "error", message: "Limite de uso atingido. A chave existe, tente mais tarde." };
+      return { status: "error", message: t("key.rateLimit") };
     }
-    return { status: "error", message: `A API respondeu com erro (HTTP ${res.status}).` };
+    return { status: "error", message: t("key.apiError", { status: res.status }) };
   } catch {
-    return { status: "network", message: "Não foi possível conectar à API. Verifique sua internet." };
+    return { status: "network", message: t("key.network") };
   }
 }
 
@@ -50,12 +52,13 @@ function KeyStatus({ configured }) {
       <span
         className={`size-1.5 rounded-full ${configured ? "bg-emerald-500" : "bg-neutral-400"}`}
       />
-      {configured ? "Configurada" : "Sem chave"}
+      {configured ? t("key.configured") : t("key.none")}
     </span>
   );
 }
 
 export function ApiKeyField({ onSaved }) {
+  useLanguage();
   const [value, setValue] = useState(getGeminiApiKey());
   const [saved, setSaved] = useState(Boolean(getGeminiApiKey()));
   const [checking, setChecking] = useState(false);
@@ -95,8 +98,8 @@ export function ApiKeyField({ onSaved }) {
             setValue(e.target.value);
             setResult(null);
           }}
-          placeholder="Cole sua chave aqui"
-          aria-label="Chave da API Gemini"
+          placeholder={t("key.pastePlaceholder")}
+          aria-label={t("key.gemini")}
           className={`flex-1 ${INPUT}`}
         />
         <div className="flex gap-2">
@@ -106,14 +109,14 @@ export function ApiKeyField({ onSaved }) {
             disabled={checking || !value.trim()}
             className="flex-1 rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-800 hover:bg-neutral-50 disabled:opacity-50"
           >
-            {checking ? "Validando…" : "Validar"}
+            {checking ? t("key.validating") : t("key.validate")}
           </button>
           <button
             type="button"
             onClick={save}
             className="flex-1 rounded-md bg-neutral-900 px-3 py-2 text-sm text-white hover:bg-neutral-800"
           >
-            Salvar
+            {t("key.save")}
           </button>
         </div>
       </div>
@@ -124,8 +127,7 @@ export function ApiKeyField({ onSaved }) {
       )}
       {!saved && !result && (
         <p className="mt-2 text-xs text-amber-700">
-          Sem chave do Gemini, os modelos Gemini não funcionam. Use o OpenRouter, logo abaixo,
-          como alternativa.
+          {t("key.noGeminiWarning")}
         </p>
       )}
     </div>
@@ -133,6 +135,7 @@ export function ApiKeyField({ onSaved }) {
 }
 
 export function OpenRouterField({ onSaved }) {
+  useLanguage();
   const [key, setKey] = useState(getOpenRouterApiKey());
   const [configured, setConfigured] = useState(Boolean(getOpenRouterApiKey()));
   const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -151,21 +154,21 @@ export function OpenRouterField({ onSaved }) {
     apply(
       key,
       key.trim()
-        ? "Salvo. Escolha os modelos de cada função abaixo."
-        : "Sem chave do OpenRouter. O chat e o Canvas usam o Gemini."
+        ? t("key.savedNext")
+        : t("key.noOpenRouterKey")
     );
   };
 
   const clear = () => {
     setKey("");
-    apply("", "Chave removida. O app volta a usar o Gemini.");
+    apply("", t("key.removed"));
   };
 
   return (
     <form onSubmit={save}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-neutral-900">
-          OpenRouter <span className="font-normal text-neutral-400">(opcional)</span>
+          OpenRouter <span className="font-normal text-neutral-400">{t("key.optional")}</span>
         </h3>
         <KeyStatus configured={configured} />
       </div>
@@ -178,8 +181,8 @@ export function OpenRouterField({ onSaved }) {
           type="password"
           autoComplete="off"
           spellCheck={false}
-          aria-label="Chave da API OpenRouter"
-          placeholder="Chave do OpenRouter"
+          aria-label={t("key.openrouterKey")}
+          placeholder={t("key.openrouterPlaceholder")}
           value={key}
           onChange={(e) => setKey(e.target.value)}
           className={`flex-1 ${INPUT}`}
@@ -217,7 +220,7 @@ export function OpenRouterField({ onSaved }) {
                 type="submit"
                 className="flex-1 rounded-md bg-neutral-900 px-3 py-2 text-sm text-white hover:bg-neutral-800"
               >
-                Salvar
+                {t("key.save")}
               </button>
             </>
           )}
@@ -225,7 +228,7 @@ export function OpenRouterField({ onSaved }) {
       </div>
       {confirmingRemove && (
         <p className="mt-2 text-[11px] text-neutral-500">
-          Confirmar apaga a chave só deste navegador e o app volta a usar o Gemini.{" "}
+          {t("key.confirmRemove")}{" "}
           <button
             type="button"
             onClick={() => setConfirmingRemove(false)}
