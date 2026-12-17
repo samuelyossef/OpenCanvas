@@ -73,7 +73,7 @@ import { SettingsView } from "./components/SettingsView";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import {
-  NOT_APPLICABLE_NOTIFICATIONS,
+  notApplicableNotifications,
   NOTIFICATION_CATEGORIES,
   defaultCategoryFor,
   loadNotificationPrefs,
@@ -1909,7 +1909,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                           </ul>
 
                           <p className="mt-3 text-[10.5px] leading-relaxed text-neutral-400">
-                            {t("app.notif.notApplicable")} {NOT_APPLICABLE_NOTIFICATIONS.join("; ")}.
+                            {t("app.notif.notApplicable")} {notApplicableNotifications().join("; ")}.
                           </p>
                         </div>
                       ) : filteredNotifications.length === 0 ? (

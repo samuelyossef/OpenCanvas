@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 // Pure parsers (no React) for tables and charts in the chat.
 // Used by DataElements.jsx and the message renderer. They do not change
 // src/lib/utils.js, which still serves the Canvas spreadsheet flow.
@@ -309,7 +310,7 @@ export function parseJsonToTable(rawText = "") {
   }
 }
 
-export function buildChartConfigFromTable(table, title = "Visualização de Dados") {
+export function buildChartConfigFromTable(table, title = t("data.chartDataView")) {
   if (!table || !table.headers?.length || !table.rows?.length) return null;
   const { headers, rows } = table;
 
@@ -419,7 +420,7 @@ export function parseChartBlock(raw = "") {
 
     return {
       type: CHART_TYPES.includes(parsed.type) ? parsed.type : "bar",
-      title: typeof parsed.title === "string" ? parsed.title.slice(0, 120) : "Gráfico de Dados",
+      title: typeof parsed.title === "string" ? parsed.title.slice(0, 120) : t("data.chartDefaultTitle"),
       xKey,
       series,
       data,

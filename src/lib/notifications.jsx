@@ -63,6 +63,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "./utils";
+import { t } from "../i18n/index.js";
 
 // 3. SISTEMA DE NOTIFICAÇÕES EMPILHADAS & ÁUDIO SINTETIZADO
 // ============================================================================
@@ -256,7 +257,7 @@ export const ToastContainer = memo(function ToastContainer() {
                 <button
                   type="button"
                   onClick={() => toastStore.remove(t.id)}
-                  aria-label="Fechar notificação"
+                  aria-label={t("notif.close")}
                   className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800"
                 >
                   <X className="size-3.5" />
