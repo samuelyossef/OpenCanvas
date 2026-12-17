@@ -83,12 +83,14 @@ export const STORAGE_KEYS = {
 export const SPRING = { type: "spring", stiffness: 440, damping: 34 };
 
 /** Sugestões dinâmicas exibidas no placeholder do AI Composer */
-export const PROMPTS = [
-  "Escreva um ensaio curto sobre minimalismo digital…",
-  "Resuma um artigo a partir de um link ou PDF…",
-  "Gere uma fotografia editorial minimalista…",
-  "Planeje a arquitetura de uma aplicação web…",
+// Translation keys; the composer shows them in the current interface language.
+export const PROMPT_KEYS = [
+  "prompt.essay",
+  "prompt.summary",
+  "prompt.photo",
+  "prompt.architecture",
 ];
+export const PROMPTS = PROMPT_KEYS;
 
 /** Regras editoriais por categoria de conteúdo no estilo Gemini */
 export const GEMINI_CONTENT_RULES = `Você é um assistente editorial inteligente, claro e adaptável em português do Brasil. Identifique automaticamente a categoria do pedido do usuário e siga rigorosamente a regra correspondente:

@@ -1,4 +1,5 @@
 
+import { withLanguage } from "../i18n/index.js";
 import { attachmentMeta, elapsedMs, logEvent, logFailure, nowMark, traced } from "../lib/activityLog.js";
 import React, {
   memo,
@@ -568,7 +569,7 @@ async function callGeminiTextAPIImpl({
   const basePayload = {
     contents,
     systemInstruction: {
-      parts: withUserInstructions(systemParts),
+      parts: withLanguage(withUserInstructions(systemParts)),
     },
     generationConfig: {
       thinkingConfig: {
@@ -829,11 +830,13 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
       },
     ],
     systemInstruction: {
-      parts: withUserInstructions([
-        {
-          text: "Você é um editor sênior. Aplique a transformação solicitada preservando a clareza e retorne estritamente no schema JSON definido.",
-        },
-      ]),
+      parts: withLanguage(
+        withUserInstructions([
+          {
+            text: "Você é um editor sênior. Aplique a transformação solicitada preservando a clareza e retorne estritamente no schema JSON definido.",
+          },
+        ])
+      ),
     },
     generationConfig: {
       responseMimeType: "application/json",

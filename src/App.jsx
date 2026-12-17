@@ -1,4 +1,6 @@
 
+import { t } from "./i18n";
+import { useLanguage } from "./i18n/useLanguage.js";
 import React, {
   memo,
   useCallback,
@@ -106,6 +108,7 @@ import { getFunctionPrefs } from "./config/openrouterPrefs";
 // ============================================================================
 
 export function App() {
+  useLanguage();
   // --------------------------------------------------------------------------
   // Estados Principais de Conversas, Canvas, Configurações e Agentes
   // --------------------------------------------------------------------------
@@ -742,7 +745,7 @@ export function App() {
       }
 
       toast.message({
-        text: "Conversa excluída",
+        text: t("app.chatDeleted"),
         onUndoAction: () => {
           setChats((prev) => {
             const copy = [...prev];
@@ -885,7 +888,7 @@ export function App() {
         setCanvasOpen(true);
       } catch (err) {
         toastStore.add({
-          text: `Não consegui abrir "${choice.workbookName}": ${err.message}.`,
+          text: t("app.canvasOpenFailed", { name: choice.workbookName, message: err.message }),
           tone: "error",
           duration: 6000,
         });
@@ -953,7 +956,7 @@ export function App() {
           downloadWorkbookBytes(xlsx, workbookExportName(canvasData.title), WORKBOOK_MIME_TYPE);
           addNotification("Planilha exportada", "Arquivo .xlsx salvo", "success");
         })
-        .catch((err) => toastStore.add({ text: `Não consegui exportar: ${err.message}.`, tone: "error", duration: 6000 }));
+        .catch((err) => toastStore.add({ text: t("app.exportFailed", { message: err.message }), tone: "error", duration: 6000 }));
       return;
     }
 
@@ -1416,7 +1419,7 @@ export function App() {
               {
                 id: `cmsg-a-${Date.now()}`,
                 role: "assistant",
-                text: "Imagem atualizada no Canvas.",
+                text: t("app.imageUpdatedCanvas"),
                 timestamp: Date.now(),
               },
             ],
@@ -1475,7 +1478,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
             {
               id: `cmsg-a-${Date.now()}`,
               role: "assistant",
-              text: "Documento atualizado no Canvas.",
+              text: t("app.docUpdatedCanvas"),
               timestamp: Date.now(),
             },
           ],
@@ -1624,11 +1627,11 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
               <button
                 type="button"
                 onClick={handleExportDocument}
-                title="Exportar documento ou imagem"
+                title={t("app.exportTitle")}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
               >
                 <Download className="size-3.5" />
-                <span className="hidden sm:inline">Exportar</span>
+                <span className="hidden sm:inline">{t("app.export")}</span>
               </button>
             )}
 
@@ -1657,11 +1660,11 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                 soundEngine.play("tap");
                 setHistoryOpen(true);
               }}
-              title="Histórico de conversas"
+              title={t("app.historyTooltip")}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
             >
               <History className="size-3.5" />
-              <span className="hidden sm:inline">Histórico</span>
+              <span className="hidden sm:inline">{t("app.history")}</span>
             </button>
 
             <button
@@ -1695,7 +1698,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                 setSettingsSection("agents-skills");
                 setSettingsPageOpen((v) => !v);
               }}
-              title="Configurações, Agentes, Skills e MCP"
+              title={t("app.settingsTooltip")}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
                 settingsPageOpen
@@ -1704,7 +1707,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
               )}
             >
               <Settings className="size-3.5" />
-              <span className="hidden sm:inline">Configurações</span>
+              <span className="hidden sm:inline">{t("app.settings")}</span>
               {activeMcpCount > 0 && !settingsPageOpen && (
                 <span className="rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-800">
                   MCP {activeMcpCount}
@@ -1724,8 +1727,8 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     return next;
                   });
                 }}
-                aria-label="Central de notificações"
-                title="Central de notificações"
+                aria-label={t("app.notifCenter")}
+                title={t("app.notifCenter")}
                 className={cn(
                   "relative grid size-8 cursor-pointer place-items-center rounded-full transition-colors",
                   notificationsOpen
@@ -1754,7 +1757,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     >
                       <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-neutral-900">Notificações</span>
+                          <span className="text-xs font-semibold text-neutral-900">{t("app.notifications")}</span>
                           <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
                             {notifications.length}
                           </span>
@@ -1766,7 +1769,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                               <button
                                 type="button"
                                 onClick={handleMarkAllNotificationsRead}
-                                title="Marcar todas como lidas"
+                                title={t("app.markAllRead")}
                                 className="grid size-6 cursor-pointer place-items-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800"
                               >
                                 <CheckCheck className="size-3.5" />
@@ -1774,7 +1777,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                               <button
                                 type="button"
                                 onClick={handleClearNotifications}
-                                title="Limpar notificações"
+                                title={t("app.clearNotifs")}
                                 className="grid size-6 cursor-pointer place-items-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-red-600"
                               >
                                 <Trash2 className="size-3.5" />
@@ -1784,8 +1787,8 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                           <button
                             type="button"
                             onClick={() => setNotificationPrefsOpen((v) => !v)}
-                            title="Preferências de notificação"
-                            aria-label="Preferências de notificação"
+                            title={t("app.notifPrefs")}
+                            aria-label={t("app.notifPrefs")}
                             aria-pressed={notificationPrefsOpen}
                             className={cn(
                               "grid size-6 cursor-pointer place-items-center rounded-full transition-colors",
@@ -1838,18 +1841,18 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
 
                       {notificationPrefsOpen ? (
                         <div className="max-h-80 overflow-y-auto px-4 py-3">
-                          <p className="text-xs font-semibold text-neutral-900">Quais avisos receber</p>
+                          <p className="text-xs font-semibold text-neutral-900">{t("app.notifWhich")}</p>
                           <p className="mt-0.5 text-[11px] leading-relaxed text-neutral-500">
                             “Central” mostra na lista e na tela. “Navegador” usa o aviso do sistema, só quando a aba está em segundo plano.
                           </p>
 
                           <div className="mt-2.5 rounded-2xl bg-neutral-50 px-3 py-2 text-[11px] text-neutral-600">
                             {browserNotifPermission === "unsupported" ? (
-                              <span>Este navegador não tem avisos do sistema.</span>
+                              <span>{t("app.notifNoSystem")}</span>
                             ) : browserNotifPermission === "granted" ? (
-                              <span className="text-emerald-700">Avisos do navegador permitidos.</span>
+                              <span className="text-emerald-700">{t("app.notifAllowed")}</span>
                             ) : browserNotifPermission === "denied" ? (
-                              <span>Bloqueados no navegador. Libere em Configurações do site.</span>
+                              <span>{t("app.notifBlocked")}</span>
                             ) : (
                               <button
                                 type="button"
@@ -2053,11 +2056,10 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     <div className="size-2.5 rounded-full bg-neutral-900" />
                   </div>
                   <h1 className="mb-2.5 text-3xl font-light tracking-tight text-neutral-900 sm:text-5xl">
-                    Simplicidade em branco.
+                    {t("app.welcomeTitle")}
                   </h1>
                   <p className="max-w-md text-sm font-light leading-relaxed text-neutral-500 sm:text-base">
-                    Uma tela limpa, silenciosa e livre de distrações. Pronta para
-                    receber suas ideias, textos ou projetos.
+                    {t("app.welcomeBody")}
                   </p>
                 </div>
 
@@ -2189,7 +2191,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                       ) : (
                         <Wand2 className="size-3.5" />
                       )}
-                      <span className="hidden sm:inline">Ações rápidas</span>
+                      <span className="hidden sm:inline">{t("app.quickActions")}</span>
                     </button>
 
                     <AnimatePresence>
@@ -2234,7 +2236,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     )}
                   >
                     <GitCompare className="size-3.5" />
-                    <span className="hidden sm:inline">Comparar</span>
+                    <span className="hidden sm:inline">{t("app.compare")}</span>
                   </button>
                 )}
 
@@ -2354,7 +2356,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                         type="button"
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={() => setCanvasChatOpen(false)}
-                        aria-label="Minimizar chat do Canvas"
+                        aria-label={t("app.minimizeCanvasChat")}
                         className="grid size-7 cursor-pointer place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
                       >
                         <X className="size-4" />
@@ -2449,7 +2451,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                       {isCanvasGenerating && (
                         <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
                           <Loader2 className="size-3 animate-spin text-neutral-600" />
-                          <span>Atualizando documento…</span>
+                          <span>{t("app.updatingDoc")}</span>
                         </div>
                       )}
                       <div ref={canvasChatEndRef} />
@@ -2479,8 +2481,8 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.85 }}
                     transition={{ type: "spring", stiffness: 460, damping: 30 }}
-                    aria-label="Abrir chat do Canvas"
-                    title="Clique para abrir o chat ou segure para arrastar"
+                    aria-label={t("app.openCanvasChat")}
+                    title={t("app.openCanvasChatTitle")}
                     className="pointer-events-auto grid size-14 cursor-grab touch-none place-items-center rounded-full bg-neutral-900 text-white shadow-[0_14px_34px_-8px_rgb(0_0_0/0.38)] transition-transform duration-150 select-none hover:scale-105 active:scale-95 active:cursor-grabbing sm:size-16"
                   >
                     <MessageSquare className="size-6 sm:size-7" />
@@ -2511,7 +2513,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                 className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-neutral-200 bg-white shadow-2xl will-change-transform"
               >
                 <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
-                  <h2 className="text-sm font-semibold text-neutral-900">Histórico de Conversas</h2>
+                  <h2 className="text-sm font-semibold text-neutral-900">{t("app.historyTitle")}</h2>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -2524,7 +2526,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                     <button
                       type="button"
                       onClick={() => setHistoryOpen(false)}
-                      aria-label="Fechar histórico"
+                      aria-label={t("app.closeHistory")}
                       className="grid size-7 cursor-pointer place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
                     >
                       <X className="size-4" />
@@ -2539,7 +2541,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                       type="text"
                       value={historySearch}
                       onChange={(e) => setHistorySearch(e.target.value)}
-                      placeholder="Buscar conversas..."
+                      placeholder={t("app.searchConversations")}
                       className="w-full rounded-full bg-neutral-100 py-1.5 pr-3 pl-8 text-xs text-neutral-800 placeholder-neutral-400 outline-none focus:ring-1 focus:ring-neutral-300"
                     />
                   </div>
@@ -2629,7 +2631,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                                     setEditingChatId(chat.id);
                                     setEditingTitleValue(chat.title);
                                   }}
-                                  title="Editar título"
+                                  title={t("app.editTitle")}
                                   className="grid size-6 cursor-pointer place-items-center rounded-full text-neutral-400 hover:bg-white hover:text-neutral-900"
                                 >
                                   <Edit3 className="size-3" />
@@ -2649,7 +2651,7 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteChat(chat.id)}
-                                  title="Excluir"
+                                  title={t("app.delete")}
                                   className="grid size-6 cursor-pointer place-items-center rounded-full text-neutral-400 hover:bg-white hover:text-red-600"
                                 >
                                   <Trash2 className="size-3" />
