@@ -125,6 +125,22 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
               <SourcesList sources={canvasData.sources} title="Fontes consultadas" />
             </div>
           )}
+
+          {canvasData?.ocrSources?.length > 0 && (
+            <div className="border-t border-neutral-100 pt-4">
+              <p className="mb-1.5 text-[11px] font-medium text-neutral-500">{t("ocr.sourcesTitle")}</p>
+              <ol className="space-y-1 text-[12px] leading-snug text-neutral-600">
+                {canvasData.ocrSources.map((src, i) => (
+                  <li key={`${src.label}-${i}`}>
+                    <span className="text-neutral-400">[{i + 1}]</span> {src.label}
+                    {src.confidence != null && (
+                      <span className="text-neutral-400"> · confiança {Math.round(src.confidence * 100)}%</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </article>
       )}
     </div>

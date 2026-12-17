@@ -1336,6 +1336,8 @@ export function App() {
       try {
         const currentCanvas = latestChatRef.current?.canvasData || {};
         const hasExistingDoc = Boolean((currentCanvas.content || "").trim());
+        // Fontes do OCR local deste envio: o documento do Canvas as mostra abaixo do texto.
+        const turnOcrSources = files.flatMap((f) => getOcrSources(f) || []);
 
         if (options.imageMode || currentCanvas.mode === "image") {
           const imgRes = await callNanoBananaImageAPI({
@@ -1381,7 +1383,7 @@ Conteúdo atual do documento:
 ${currentCanvas.content || ""}
 """
 
-Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no formato {"resposta":"mensagem curta para o chat do Canvas","documento":"texto completo e atualizado do documento em Markdown, ou null"}. Use "documento" somente quando o usuário pedir uma alteração real do documento; nesse caso mantenha a formatação limpa em Markdown. Para perguntas, esclarecimentos, confirmações ou explicações, use "documento": null e escreva a resposta em "resposta". Nunca coloque perguntas ou comentários dentro de "documento". Quando o usuário pedir gráfico ou tabela de dados, inclua um bloco de código com a linguagem "chart" contendo JSON válido no formato {"type":"bar"|"line"|"area"|"pie","title":"...","xKey":"coluna de categorias","series":["coluna numérica"],"data":[{...}]}; nunca use imagem para gráfico.`;
+Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no formato {"resposta":"mensagem curta para o chat do Canvas","documento":"texto completo e atualizado do documento em Markdown, ou null"}. Use "documento" somente quando o usuário pedir uma alteração real do documento; nesse caso mantenha a formatação limpa em Markdown. Para perguntas, esclarecimentos, confirmações ou explicações, use "documento": null e escreva a resposta em "resposta". Nunca coloque perguntas ou comentários dentro de "documento". Quando o usuário pedir gráfico ou tabela de dados, inclua um bloco de código com a linguagem "chart" contendo JSON válido no formato {"type":"bar"|"line"|"area"|"pie","title":"...","xKey":"coluna de categorias","series":["coluna numérica"],"data":[{...}]}; nunca use imagem para gráfico. Quando o documento usar texto do bloco "Texto reconhecido por OCR local", cite a fonte no próprio texto, logo após cada trecho usado, no formato [Fonte: "arquivo", página N] (sem página, use [Fonte: "arquivo"]); não invente fontes.`;
 
         const result = await callGeminiTextAPI({
           prompt: promptText,
@@ -1421,6 +1423,12 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                 ? result.sources
                 : /\[\d+\]/.test(nextContent)
                 ? prev.canvasData?.sources || []
+                : [],
+              // Fontes do OCR: as do envio atual, ou as anteriores enquanto o texto ainda citar [Fonte: ...].
+              ocrSources: turnOcrSources.length
+                ? turnOcrSources
+                : /\[Fonte:/.test(nextContent)
+                ? prev.canvasData?.ocrSources || []
                 : [],
             },
             canvasMessages: [
