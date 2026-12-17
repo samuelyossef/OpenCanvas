@@ -586,7 +586,9 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
       const status = err?.status;
       if (status === 401) {
         logEvent({ level: "error", category: "decisions", message: `${modelId} recusou a chave (401)`, details: { modelo: modelId, status } });
-        throw err;
+        const keyError = new Error(t("svc.decisionsKeyRejected"));
+        keyError.status = 401;
+        throw keyError;
       }
       if (isRetryableDecisionStatus(status)) {
         lastError = err;

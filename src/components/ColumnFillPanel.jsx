@@ -72,7 +72,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
       }
       setResults(collected);
       setStatus("done");
-      const confirmadas = collected.filter((c) => c.verdict === "confirmado" || c.verdict === "alta confiança").length;
+      const confirmadas = collected.filter((c) => c.verdict === "confiável").length;
       logEvent({
         category: "preencher",
         message: `${t("fill.done", { n: collected.length })}`,
