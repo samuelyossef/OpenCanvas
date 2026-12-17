@@ -403,4 +403,6 @@ export default {
   "workbook.txAborted": "transacción abortada",
   "doc.untitled": "Documento sin título",
   "model.autoFast": "Auto · Emparejamiento rápido",
+  "logs.onHint": "Activado: los eventos nuevos se guardan en este navegador.",
+  "logs.offHint": "Desactivado: no se guarda nada nuevo.",
 };

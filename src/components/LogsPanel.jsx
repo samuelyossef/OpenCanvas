@@ -158,7 +158,7 @@ export function LogsPanel() {
         <div>
           <div className="text-sm font-medium text-neutral-900">{t("logs.recordEvents")}</div>
           <p className="mt-0.5 text-xs text-neutral-500">
-            {enabled ? "Ligado: novos eventos são guardados neste navegador." : "Desligado: nada novo é guardado."}
+            {enabled ? t("logs.onHint") : t("logs.offHint")}
           </p>
         </div>
         <button
@@ -200,7 +200,7 @@ export function LogsPanel() {
           ))}
         </select>
         <select aria-label="Filtrar por função" value={category} onChange={(e) => setCategory(e.target.value)} className={selectClass}>
-          <option value="all">{CATEGORY_LABELS.all}</option>
+          <option value="all">{categoryLabels().all}</option>
           {LOG_CATEGORIES.map((value) => (
             <option key={value} value={value}>
               {categoryLabels()[value]}
