@@ -26,6 +26,7 @@ import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumen
 import { buildTabularPreview } from "./lib/dataParsers.js";
 import { shouldGenerateImage } from "./lib/intentRouting.js";
 import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
+import { canvasDocumentFromReply } from "./lib/canvasTurn";
 import "./lib/fileExtraction";
 import {
   WORKBOOK_MIME_TYPE,
@@ -1396,20 +1397,24 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
           signal: controller.signal,
         });
 
+        // Resposta vazia ou de falha do modelo não pode apagar o documento atual.
+        const nextContent = canvasDocumentFromReply(result.text);
+        if (!nextContent) throw new Error(t("app.canvasNoChange"));
+
         const nextTitle =
-          currentCanvas.title || extractDocumentTitle(promptText, result.text);
+          currentCanvas.title || extractDocumentTitle(promptText, nextContent);
 
         updateChatById(targetChatId, (prev) => ({
           ...prev,
           canvasData: {
             ...(prev.canvasData || {}),
             title: nextTitle,
-            content: result.text,
+            content: nextContent,
             mode: "text",
             // Mantém as fontes anteriores só enquanto o texto ainda tiver citações [n].
             sources: result.sources?.length
               ? result.sources
-              : /\[\d+\]/.test(result.text)
+              : /\[\d+\]/.test(nextContent)
               ? prev.canvasData?.sources || []
               : [],
           },
@@ -1427,7 +1432,21 @@ Instrução: Aplique as alterações ou criações solicitadas pelo usuário e r
         addNotification("Canvas atualizado", "Documento atualizado pelo chat do Canvas", "success", "canvas", "responses");
       } catch (err) {
         if (err?.name !== "AbortError") {
-          addNotification(t("app.notif.canvasChatErrorTitle"), err?.message || t("app.notif.updateFailed"), "error");
+          const message = err?.message || t("app.notif.updateFailed");
+          // O erro aparece no próprio chat do Canvas, para não parecer que o pedido foi ignorado.
+          updateChatById(targetChatId, (prev) => ({
+            ...prev,
+            canvasMessages: [
+              ...(prev.canvasMessages || []),
+              {
+                id: `cmsg-e-${Date.now()}`,
+                role: "assistant",
+                text: t("app.canvasTurnFailed", { message }),
+                timestamp: Date.now(),
+              },
+            ],
+          }));
+          addNotification(t("app.notif.canvasChatErrorTitle"), message, "error");
         }
       } finally {
         setIsCanvasGenerating(false);
