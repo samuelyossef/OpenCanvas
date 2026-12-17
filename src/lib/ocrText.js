@@ -43,12 +43,15 @@ export function buildOcrBlock(results) {
     })
     .filter(Boolean);
   if (sections.length === 0) return "";
-  return `Texto reconhecido por OCR local (PaddleOCR no navegador). Confira com a imagem quando houver dúvida:\n\n${sections.join("\n\n")}`;
+  return `Texto reconhecido por OCR local (PaddleOCR no navegador). Confira com a imagem quando houver dúvida. Ao usar um trecho na resposta ou no documento, cite a fonte entre colchetes, no formato [Fonte: "arquivo", página N].\n\n${sections.join("\n\n")}`;
 }
 
-/** Sources that produced text, for a short notice to the person. */
-export function ocrSourcesSummary(results) {
+/**
+ * Sources that produced text, for the notices and for the chat message:
+ * [{ label, confidence }] where confidence is 0 to 1, or null when there is no score.
+ */
+export function ocrSourceList(results) {
   return results
     .filter(({ lines }) => lines.some((l) => String(l.text).trim()))
-    .map(({ source }) => formatSourceLabel(source));
+    .map(({ source, lines }) => ({ label: formatSourceLabel(source), confidence: averageScore(lines) }));
 }

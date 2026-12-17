@@ -8,6 +8,8 @@ import { CHAT_MODELS, DICTATION, NANO_BANANA_MODELS, PROMPTS, SPRING } from "../
 import { cn, extractUrlsFromText, formatFileSize, getFileDescriptor } from "../lib/utils";
 import { ACCEPT_ATTRIBUTE, getAttachmentProblem } from "../lib/fileFormats";
 import { extractFileText } from "../lib/fileExtraction";
+import { prefetchOcr } from "../services/ocr/ocrAttachments.js";
+import { getOcrEnabled } from "../config/ocrPrefs";
 import { toastStore } from "../lib/notifications";
 import { getOpenRouterApiKey } from "../config/apiKey";
 import { getFunctionPrefs } from "../config/openrouterPrefs";
@@ -144,6 +146,10 @@ export const AIComposer = memo(function AIComposer({
           toastStore.add({ text: `${file.name}: ${err.message}`, tone: "error", duration: 6000 });
           continue;
         }
+      }
+      if (getOcrEnabled() && (descriptor.category === "image" || descriptor.category === "pdf")) {
+        // OCR local começa já ao anexar: quando a mensagem for enviada, o texto e as fontes já estão prontos.
+        prefetchOcr(file, descriptor.category);
       }
       const url = descriptor.category === "image" ? URL.createObjectURL(file) : undefined;
       if (url) urls.current.add(url);

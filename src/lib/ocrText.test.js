@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OCR_MIN_TEXT_CHARS, averageScore, buildOcrBlock, formatSourceLabel, ocrSourcesSummary, pageNeedsOcr } from "./ocrText.js";
+import { OCR_MIN_TEXT_CHARS, averageScore, buildOcrBlock, formatSourceLabel, ocrSourceList, pageNeedsOcr } from "./ocrText.js";
 
 test("página com pouco texto na camada de texto precisa de OCR", () => {
   assert.equal(pageNeedsOcr(""), true);
@@ -26,13 +26,14 @@ test("bloco traz a fonte e a confiança de cada trecho e ignora fontes sem texto
     { source: { fileName: "a.pdf", page: 2 }, lines: [{ text: "   ", score: 0.5 }] },
   ]);
   assert.match(block, /\[Fonte: "a\.pdf", página 1 · OCR local · confiança média 85%\]\nOlá\nmundo/);
+  assert.match(block, /cite a fonte entre colchetes/);
   assert.doesNotMatch(block, /página 2/);
 });
 
 test("sem texto reconhecido o bloco fica vazio e o resumo de fontes também", () => {
   const results = [{ source: { fileName: "vazio.png" }, lines: [] }];
   assert.equal(buildOcrBlock(results), "");
-  assert.deepEqual(ocrSourcesSummary(results), []);
+  assert.deepEqual(ocrSourceList(results), []);
 });
 
 test("resumo de fontes lista só as que tiveram texto", () => {
@@ -40,5 +41,5 @@ test("resumo de fontes lista só as que tiveram texto", () => {
     { source: { fileName: "a.pdf", page: 3 }, lines: [{ text: "texto", score: 0.9 }] },
     { source: { fileName: "a.pdf", page: 4 }, lines: [] },
   ];
-  assert.deepEqual(ocrSourcesSummary(results), ['"a.pdf", página 3']);
+  assert.deepEqual(ocrSourceList(results), [{ label: '"a.pdf", página 3', confidence: 0.9 }]);
 });
