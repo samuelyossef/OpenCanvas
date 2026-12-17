@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { WORKBOOK_MIME_TYPE, toXlsxBytes, workbookExportName } from "../lib/canvasWorkbook";
