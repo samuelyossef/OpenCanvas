@@ -12,7 +12,7 @@ import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
-import { validateDocumentCitations } from "./lib/citations.js";
+import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadOrBuildDocumentIndex } from "./services/ragIndexStore";
 import { ToolCallsSection } from "./components/ToolCallsSection";
 import { agentStepToEntry, finishResearchSteps } from "./lib/researchSteps";
@@ -1526,10 +1526,12 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
 
         // Conversa vai para o chat do Canvas; só "documento" substitui o texto. Respostas vazias ou não estruturadas não apagam nada.
         const reply = parseCanvasReply(result.text);
-        const sentDocumentPages = files.flatMap((f) => getOcrPages(f) || []).map((p) => p.source);
+        // Páginas do OCR deste envio e dos anteriores do Canvas: uma edição sem anexos novos ainda pode citar arquivos antigos.
+        const turnDocumentPages = files.flatMap((f) => getOcrPages(f) || []).map((p) => p.source);
+        const knownDocumentPages = mergeDocumentPages(currentCanvas.ocrPages, turnDocumentPages);
         const nextContent =
-          reply.document && sentDocumentPages.length
-            ? validateDocumentCitations(reply.document, sentDocumentPages).text
+          reply.document && knownDocumentPages.length
+            ? validateDocumentCitations(reply.document, knownDocumentPages).text
             : reply.document;
         const chatText = reply.chat || t(nextContent ? "app.docUpdatedCanvas" : "app.canvasNoChange");
 
@@ -1556,6 +1558,8 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                 : /\[Fonte:/.test(nextContent)
                 ? prev.canvasData?.ocrSources || []
                 : [],
+              // Páginas conhecidas, para validar as citações de edições seguintes.
+              ocrPages: knownDocumentPages,
             },
             canvasMessages: [
               ...(prev.canvasMessages || []),

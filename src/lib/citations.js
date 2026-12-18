@@ -77,8 +77,26 @@ export function formatSourceLine(source) {
   return source.label;
 }
 
-// [Fonte: "arquivo"], [Fonte: "arquivo", página N] and the same with extra text such as "· OCR local".
-const DOCUMENT_CITATION = /\[Fonte:\s*"([^"]+)"((?:\s*,\s*página\s+(\d+))?)[^\]]*\]/g;
+// [Fonte: "arquivo"], [Fonte: arquivo.pdf, página N], [Fonte: "arquivo", p. N] and the same with extra
+// text such as "· OCR local" or "linhas 4–9". The file name is quoted or bare (no comma, no quote, no bracket).
+const DOCUMENT_CITATION =
+  /\[Fonte:\s*(?:"([^"]+)"|([^,"\]]+))\s*(?:,\s*(?:página|pág\.?|pag\.?|p\.)\s*(\d+))?[^\]]*\]/gi;
+
+/** Joins two lists of { fileName, page } without repeats. Used when an answer may cite earlier attachments. */
+export function mergeDocumentPages(...lists) {
+  const seen = new Set();
+  const merged = [];
+  for (const list of lists) {
+    for (const item of Array.isArray(list) ? list : []) {
+      const page = item?.page == null ? null : Number(item.page);
+      const key = `${item?.fileName ?? ""}|${page}`;
+      if (!item?.fileName || seen.has(key)) continue;
+      seen.add(key);
+      merged.push({ fileName: item.fileName, page });
+    }
+  }
+  return merged;
+}
 
 /**
  * Checks the [Fonte: ...] citations of an answer against the pages that were really sent.
@@ -93,7 +111,8 @@ export function validateDocumentCitations(text, known) {
     pagesByFile.get(fileName).add(page == null ? null : Number(page));
   }
   const invalid = [];
-  const cleaned = String(text ?? "").replace(DOCUMENT_CITATION, (match, fileName, _pagePart, pageDigits) => {
+  const cleaned = String(text ?? "").replace(DOCUMENT_CITATION, (match, quoted, bare, pageDigits) => {
+    const fileName = (quoted ?? bare ?? "").trim();
     const pages = pagesByFile.get(fileName);
     const page = pageDigits ? Number(pageDigits) : null;
     const ok = pages && (page === null ? true : pages.has(page));
