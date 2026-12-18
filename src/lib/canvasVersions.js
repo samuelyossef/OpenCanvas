@@ -76,3 +76,25 @@ export function restoreFromVersion(version) {
   if (String(version.title || "").trim()) patch.title = String(version.title);
   return patch;
 }
+
+/**
+ * Saves the current document as a new version, only when the user asks for it.
+ * Returns { saved, canvasData }: saved is false when there is nothing to save or
+ * the current content equals the most recent saved version.
+ */
+export function saveCanvasVersion(canvasData = {}, options = {}) {
+  const title = String(canvasData?.title ?? "");
+  const content = String(canvasData?.content ?? "");
+  if (!content.trim() && !title.trim()) return { saved: false, canvasData };
+
+  const existing = versionsForStorage(canvasData?.versions);
+  const newest = existing[existing.length - 1];
+  if (newest && newest.content === content && newest.title === title) {
+    return { saved: false, canvasData };
+  }
+
+  return {
+    saved: true,
+    canvasData: { ...canvasData, versions: addVersion(canvasData?.versions, { title, content }, options) },
+  };
+}
