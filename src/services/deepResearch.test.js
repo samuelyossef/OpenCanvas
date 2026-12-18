@@ -1,0 +1,112 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runDeepResearch } from "./deepResearch.js";
+import { createPlan, serializePlan } from "../lib/deepResearchPlan.js";
+
+const finding = (key, text) => ({ key, label: key, text });
+
+function fakeDeps(overrides = {}) {
+  const calls = { planner: 0, worker: 0, synth: 0, coverage: 0, simple: 0 };
+  const deps = {
+    decide: async () => "compare",
+    answerSimple: async () => {
+      calls.simple += 1;
+      return { text: "resposta direta [1]", sources: [] };
+    },
+    planner: async () => {
+      calls.planner += 1;
+      return '{"subquestions": ["sub a", "sub b"]}';
+    },
+    worker: async ({ subquestion }) => {
+      calls.worker += 1;
+      return { findings: [finding(`https://x.com/${subquestion}`, `achado de ${subquestion}`)] };
+    },
+    checkCoverage: async () => {
+      calls.coverage += 1;
+      return [];
+    },
+    synthesize: async ({ findings }) => {
+      calls.synth += 1;
+      const first = findings[0]?.n ?? 1;
+      return `Relatório [${first}] com dado inventado [99].`;
+    },
+    ...overrides,
+  };
+  return { deps, calls };
+}
+
+test("pergunta simples faz uma chamada e não cria plano", async () => {
+  const { deps, calls } = fakeDeps({ decide: async () => "simple" });
+  const result = await runDeepResearch({ question: "Quem é X?", deps });
+  assert.equal(result.mode, "simple");
+  assert.equal(calls.simple, 1);
+  assert.equal(calls.planner, 0);
+  assert.equal(result.plan, null);
+});
+
+test("comparação roda planejador, trabalhadores e síntese, com fontes validadas", async () => {
+  const { deps, calls } = fakeDeps();
+  const events = [];
+  const result = await runDeepResearch({ question: "A vs B", deps, onEvent: (e) => events.push(e.type) });
+  assert.equal(calls.planner, 1);
+  assert.equal(calls.worker, 2);
+  assert.equal(calls.synth, 1);
+  assert.equal(result.text, "Relatório [1] com dado inventado.");
+  assert.deepEqual(result.invalid, [99]);
+  assert.equal(result.sources.length, 1);
+  assert.ok(events.includes("plan") && events.includes("synthesis"));
+});
+
+test("falha de um trabalhador não derruba o relatório e é refeita uma vez na rodada extra", async () => {
+  let n = 0;
+  const { deps, calls } = fakeDeps({
+    worker: async ({ subquestion }) => {
+      n += 1;
+      calls.worker += 1;
+      if (n === 1) throw new Error("rede caiu");
+      return { findings: [finding(`k${n}`, subquestion)] };
+    },
+  });
+  const result = await runDeepResearch({ question: "A vs B", deps });
+  // Primeira tentativa falhou; a rodada extra refaz essa subpergunta e ela passa.
+  assert.equal(calls.worker, 3);
+  assert.deepEqual(result.plan.subquestions.map((q) => q.status), ["done", "done"]);
+  assert.ok(result.text.length > 0);
+});
+
+test("cancelar durante os trabalhadores lança AbortError", async () => {
+  const controller = new AbortController();
+  const { deps } = fakeDeps({
+    worker: async () => {
+      controller.abort();
+      return { findings: [] };
+    },
+  });
+  await assert.rejects(runDeepResearch({ question: "A vs B", deps, signal: controller.signal }), { name: "AbortError" });
+});
+
+test("modo amplo pede aprovação e para se o usuário recusar", async () => {
+  const { deps, calls } = fakeDeps({ decide: async () => "broad" });
+  const result = await runDeepResearch({ question: "amplo", deps, approve: async () => false });
+  assert.equal(result.cancelled, true);
+  assert.equal(calls.worker, 0);
+  assert.equal(calls.synth, 0);
+});
+
+test("retomada roda só as subperguntas pendentes", async () => {
+  const saved = createPlan({ question: "A vs B", mode: "compare", subquestions: ["sub a", "sub b"] });
+  saved.subquestions[0] = { ...saved.subquestions[0], status: "done", findings: [finding("k1", "antigo")] };
+  saved.usage = { generative: 2, extraRoundUsed: false };
+  const { deps, calls } = fakeDeps();
+  const result = await runDeepResearch({ question: "A vs B", deps, resume: serializePlan(saved) });
+  assert.equal(calls.planner, 0);
+  assert.equal(calls.worker, 1);
+  assert.equal(result.plan.subquestions.every((q) => q.status === "done"), true);
+});
+
+test("o router que falha cai no modo simples", async () => {
+  const { deps, calls } = fakeDeps({ decide: async () => { throw new Error("401"); } });
+  const result = await runDeepResearch({ question: "x", deps });
+  assert.equal(result.mode, "simple");
+  assert.equal(calls.simple, 1);
+});

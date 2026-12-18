@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "status": "rascunho para revisão do Sam; perguntas genéricas, sem dados privados",
+  "rubric": ["precisão factual", "precisão das citações", "completude", "qualidade das fontes", "uso de chamadas dentro do teto"],
+  "questions": [
+    { "id": "s1", "mode": "simple", "text": "Qual é a capital da Austrália?" },
+    { "id": "s2", "mode": "simple", "text": "O que significa a sigla PDF?" },
+    { "id": "s3", "mode": "simple", "text": "Quantos bits tem um byte?" },
+    { "id": "s4", "mode": "simple", "text": "Em que ano foi lançado o protocolo HTTP/1.1?" },
+    { "id": "s5", "mode": "simple", "text": "Qual é a unidade de medida da potência elétrica?" },
+    { "id": "c1", "mode": "compare", "text": "Compare PostgreSQL e MySQL para uma aplicação com muitas leituras simultâneas." },
+    { "id": "c2", "mode": "compare", "text": "Quais as diferenças entre Vite e Webpack para projetos React?" },
+    { "id": "c3", "mode": "compare", "text": "Compare os modelos de precificação do Google Drive e do Dropbox para pequenas empresas." },
+    { "id": "c4", "mode": "compare", "text": "Compare energia solar residencial com e sem baterias no Brasil." },
+    { "id": "c5", "mode": "compare", "text": "Compare as linguagens Python e Go para serviços de backend de alto tráfego." },
+    { "id": "c6", "mode": "compare", "text": "Quais são as diferenças entre licenças MIT e Apache 2.0 para software open source?" },
+    { "id": "c7", "mode": "compare", "text": "Compare os principais provedores de hospedagem serverless em custo e limites de execução." },
+    { "id": "c8", "mode": "compare", "text": "Compare os requisitos da LGPD e do GDPR para o tratamento de dados de clientes." },
+    { "id": "b1", "mode": "broad", "text": "Quais são as principais tendências de uso de IA em pequenos negócios em 2026, com dados e fontes?" },
+    { "id": "b2", "mode": "broad", "text": "Faça um panorama do mercado de agentes de IA para desenvolvedores: principais players, modelos de preço e riscos." },
+    { "id": "b3", "mode": "broad", "text": "Quais os avanços recentes em baterias de estado sólido e quando devem chegar ao mercado?" },
+    { "id": "b4", "mode": "broad", "text": "Faça uma revisão das boas práticas de segurança para aplicações que guardam chaves de API no navegador." },
+    { "id": "b5", "mode": "broad", "text": "Quais são os desafios e as oportunidades do trabalho remoto no Brasil segundo pesquisas recentes?" },
+    { "id": "b6", "mode": "broad", "text": "Mapeie as principais ferramentas open source de OCR para documentos em português, com licenças e limitações." },
+    { "id": "b7", "mode": "broad", "text": "Quais evidências existem sobre a eficácia de RAG frente a janelas de contexto longas para perguntas sobre documentos?" }
+  ]
+}
