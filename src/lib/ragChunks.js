@@ -26,6 +26,8 @@ export function chunkPages(pages, { targetChars = CHUNK_TARGET_CHARS } = {}) {
     let buffer = [];
     let length = 0;
     let scores = [];
+    let firstLine = null;
+    let lastLine = null;
 
     const flush = () => {
       if (buffer.length === 0) return;
@@ -35,22 +37,29 @@ export function chunkPages(pages, { targetChars = CHUNK_TARGET_CHARS } = {}) {
         page: source.page ?? null,
         origin,
         confidence: averageOf(scores),
+        // Line numbers (1-based, within the page) of the first and last line in this chunk.
+        lineStart: firstLine,
+        lineEnd: lastLine,
         text: buffer.join("\n"),
       });
       buffer = [];
       length = 0;
       scores = [];
+      firstLine = null;
+      lastLine = null;
     };
 
-    for (const line of lines) {
+    lines.forEach((line, index) => {
       const text = String(line?.text ?? "").trim();
-      if (!text) continue;
+      if (!text) return;
       if (buffer.length > 0 && length + text.length > targetChars) flush();
+      if (firstLine === null) firstLine = index + 1;
+      lastLine = index + 1;
       buffer.push(text);
       length += text.length + 1;
       const score = Number(line?.score);
       if (Number.isFinite(score)) scores.push(score);
-    }
+    });
     flush();
   }
   return chunks;

@@ -25,6 +25,7 @@ export function buildSourceList(findings) {
       fileName: finding.fileName ?? null,
       page: finding.page ?? null,
       confidence: Number.isFinite(finding.confidence) ? finding.confidence : null,
+      excerpt: finding.excerpt ?? null,
     });
   }
   return { sources, numberOf };
@@ -60,12 +61,45 @@ export function citedSources(sources, usedNumbers) {
   return (Array.isArray(sources) ? sources : []).filter((source) => wanted.has(source.n));
 }
 
-/** Label for a citation, e.g. `"contrato.pdf", página 2 · confiança 91%` or the page title. */
+/** Label for a citation, e.g. `"contrato.pdf", página 2, linhas 4–9 · confiança 91%` or the page title. */
 export function formatSourceLine(source) {
   if (source.fileName) {
     const page = source.page ? `, página ${source.page}` : "";
+    const lines =
+      Number.isFinite(source.lineStart) && Number.isFinite(source.lineEnd)
+        ? source.lineStart === source.lineEnd
+          ? `, linha ${source.lineStart}`
+          : `, linhas ${source.lineStart}–${source.lineEnd}`
+        : "";
     const confidence = Number.isFinite(source.confidence) ? ` · confiança ${Math.round(source.confidence * 100)}%` : "";
-    return `"${source.fileName}"${page}${confidence}`;
+    return `"${source.fileName}"${page}${lines}${confidence}`;
   }
   return source.label;
+}
+
+// [Fonte: "arquivo"], [Fonte: "arquivo", página N] and the same with extra text such as "· OCR local".
+const DOCUMENT_CITATION = /\[Fonte:\s*"([^"]+)"((?:\s*,\s*página\s+(\d+))?)[^\]]*\]/g;
+
+/**
+ * Checks the [Fonte: ...] citations of an answer against the pages that were really sent.
+ * `known` is a list of { fileName, page } (page null for images). A citation with an unknown file,
+ * or with a page that the file does not have, is removed and listed in `invalid`.
+ * Returns { text, invalid: string[] }.
+ */
+export function validateDocumentCitations(text, known) {
+  const pagesByFile = new Map();
+  for (const { fileName, page } of Array.isArray(known) ? known : []) {
+    if (!pagesByFile.has(fileName)) pagesByFile.set(fileName, new Set());
+    pagesByFile.get(fileName).add(page == null ? null : Number(page));
+  }
+  const invalid = [];
+  const cleaned = String(text ?? "").replace(DOCUMENT_CITATION, (match, fileName, _pagePart, pageDigits) => {
+    const pages = pagesByFile.get(fileName);
+    const page = pageDigits ? Number(pageDigits) : null;
+    const ok = pages && (page === null ? true : pages.has(page));
+    if (ok) return match;
+    invalid.push(page ? `${fileName}, página ${page}` : fileName);
+    return "";
+  });
+  return { text: cleaned.replace(/ {2,}/g, " ").replace(/ +([.,;:!?])/g, "$1"), invalid };
 }

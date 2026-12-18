@@ -43,3 +43,15 @@ test("estimativa de tokens usa cerca de 4 caracteres por token", () => {
   assert.equal(estimateTokens("abcd"), 1);
   assert.equal(estimateTokens(""), 0);
 });
+
+test("cada trecho guarda a primeira e a última linha da página", () => {
+  const chunks = chunkPages(
+    [{ source: { fileName: "a.pdf", page: 1 }, origin: "ocr", lines: [
+      { text: "primeira" }, { text: "" }, { text: "segunda" }, { text: "terceira" },
+    ] }],
+    { targetChars: 1000 }
+  );
+  assert.equal(chunks.length, 1);
+  assert.equal(chunks[0].lineStart, 1);
+  assert.equal(chunks[0].lineEnd, 4);
+});

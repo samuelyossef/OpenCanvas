@@ -16,7 +16,7 @@ test("marcadores [n] do trabalhador são removidos do resumo", () => {
 
 test("fontes do chat mantêm o formato que a interface já lê", () => {
   assert.deepEqual(toAppSources([{ n: 1, key: "https://a.com", label: "A", url: "https://a.com", domain: "a.com" }]), [
-    { index: 1, uri: "https://a.com", title: "A", domain: "a.com" },
+    { index: 1, uri: "https://a.com", title: "A", domain: "a.com", excerpt: null },
   ]);
 });
 
