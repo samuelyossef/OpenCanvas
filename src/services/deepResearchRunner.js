@@ -4,6 +4,7 @@
 import { runDeepResearch } from "./deepResearch.js";
 import { RESEARCH_LIMITS } from "../lib/deepResearchPlan.js";
 import { DOC_KEY_PREFIX, documentFindings } from "../lib/ragDocuments.js";
+import { t } from "../i18n/index.js";
 import { missingByRule } from "./deepResearchCoverage.js";
 
 /** Removes [n] markers from a worker's text: its numbers mean nothing outside that call. */
@@ -147,14 +148,14 @@ export async function runResearchForChat({
     resume,
     signal,
     onEvent: (event) => {
-      if (event.type === "mode") onStatus(`Pesquisa em modo ${event.mode === "simple" ? "simples" : event.mode === "compare" ? "comparação" : "ampla"}`);
-      if (event.type === "plan") onStatus(`Plano com ${event.plan.subquestions.length} subperguntas`);
-      if (event.type === "workers") onStatus(`Buscando ${event.count} subperguntas em paralelo`);
+      if (event.type === "mode") onStatus(t("research.progress.mode", { mode: t(`research.mode.${event.mode}`) }));
+      if (event.type === "plan") onStatus(t("research.progress.plan", { count: event.plan.subquestions.length }));
+      if (event.type === "workers") onStatus(t("research.progress.workers", { count: event.count }));
       if (event.type === "subquestion") {
         const done = event.plan.subquestions.filter((q) => q.status !== "pending").length;
-        onStatus(`Subperguntas concluídas: ${done}/${event.plan.subquestions.length}`);
+        onStatus(t("research.progress.done", { done, total: event.plan.subquestions.length }));
       }
-      if (event.type === "synthesis") onStatus("Escrevendo o relatório com fontes");
+      if (event.type === "synthesis") onStatus(t("research.progress.synthesis"));
     },
   });
 
