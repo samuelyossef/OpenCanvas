@@ -18,7 +18,8 @@ import { isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { withUserInstructions } from "../config/userInstructions.js";
 import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
-import { toDecisionsQuestions, toDecisionsState } from "./openrouterDecisions.js";
+import { toDecisionsQuestions } from "./openrouterDecisions.js";
+import { buildDecisionsText } from "./decisionsInput.js";
 import { fetchCatalog, supportsResponseFormat, supportsStructured, supportsVoice } from "./openrouterCatalog.js";
 import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
 import { fetchWithAttemptTimeout, sendWithReserve } from "./requestAttempt.js";
@@ -136,35 +137,9 @@ export function callGeminiDecisionsAPI(args) {
 }
 
 async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
-  const cleanPrompt = String(prompt || "").trim();
-  const attachmentNames = files.map((f) => f.name).filter(Boolean);
-  if (!cleanPrompt && files.length === 0) return null;
-
-  const summaryText = attachmentNames.length
-    ? `${cleanPrompt || "Avalie os arquivos anexados."}\n[Arquivos anexados: ${attachmentNames.join(", ")}]`
-    : cleanPrompt;
-
-  const inputBlocks = [{ type: "text", text: summaryText }];
-
-  for (const f of files.slice(0, 3)) {
-    const desc = getFileDescriptor(f);
-    if ((desc.category === "image" || desc.category === "pdf") && f.size <= 8 * 1024 * 1024) {
-      try {
-        const base64Data = await fileToBase64(f);
-        if (base64Data) {
-          inputBlocks.push({
-            type: desc.category === "pdf" ? "document" : "image",
-            inline_data: {
-              mime_type: desc.mimeType,
-              data: base64Data,
-            },
-          });
-        }
-      } catch {
-        // continues with the text context if reading the file fails
-      }
-    }
-  }
+  // Só texto: os anexos entram pelo nome (ver decisionsInput.js). Sem texto e sem anexo não há o que avaliar.
+  const summaryText = buildDecisionsText(prompt, files.map((f) => f.name));
+  if (!summaryText) return null;
 
   // With a key and a model chosen in the Decisions tab, OpenRouter takes over; if it fails, it falls back to the local rules.
   const decisionsPrefs = getFunctionPrefs("decisions");
@@ -173,8 +148,7 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
       const { answers } = await openRouterDecisions({
         model: decisionsPrefs.model,
         fallbacks: decisionsPrefs.fallbacks || [],
-        // Decisions models in the OpenRouter queue reject files (PDF/images), so only the text goes; the names of the attachments are already in it.
-        state: toDecisionsState(inputBlocks.filter((block) => block.type === "text")),
+        state: summaryText,
         questions: toDecisionsQuestions(DECISION_QUESTIONS),
         routing: getOpenRouterPrefs().routing,
         signal,
@@ -195,7 +169,7 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
         headers: geminiHeaders(),
         body: JSON.stringify({
           model: "gemini-decision-1",
-          input: inputBlocks.length > 1 ? inputBlocks : summaryText,
+          input: summaryText,
           questions: DECISION_QUESTIONS,
         }),
         signal,
