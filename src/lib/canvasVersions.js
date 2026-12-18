@@ -98,3 +98,15 @@ export function saveCanvasVersion(canvasData = {}, options = {}) {
     canvasData: { ...canvasData, versions: addVersion(canvasData?.versions, { title, content }, options) },
   };
 }
+
+/**
+ * A version is kept only when a new document is created on top of the current one: the text being
+ * replaced becomes a version. Returns the versions list to save with the new document. No change
+ * (or nothing to keep) returns the list as it is.
+ */
+export function versionsBeforeReplace(canvasData, nextContent, options = {}) {
+  const versions = Array.isArray(canvasData?.versions) ? canvasData.versions : [];
+  const previous = String(canvasData?.content ?? "");
+  if (!previous.trim() || previous === String(nextContent ?? "")) return versions;
+  return addVersion(versions, { title: canvasData?.title || "", content: previous }, options);
+}

@@ -13,7 +13,9 @@ import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
-import { loadOrBuildDocumentIndex } from "./services/ragIndexStore";
+import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
+import { documentSetKey } from "./lib/ragDocuments.js";
+import { versionsBeforeReplace } from "./lib/canvasVersions";
 import { ToolCallsSection } from "./components/ToolCallsSection";
 import { agentStepToEntry, finishResearchSteps } from "./lib/researchSteps";
 import { makeCoverageCheck } from "./services/deepResearchCoverage";
@@ -898,6 +900,7 @@ export function App() {
             title: result.title || prev.canvasData?.title || "Documento",
             content: result.content || currentContent,
             mode: "text",
+            versions: versionsBeforeReplace(prev.canvasData, result.content || currentContent),
           },
         }));
 
@@ -1184,6 +1187,7 @@ export function App() {
 
         let result;
         let researchPlan = null;
+        let researchDocKey = null;
         // Steps of this answer (research or ordinary agent steps), saved on the message.
         let agentSteps = [];
         if (options.research) {
@@ -1202,11 +1206,18 @@ export function App() {
               signal: controller.signal,
             });
           // Documents attached to this send: their OCR pages become passages the workers can cite as "documento".
-          const documentIndex = await loadOrBuildDocumentIndex(files);
+          const documentIndex = options.documentKey
+            ? await loadDocumentIndexByKey(options.documentKey)
+            : await loadOrBuildDocumentIndex(files);
+          // Saved on the message so a resume (which has no attachments) finds the same passages.
+          researchDocKey = documentIndex ? (files.length ? documentSetKey(files) : options.documentKey || null) : null;
           const research = await runResearchForChat({
             question: promptText,
             callText: researchCall,
-            callDecisions: async () => decisionInsights,
+            // Research always asks the router, even when the chat would not have called it.
+            callDecisions: async () =>
+              decisionInsights ??
+              (await callGeminiDecisionsAPI({ prompt: promptText, files, signal: controller.signal })),
             approve: ({ plan }) =>
               window.confirm(
                 t("research.confirm", { count: plan.subquestions.length })
@@ -1300,6 +1311,7 @@ export function App() {
           isResearchArtifact: Boolean(options.research),
           // Keeps the plan and question so the research card can show progress and resume unfinished subquestions.
           researchPlan,
+          researchDocKey,
           agentSteps: finishResearchSteps(agentSteps, true),
           researchQuestion: researchPlan ? promptText : "",
           canvasTitle: docWorthy ? extractDocumentTitle(promptText, result.text) : "",
@@ -1393,7 +1405,7 @@ export function App() {
       executeMainTurn({
         promptText: message.researchQuestion || message.researchPlan.question || "",
         files: [],
-        options: { research: true, resumePlan: message.researchPlan },
+        options: { research: true, resumePlan: message.researchPlan, documentKey: message.researchDocKey || null },
         baseHistory: currentChat.messages || [],
         targetChatId: currentChat.id,
         userMsgId: "resume",
@@ -1546,6 +1558,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
               title: nextTitle,
               content: nextContent,
               mode: "text",
+              versions: versionsBeforeReplace(prev.canvasData, nextContent),
               // Mantém as fontes anteriores só enquanto o texto ainda tiver citações [n].
               sources: result.sources?.length
                 ? result.sources
