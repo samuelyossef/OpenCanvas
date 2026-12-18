@@ -5,6 +5,7 @@ import { runDeepResearch } from "./deepResearch.js";
 import { RESEARCH_LIMITS } from "../lib/deepResearchPlan.js";
 import { DOC_KEY_PREFIX, documentFindings } from "../lib/ragDocuments.js";
 import { t } from "../i18n/index.js";
+import { reduceResearchSteps, finishResearchSteps } from "../lib/researchSteps.js";
 import { missingByRule } from "./deepResearchCoverage.js";
 
 /** Removes [n] markers from a worker's text: its numbers mean nothing outside that call. */
@@ -138,16 +139,32 @@ export async function runResearchForChat({
   checkCoverage = null,
   resume = null,
   onStatus = () => {},
+  onSteps = () => {},
   signal,
 }) {
-  const deps = createResearchDeps({ callText, callDecisions, signal, documentIndex, checkCoverage });
-  const result = await runDeepResearch({
+  // Steps for the chat: updated as the events arrive, and finished when the run ends.
+  let steps = [];
+  const pushStep = (event) => {
+    steps = reduceResearchSteps(steps, event, t);
+    onSteps(steps);
+  };
+  const baseCoverage = checkCoverage ?? ((args) => missingByRule(args.subquestions));
+  const coverageWithSteps = async (args) => {
+    const ids = (await baseCoverage(args)) ?? [];
+    pushStep({ type: "coverage", missing: ids.length });
+    return ids;
+  };
+  const deps = createResearchDeps({ callText, callDecisions, signal, documentIndex, checkCoverage: coverageWithSteps });
+  let result;
+  try {
+    result = await runDeepResearch({
     question,
     deps,
     approve,
     resume,
     signal,
     onEvent: (event) => {
+      pushStep(event);
       if (event.type === "mode") onStatus(t("research.progress.mode", { mode: t(`research.mode.${event.mode}`) }));
       if (event.type === "plan") onStatus(t("research.progress.plan", { count: event.plan.subquestions.length }));
       if (event.type === "workers") onStatus(t("research.progress.workers", { count: event.count }));
@@ -157,8 +174,15 @@ export async function runResearchForChat({
       }
       if (event.type === "synthesis") onStatus(t("research.progress.synthesis"));
     },
-  });
+    });
+  } catch (err) {
+    steps = finishResearchSteps(steps, false);
+    onSteps(steps);
+    throw err;
+  }
 
+  steps = finishResearchSteps(steps, !result.cancelled);
+  onSteps(steps);
   if (result.cancelled) return { cancelled: true };
   return {
     text: result.text,
@@ -166,5 +190,6 @@ export async function runResearchForChat({
     researchMode: result.mode,
     plan: result.plan,
     invalidCitations: result.invalid || [],
+    steps,
   };
 }
