@@ -27,7 +27,6 @@ import {
   aspectScaleFor,
   clampScale,
   pushHistoryEntry,
-  resolvePromptFilter,
   toImageCoords,
 } from "../lib/imageEditor";
 
@@ -69,12 +68,34 @@ function drawLayer(width, height, draw) {
   return layer;
 }
 
+// Binary PNG (base64, no prefix) for the edit API: white where the user painted, black elsewhere.
+function maskToBase64(maskCanvas) {
+  if (!maskCanvas || !maskCanvas.width || !maskCanvas.height) return null;
+  const { width: w, height: h } = maskCanvas;
+  const src = maskCanvas.getContext("2d").getImageData(0, 0, w, h).data;
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext("2d");
+  const dst = ctx.createImageData(w, h);
+  for (let i = 0; i < src.length; i += 4) {
+    const v = src[i + 3] > 0 ? 255 : 0;
+    dst.data[i] = v;
+    dst.data[i + 1] = v;
+    dst.data[i + 2] = v;
+    dst.data[i + 3] = 255;
+  }
+  ctx.putImageData(dst, 0, 0);
+  return out.toDataURL("image/png").split(",")[1] || null;
+}
+
 /**
  * Minimal image editor shown in the Canvas when it is in image mode.
- * Edits are local canvas operations for now; the Nano Banana 3 call comes in a later change.
+ * Each edit is sent through `onGenerate` (the app's image provider: Gemini or OpenRouter).
  * `onChange(dataUrl)` persists each version to the chat, `onNotify(title, detail, tone)` shows feedback.
+ * `onGenerate({ prompt, images, maskBase64, aspectRatio })` returns the edited image as a data URL.
  */
-export default function CanvasImageEditor({ imageUrl, title, onChange, onNotify }) {
+export default function CanvasImageEditor({ imageUrl, title, onChange, onNotify, onGenerate }) {
   const [timeline, setTimeline] = useState(() => ({ history: [imageUrl], index: 0 }));
   const currentImage = timeline.history[timeline.index];
   const canUndo = timeline.index > 0;
@@ -234,37 +255,34 @@ export default function CanvasImageEditor({ imageUrl, title, onChange, onNotify 
   };
 
   // Runs a canvas operation after a short delay, so the processing state shows up.
-  const runEdit = (delay, operation, doneKey) => {
+  const runProviderEdit = async ({ prompt, images, maskBase64 = null, aspectRatio = null }, doneKey) => {
+    if (!onGenerate) {
+      toast(t("imageEditor.toast.failed"), "error");
+      return;
+    }
     setIsProcessing(true);
-    setTimeout(async () => {
-      try {
-        const img = await loadImage(currentImage);
-        const dataUrl = await operation(img);
-        if (dataUrl) {
-          commit(dataUrl);
-          clearMasks();
-          if (doneKey) toast(t(doneKey));
-        }
-      } catch {
-        toast(t("imageEditor.toast.failed"), "error");
-      } finally {
-        setIsProcessing(false);
+    try {
+      const dataUrl = await onGenerate({ prompt, images, maskBase64, aspectRatio });
+      if (dataUrl) {
+        commit(dataUrl);
+        clearMasks();
+        if (doneKey) toast(t(doneKey));
       }
-    }, delay);
+    } catch (err) {
+      toast(err?.message || t("imageEditor.toast.failed"), "error");
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleApplyStyle = () => {
     const preset = STYLE_PRESETS.find((p) => p.id === styleId);
-    runEdit(
-      320,
-      (img) => {
-        const out = document.createElement("canvas");
-        out.width = img.width;
-        out.height = img.height;
-        const ctx = out.getContext("2d");
-        ctx.filter = preset ? preset.filter(styleIntensity / 100) : "none";
-        ctx.drawImage(img, 0, 0);
-        return out.toDataURL("image/png");
+    const images = styleRefImg ? [currentImage, styleRefImg] : [currentImage];
+    const refText = styleRefImg ? "use a segunda imagem como referência de estilo" : "sem imagem de referência";
+    runProviderEdit(
+      {
+        prompt: `Transforme a imagem no estilo ${preset?.id ?? "original"}, com intensidade ${styleIntensity}% (${refText}). Mantenha a composição, a proporção e os sujeitos.`,
+        images,
       },
       "imageEditor.toast.style"
     );
@@ -276,19 +294,7 @@ export default function CanvasImageEditor({ imageUrl, title, onChange, onNotify 
     setLastPrompt(clean);
     setIsEditingLastPrompt(false);
     setPromptText("");
-    runEdit(
-      420,
-      (img) => {
-        const out = document.createElement("canvas");
-        out.width = img.width;
-        out.height = img.height;
-        const ctx = out.getContext("2d");
-        ctx.filter = resolvePromptFilter(clean);
-        ctx.drawImage(img, 0, 0);
-        return out.toDataURL("image/png");
-      },
-      "imageEditor.toast.described"
-    );
+    runProviderEdit({ prompt: clean, images: [currentImage] }, "imageEditor.toast.described");
   };
 
   const handleVoiceInput = () => {
@@ -310,24 +316,13 @@ export default function CanvasImageEditor({ imageUrl, title, onChange, onNotify 
 
   const applyToSelection = () => {
     if (!hasSelectionMask || !selectQuickPrompt.trim()) return;
-    const text = selectQuickPrompt;
+    const text = selectQuickPrompt.trim();
     setSelectQuickPrompt("");
-    runEdit(
-      380,
-      (img) => {
-        const out = document.createElement("canvas");
-        out.width = img.width;
-        out.height = img.height;
-        out.getContext("2d").drawImage(img, 0, 0);
-        const layer = drawLayer(img.width, img.height, (ctx) => {
-          ctx.filter = resolvePromptFilter(text);
-          ctx.drawImage(img, 0, 0);
-          ctx.filter = "none";
-          ctx.globalCompositeOperation = "destination-in";
-          ctx.drawImage(maskCanvasRef.current, 0, 0);
-        });
-        out.getContext("2d").drawImage(layer, 0, 0);
-        return out.toDataURL("image/png");
+    runProviderEdit(
+      {
+        prompt: `${text}. Aplique a alteração somente na área branca da máscara.`,
+        images: [currentImage],
+        maskBase64: maskToBase64(maskCanvasRef.current),
       },
       "imageEditor.toast.selection"
     );
@@ -335,23 +330,11 @@ export default function CanvasImageEditor({ imageUrl, title, onChange, onNotify 
 
   const applyErase = () => {
     if (!hasEraseMask && !hasSelectionMask) return;
-    runEdit(
-      360,
-      (img) => {
-        const out = document.createElement("canvas");
-        out.width = img.width;
-        out.height = img.height;
-        const ctx = out.getContext("2d");
-        ctx.drawImage(img, 0, 0);
-        const fill = drawLayer(img.width, img.height, (fCtx) => {
-          fCtx.filter = "blur(18px) brightness(1.03)";
-          fCtx.drawImage(img, 0, 0);
-          fCtx.filter = "none";
-          fCtx.globalCompositeOperation = "destination-in";
-          fCtx.drawImage(maskCanvasRef.current, 0, 0);
-        });
-        ctx.drawImage(fill, 0, 0);
-        return out.toDataURL("image/png");
+    runProviderEdit(
+      {
+        prompt: "Remova o conteúdo da área branca da máscara e reconstrua o fundo de forma coerente com o entorno.",
+        images: [currentImage],
+        maskBase64: maskToBase64(maskCanvasRef.current),
       },
       "imageEditor.toast.erased"
     );
@@ -477,21 +460,12 @@ export default function CanvasImageEditor({ imageUrl, title, onChange, onNotify 
   };
 
   const applyResize = () => {
-    runEdit(
-      450,
-      (img) => {
-        const newW = Math.round(img.width * resizeScale.w);
-        const newH = Math.round(img.height * resizeScale.h);
-        const out = document.createElement("canvas");
-        out.width = newW;
-        out.height = newH;
-        const ctx = out.getContext("2d");
-        // Placeholder fill for the new area; the model-based outpainting comes later.
-        ctx.filter = "blur(26px) brightness(1.04)";
-        ctx.drawImage(img, -newW * 0.05, -newH * 0.05, newW * 1.1, newH * 1.1);
-        ctx.filter = "none";
-        ctx.drawImage(img, Math.round((newW - img.width) / 2), Math.round((newH - img.height) / 2));
-        return out.toDataURL("image/png");
+    const apiRatio = ASPECT_RATIOS.find((a) => a.id === aspectId)?.ratio ? aspectId : null;
+    runProviderEdit(
+      {
+        prompt: `Expanda a imagem${apiRatio ? ` para a proporção ${apiRatio}` : ""}, preenchendo as bordas de forma coerente com a cena original. ${resizePrompt}`.trim(),
+        images: [currentImage],
+        aspectRatio: apiRatio,
       },
       "imageEditor.toast.resized"
     );
