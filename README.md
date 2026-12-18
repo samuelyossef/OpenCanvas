@@ -40,6 +40,19 @@ In **Settings > Models and routers**, paste a key from [openrouter.ai/keys](http
 - URL Context and Python execution do not exist through OpenRouter.
 - The key is stored only in the browser's `localStorage` and is sent only in the `Authorization` header. It does not go into the code, URLs, logs, or catalog.
 
+## Composio (optional)
+
+Bring your own [Composio](https://composio.dev) **project key** (`ak_...`) in **Settings > MCP** to connect apps such as Notion, Slack, and GitHub. This uses Composio Platform sessions.
+
+- **Thin proxy:** the browser calls `/api/composio`, a small Vercel function (`api/composio.js`). Composio's SDK runs only there, so it never loads in the browser.
+- **Your key, your account:** the key stays in your browser's `localStorage` and travels in the `x-composio-api-key` header on each call. The function uses it for that request only. It does not store, log, or return it, and it refuses requests from other origins.
+- **Identity:** each browser gets a random Composio user id, because each person brings their own key. There is no shared account.
+- **Connecting apps:** *Connect* opens the Composio authorization link in a new tab. Reload the list after you authorize.
+- **Local development:** `npm run dev` serves the same function through a Vite middleware.
+- The agent can already call `searchComposioTools` and `executeComposioTool` from `src/services/composio.js`, but no chat flow uses them yet.
+
+The repository also carries the official `composio` agent skill in `.agents/skills/composio` for coding agents working on this integration.
+
 ## Google Workspace (optional)
 
 1. In Google Cloud, enable the **Drive**, **Gmail**, **Calendar**, and **Sheets** APIs.
