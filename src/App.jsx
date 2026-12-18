@@ -1176,7 +1176,7 @@ export function App() {
             callDecisions: async () => decisionInsights,
             approve: ({ plan }) =>
               window.confirm(
-                `Pesquisa ampla: ${plan.subquestions.length} buscas em paralelo, com teto fixo de chamadas de texto. Continuar?`
+                t("research.confirm", { count: plan.subquestions.length })
               ),
             documentIndex,
             checkCoverage: makeCoverageCheck({

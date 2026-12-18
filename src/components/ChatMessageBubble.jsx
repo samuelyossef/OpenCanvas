@@ -34,12 +34,6 @@ function AttachmentTablePreview({ attachment }) {
   );
 }
 
-const RESEARCH_STATUS_LABEL = {
-  pending: "pendente",
-  done: "concluída",
-  failed: "falhou",
-};
-
 // Shows the Deep Research plan: each subquestion with its status, and a button to resume unfinished ones.
 export function ResearchPlanCard({ plan, onResume, isGenerating }) {
   const subquestions = plan?.subquestions || [];
@@ -49,7 +43,7 @@ export function ResearchPlanCard({ plan, onResume, isGenerating }) {
     <div className="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-[12px] text-neutral-700">
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-medium text-neutral-900">
-          Plano da pesquisa · {subquestions.length} subperguntas
+          {t("research.plan.title", { count: subquestions.length })}
         </span>
         {unfinished > 0 && onResume && (
           <button
@@ -59,7 +53,7 @@ export function ResearchPlanCard({ plan, onResume, isGenerating }) {
             className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RotateCcw className="size-3" />
-            Retomar pesquisa
+            {t("research.resume")}
           </button>
         )}
       </div>
@@ -77,7 +71,7 @@ export function ResearchPlanCard({ plan, onResume, isGenerating }) {
                     : "shrink-0 text-neutral-400"
               }
             >
-              {RESEARCH_STATUS_LABEL[q.status] || q.status}
+              {t(`research.status.${q.status}`) || q.status}
             </span>
           </li>
         ))}
