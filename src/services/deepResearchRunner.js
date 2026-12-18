@@ -1,0 +1,147 @@
+// Connects the Deep Research orchestrator to the app's existing model calls.
+// No new endpoints: routing uses the Decisions call the app already makes, and every text call
+// goes through callGeminiTextAPI (Gemini or OpenRouter, whichever the user picked).
+import { runDeepResearch } from "./deepResearch.js";
+import { RESEARCH_LIMITS } from "../lib/deepResearchPlan.js";
+
+/** Removes [n] markers from a worker's text: its numbers mean nothing outside that call. */
+export function stripCitationMarkers(text) {
+  return String(text ?? "")
+    .replace(/\[\d{1,3}\]/g, "")
+    .replace(/ {2,}/g, " ")
+    .replace(/ +([.,;:!?])/g, "$1")
+    .trim();
+}
+
+/** Maps Decisions complexity (0 to 3) to a research mode. Simple questions stay on the one-call path. */
+export function modeFromComplexity(score) {
+  const n = Number(score);
+  if (!Number.isFinite(n) || n <= 1) return "simple";
+  if (n === 2) return "compare";
+  return "broad";
+}
+
+export function plannerPrompt({ question, mode }) {
+  const limit = RESEARCH_LIMITS[mode].workers;
+  return [
+    `Pergunta do usuário: ${question}`,
+    `Quebre a pergunta em até ${limit} subperguntas independentes e pesquisáveis na web.`,
+    'Responda somente com JSON neste formato: {"subquestions": ["...", "..."]}',
+  ].join("\n\n");
+}
+
+export function workerPrompt({ subquestion }) {
+  return [
+    `Pesquise na web e responda em português, em até 200 palavras, a seguinte subpergunta: ${subquestion}`,
+    "Diga só o que as fontes sustentam. Se não achar uma resposta confiável, diga isso.",
+  ].join("\n\n");
+}
+
+export function synthesisPrompt({ question, findings }) {
+  const list = findings
+    .map((f) => `[${f.n}] ${f.label}\n${f.text}`)
+    .join("\n\n");
+  return [
+    `Pergunta do usuário: ${question}`,
+    `Fontes numeradas:\n\n${list}`,
+    [
+      "Escreva um relatório em português com estas seções: Resumo executivo (até 3 frases), Análise, Pontos de atenção (o que é incerto ou contraditório) e Fontes.",
+      "Cite cada afirmação factual com o número da fonte entre colchetes, como [2]. Use só os números listados acima.",
+      "Não invente fontes, números ou datas.",
+    ].join("\n"),
+  ].join("\n\n");
+}
+
+/**
+ * Builds the `deps` object for runDeepResearch.
+ * callText({ prompt, search, signal }) -> { text, sources } is the app's text call, bound to the user's model.
+ * callDecisions({ prompt, signal }) -> { complexityScore } | null is the app's Decisions call.
+ */
+export function createResearchDeps({ callText, callDecisions, signal }) {
+  return {
+    decide: async ({ question }) => {
+      // When Decisions is unavailable, research still runs: "compare" is the safe middle ground.
+      try {
+        const insights = await callDecisions({ prompt: question, signal });
+        if (!insights) return "compare";
+        return modeFromComplexity(insights.complexityScore);
+      } catch {
+        return "compare";
+      }
+    },
+
+    answerSimple: async ({ question }) => {
+      const result = await callText({ prompt: question, search: true, signal });
+      return { text: result.text, sources: toAppSources(result.sources) };
+    },
+
+    planner: async ({ question, mode }) => {
+      const result = await callText({ prompt: plannerPrompt({ question, mode }), search: false, signal });
+      return result.text;
+    },
+
+    worker: async ({ subquestion }) => {
+      const result = await callText({ prompt: workerPrompt({ subquestion }), search: true, signal });
+      const summary = stripCitationMarkers(result.text).slice(0, 1200);
+      const sources = (result.sources || []).filter((s) => s.uri);
+      if (sources.length === 0) {
+        return { findings: [{ key: `sem-fonte:${subquestion.slice(0, 80)}`, label: "Sem fonte web", text: summary }] };
+      }
+      return {
+        findings: sources.map((s) => ({ key: s.uri, label: s.title || s.domain || s.uri, url: s.uri, text: summary })),
+      };
+    },
+
+    // Deterministic for now: a subquestion without any finding is re-run once. A Jev check comes later.
+    checkCoverage: async ({ subquestions }) =>
+      subquestions.filter((q) => (q.findings || []).length === 0).map((q) => q.id),
+
+    synthesize: async ({ question, findings }) => {
+      const result = await callText({ prompt: synthesisPrompt({ question, findings }), search: false, signal });
+      return result.text;
+    },
+  };
+}
+
+/** Shape the chat already renders for sources: { index, uri, title, domain }. */
+export function toAppSources(sources = []) {
+  return (sources || []).map((s, i) => ({
+    index: s.index ?? i + 1,
+    uri: s.uri ?? s.url,
+    title: s.title ?? s.label ?? "",
+    domain: s.domain ?? "",
+  }));
+}
+
+/**
+ * Runs Deep Research for the chat. Returns the same fields the chat reads from callGeminiTextAPI,
+ * plus the plan and the mode, so the message can show what happened.
+ */
+export async function runResearchForChat({ question, callText, callDecisions, approve, onStatus = () => {}, signal }) {
+  const deps = createResearchDeps({ callText, callDecisions, signal });
+  const result = await runDeepResearch({
+    question,
+    deps,
+    approve,
+    signal,
+    onEvent: (event) => {
+      if (event.type === "mode") onStatus(`Pesquisa em modo ${event.mode === "simple" ? "simples" : event.mode === "compare" ? "comparação" : "ampla"}`);
+      if (event.type === "plan") onStatus(`Plano com ${event.plan.subquestions.length} subperguntas`);
+      if (event.type === "workers") onStatus(`Buscando ${event.count} subperguntas em paralelo`);
+      if (event.type === "subquestion") {
+        const done = event.plan.subquestions.filter((q) => q.status !== "pending").length;
+        onStatus(`Subperguntas concluídas: ${done}/${event.plan.subquestions.length}`);
+      }
+      if (event.type === "synthesis") onStatus("Escrevendo o relatório com fontes");
+    },
+  });
+
+  if (result.cancelled) return { cancelled: true };
+  return {
+    text: result.text,
+    sources: toAppSources(result.sources),
+    researchMode: result.mode,
+    plan: result.plan,
+    invalidCitations: result.invalid || [],
+  };
+}

@@ -146,8 +146,15 @@ export async function runDeepResearch({ question, deps, mode, resume, approve, o
 
   const findings = plan.subquestions.flatMap((q) => (q.status === "done" ? q.findings ?? [] : []));
   const { sources, numberOf } = buildSourceList(findings);
+  // One entry per source: a source found by several workers is sent to synthesis once.
+  const seenKeys = new Set();
   const numbered = findings
-    .filter((f) => numberOf.has(String(f.key ?? "").trim()))
+    .filter((f) => {
+      const key = String(f.key ?? "").trim();
+      if (!numberOf.has(key) || seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    })
     .map((f) => ({
       n: numberOf.get(String(f.key).trim()),
       label: f.label ?? f.key,
