@@ -718,6 +718,24 @@ export function App() {
     [updateChatById]
   );
 
+  // Edit requests from the Canvas image editor, sent through the app's image provider (Gemini or OpenRouter).
+  const generateCanvasImageEdit = useCallback(async ({ prompt, images, maskBase64, aspectRatio }) => {
+    const files = await Promise.all(
+      images.map(async (dataUrl, index) => {
+        const blob = await (await fetch(dataUrl)).blob();
+        return new File([blob], `canvas-${index}.png`, { type: blob.type || "image/png" });
+      })
+    );
+    const result = await callNanoBananaImageAPI({
+      prompt,
+      files,
+      maskBase64,
+      aspectRatio,
+      imageModel: getDefaultImageModel(),
+    });
+    return result.imageUrl;
+  }, []);
+
   const handleOpenMessageInCanvas = useCallback(
     (message) => {
       soundEngine.play("canvas");
@@ -2295,6 +2313,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                 spreadsheetEditable={spreadsheetEditable}
                 onUpdateCanvasData={handleUpdateCanvasData}
                 onNotify={addNotification}
+                onGenerateImage={generateCanvasImageEdit}
               />
             </div>
 

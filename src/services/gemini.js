@@ -3,6 +3,10 @@ import { t, withLanguage } from "../i18n/index.js";
 import { attachmentMeta, elapsedMs, logEvent, logFailure, nowMark, traced } from "../lib/activityLog.js";
 
 import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, NO_RESPONSE_TEXT } from "../config/constants.js";
+
+// Sent with a mask: the last image is a PNG where white marks the area to change.
+const MASK_EDIT_INSTRUCTION =
+  "A última imagem é uma máscara PNG: altere somente a área branca da imagem original e mantenha todo o restante idêntico.";
 import {
   analyzeGeminiQuotaError,
   cleanGeminiErrorMessage,
@@ -997,11 +1001,15 @@ async function callNanoBananaImageAPIImpl({
   previousImageBase64 = null,
   previousImageMimeType = "image/png",
   imageModel = "gemini-nano-banana-3",
+  // Edit options from the Canvas image editor. maskBase64 is a PNG where white marks the area to change.
+  maskBase64 = null,
+  aspectRatio = null,
+  imageSize = null,
   signal,
 }) {
   const imagePrefs = getFunctionPrefs("image");
   if (isOpenRouterActive(getOpenRouterApiKey()) && imagePrefs.model) {
-    return generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, signal });
+    return generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, maskBase64, signal });
   }
   const parts = [];
 
@@ -1017,13 +1025,24 @@ async function callNanoBananaImageAPIImpl({
     });
   }
 
+  if (maskBase64) {
+    parts.push({ inlineData: { mimeType: "image/png", data: maskBase64 } });
+    parts.push({ text: MASK_EDIT_INSTRUCTION });
+  }
+
   parts.push({
     text: prompt || "Crie uma imagem minimalista de estética limpa e editorial.",
   });
 
+  const generationConfig = { responseModalities: ["TEXT", "IMAGE"] };
+  const imageConfig = {};
+  if (aspectRatio) imageConfig.aspectRatio = aspectRatio;
+  if (imageSize) imageConfig.imageSize = imageSize;
+  if (Object.keys(imageConfig).length) generationConfig.imageConfig = imageConfig;
+
   const payload = {
     contents: [{ role: "user", parts }],
-    generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
+    generationConfig,
   };
 
   const modelMeta = NANO_BANANA_MODELS.find((m) => m.id === imageModel) || NANO_BANANA_MODELS[0];
@@ -1110,7 +1129,7 @@ export function generateImageWithOpenRouter(args) {
   return traced("imagem", "Imagem (OpenRouter)", () => generateImageWithOpenRouterImpl(args), { anexos: attachmentMeta(args?.files) });
 }
 
-async function generateImageWithOpenRouterImpl({ prompt, files, previousImageBase64, previousImageMimeType, signal }) {
+async function generateImageWithOpenRouterImpl({ prompt, files, previousImageBase64, previousImageMimeType, maskBase64, signal }) {
   const imagePrefs = getFunctionPrefs("image");
   const references = [];
   for (const f of files.filter((f) => String(f.type || "").startsWith("image/"))) {
@@ -1118,6 +1137,10 @@ async function generateImageWithOpenRouterImpl({ prompt, files, previousImageBas
   }
   // Same rule as Gemini: with attachments, the chat's previous image is not included as a reference.
   if (!files.length && previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
+  if (maskBase64) {
+    references.push(`data:image/png;base64,${maskBase64}`);
+    prompt = `${prompt || ""}\n\n${MASK_EDIT_INSTRUCTION}`.trim();
+  }
 
   // Only editing needs the image catalog; without it, openRouterImage rejects the references.
   const catalog = references.length ? await fetchCatalog("image", { signal }) : undefined;
