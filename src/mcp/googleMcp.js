@@ -159,6 +159,40 @@ export const GOOGLE_MCP_SERVERS = [
 /** Conjunto de ferramentas MCP classificadas como escrita externa (exigem aprovação Human-in-the-Loop) */
 export const MCP_WRITE_TOOL_NAMES = new Set(["gmail_create_draft", "calendar_create_event"]);
 
+/**
+ * Sinais no pedido do usuário que indicam que ele precisa de cada servidor MCP.
+ * Sem esses sinais, as ferramentas do servidor não entram no fluxo do chat.
+ */
+const GOOGLE_MCP_REQUEST_PATTERNS = {
+  geminiDocs:
+    /\b(mcp|ai studio|@google\/genai|google-genai|decisions api|interactions api|live api|function calling|gemini api|api (do |da )?gemini|documenta[cç][aã]o (do |da )?gemini)\b/i,
+  drive: /\bgoogle drive\b|\b(do|no|meu) drive\b/i,
+  gmail: /\b(gmail|e-?mails?|rascunhos?|caixa de entrada|inbox)\b/i,
+  calendar: /\b(agenda|calend[aá]rio|calendar|reuni[aã]o|reuni[õo]es|compromissos?)\b/i,
+  docs: /\b(google docs|google doc|documentos? do google)\b/i,
+  sheets: /\b(planilhas?|google sheets|spreadsheets?)\b/i,
+};
+
+/** Indica se o texto do pedido precisa do servidor MCP informado */
+export function isGoogleMcpRequested(srv, prompt = "") {
+  const pattern = GOOGLE_MCP_REQUEST_PATTERNS[srv?.id];
+  return Boolean(pattern && pattern.test(String(prompt || "")));
+}
+
+/**
+ * Servidores MCP que devem entrar na chamada deste pedido: precisam estar
+ * conectados (ativados e, nos servidores do Google Workspace, com conta vinculada)
+ * e o pedido precisa de algo que eles façam.
+ */
+export function selectActiveGoogleMcpServers({ prompt = "", mcpEnabledApps = {}, mcpConfig = {} } = {}) {
+  return GOOGLE_MCP_SERVERS.filter((srv) => {
+    const connected = srv.requiresGoogleLogin
+      ? Boolean(mcpConfig.googleAccount?.email && mcpEnabledApps[srv.id])
+      : Boolean(mcpEnabledApps[srv.id]);
+    return connected && isGoogleMcpRequested(srv, prompt);
+  });
+}
+
 /** Function declarations (Function Calling) exposed to Gemini when each MCP server is active */
 export const GOOGLE_MCP_FUNCTION_DECLARATIONS = {
   geminiDocs: [
