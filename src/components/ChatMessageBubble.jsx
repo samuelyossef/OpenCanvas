@@ -362,9 +362,9 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
           </div>
         )}
 
-        {message.researchSteps?.length > 0 && (
+        {message.agentSteps?.length > 0 && (
           <div className="pt-1">
-            <ToolCallsSection toolCalls={message.researchSteps} />
+            <ToolCallsSection toolCalls={message.agentSteps} />
           </div>
         )}
 

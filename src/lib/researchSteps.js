@@ -71,6 +71,26 @@ export function reduceResearchSteps(steps, event, t) {
   }
 }
 
+const AGENT_CATEGORY = {
+  route: "agent",
+  thought: "agent",
+  skill: "skill",
+  tool: "tool",
+  governance: "agent",
+};
+
+/** One agent step from callGeminiTextAPI (route, skill, thought, tool) as a chat step. */
+export function agentStepToEntry(step, index) {
+  return {
+    tool_call_id: `agent-${index}`,
+    tool_name: step?.type || "step",
+    tool_category: AGENT_CATEGORY[step?.type] || "agent",
+    message: step?.label || step?.title || "",
+    output: step?.detail,
+    status: "running",
+  };
+}
+
 /** Marks every step still running as finished (or as an error when the run failed). */
 export function finishResearchSteps(steps, ok = true) {
   return steps.map((s) =>

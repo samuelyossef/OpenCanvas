@@ -2,7 +2,7 @@
 // and one row per step with its status and optional input/output. Adapted from the shadcn-style
 // "tool-calls-section" component: JSX, the app's own cn helper and neutral palette, lucide icons.
 import { useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, CircleAlert, Loader2, Sparkles, Wrench, Globe, Route } from "lucide-react";
+import { Bot, CheckCircle2, ChevronDown, CircleAlert, Loader2, Sparkles, Wrench, Globe, Route } from "lucide-react";
 import { cn } from "../lib/utils";
 import { t } from "../i18n";
 
@@ -10,6 +10,9 @@ const CATEGORY_ICONS = {
   search: Globe,
   research: Route,
   decisions: Sparkles,
+  skill: Sparkles,
+  agent: Bot,
+  tool: Wrench,
 };
 
 function CategoryIcon({ category, size = 16, className }) {
