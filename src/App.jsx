@@ -721,12 +721,6 @@ export function App() {
     [updateChatById]
   );
 
-  // Brush mask drawn in the Canvas image editor. The next image request in the Canvas chat sends it, then it is cleared.
-  const canvasImageMaskRef = useRef(null);
-  const handleCanvasImageMaskChange = useCallback((maskBase64) => {
-    canvasImageMaskRef.current = maskBase64 || null;
-  }, []);
-
   const handleOpenMessageInCanvas = useCallback(
     (message) => {
       soundEngine.play("canvas");
@@ -1420,17 +1414,14 @@ export function App() {
         const turnOcrSources = files.flatMap((f) => getOcrSources(f) || []);
 
         if (options.imageMode || currentCanvas.mode === "image") {
-          const maskBase64 = canvasImageMaskRef.current;
           const imgRes = await callNanoBananaImageAPI({
             prompt: promptText,
             files,
             previousImageBase64: currentCanvas.imageBase64 || null,
             previousImageMimeType: currentCanvas.imageMimeType || "image/png",
             imageModel: options.imageModel || getDefaultImageModel(),
-            maskBase64,
             signal: controller.signal,
           });
-          canvasImageMaskRef.current = null;
 
           updateChatById(targetChatId, (prev) => ({
             ...prev,
@@ -2364,9 +2355,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                 "min-h-0 flex-1",
                 isSpreadsheetCanvas
                   ? "w-full overflow-hidden p-0"
-                  : activeChat?.canvasData?.mode === "image"
-                    ? "overflow-hidden p-3 sm:p-4"
-                    : "overflow-y-auto px-4 py-8 sm:px-8 sm:py-12"
+                  : "overflow-y-auto px-4 py-8 sm:px-8 sm:py-12"
               )}
               style={{ contain: "content" }}
             >
@@ -2378,8 +2367,6 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                 isSpreadsheetCanvas={isSpreadsheetCanvas}
                 spreadsheetEditable={spreadsheetEditable}
                 onUpdateCanvasData={handleUpdateCanvasData}
-                onNotify={addNotification}
-                onMaskChange={handleCanvasImageMaskChange}
               />
             </div>
 
