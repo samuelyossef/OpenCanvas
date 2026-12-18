@@ -10,8 +10,8 @@ import { CanvasDocumentView } from "./components/CanvasDocumentView";
 import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
-import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
-import { buildDocumentIndex } from "./lib/ragDocuments";
+import { getOcrSources } from "./services/ocr/ocrAttachments.js";
+import { loadOrBuildDocumentIndex } from "./services/ragIndexStore";
 import { makeCoverageCheck } from "./services/deepResearchCoverage";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
@@ -1169,7 +1169,7 @@ export function App() {
               signal: controller.signal,
             });
           // Documents attached to this send: their OCR pages become passages the workers can cite as "documento".
-          const documentIndex = buildDocumentIndex(files.flatMap((f) => getOcrPages(f) || []));
+          const documentIndex = await loadOrBuildDocumentIndex(files);
           const research = await runResearchForChat({
             question: promptText,
             callText: researchCall,

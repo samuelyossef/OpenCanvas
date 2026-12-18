@@ -30,3 +30,23 @@ export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PE
     confidence: chunk.confidence,
   }));
 }
+
+/** Bump when the chunk format changes, so old cached chunks are ignored. */
+export const RAG_CACHE_VERSION = 1;
+
+/**
+ * Stable key for a set of attached files: same files in the same order give the same key.
+ * Uses name, size and last-modified time, so a changed file gets a new key.
+ */
+export function documentSetKey(files) {
+  const parts = (files || [])
+    .map((f) => `${f?.name ?? ""}|${f?.size ?? 0}|${f?.lastModified ?? 0}`)
+    .sort();
+  return `v${RAG_CACHE_VERSION}:${parts.join(";")}`;
+}
+
+/** Rebuilds the search index from stored chunks, without OCR pages. Null when there are no chunks. */
+export function indexFromChunks(chunks) {
+  if (!Array.isArray(chunks) || chunks.length === 0) return null;
+  return { index: buildBm25Index(chunks), chunks };
+}
