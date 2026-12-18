@@ -15,7 +15,26 @@ import { getOpenRouterApiKey } from "../config/apiKey";
 import { getFunctionPrefs } from "../config/openrouterPrefs";
 import { t } from "../i18n";
 import { useLanguage } from "../i18n/useLanguage.js";
-import { getActiveProvider, setActiveProvider } from "../config/modelPrefs";
+import { composerDefaults } from "../config/composerDefaults";
+import {
+  getActiveProvider,
+  getDefaultChatModel,
+  getDefaultImageModel,
+  setActiveProvider,
+  setDefaultChatModel,
+  setDefaultImageModel,
+  subscribeModelPrefs,
+} from "../config/modelPrefs";
+
+function readComposerDefaults() {
+  return composerDefaults({
+    provider: getActiveProvider(),
+    hasOpenRouterKey: Boolean(getOpenRouterApiKey()),
+    orChatModel: getFunctionPrefs("chat")?.model || "",
+    geminiChatModel: getDefaultChatModel(),
+    geminiImageModel: getDefaultImageModel(),
+  });
+}
 
 const PROVIDER_OPTIONS = [
   { id: "gemini", label: "Gemini" },
@@ -48,7 +67,9 @@ export const AIComposer = memo(function AIComposer({
   const [promptIdx, setPromptIdx] = useState(0);
   // Provedor usado agora: só um fica ligado. Espelha o "Provedor ativo" de Modelos e roteadores.
   // With OpenRouter, the selector shows only the primary Chat model; with Gemini, the Gemini list.
-  const [provider, setProvider] = useState(() => getActiveProvider());
+  // A escolha do composer é a mesma de "Modelos e roteadores" (padrão de texto e de imagem) e
+  // sobrevive a trocas de chat e de modo. Só muda por ação do usuário, ou quando ele muda em Configurações.
+  const [provider, setProvider] = useState(() => readComposerDefaults().provider);
   const hasOpenRouterKey = Boolean(getOpenRouterApiKey());
   const openRouterActive = !models && provider === "openrouter" && hasOpenRouterKey;
   const orPrimary = openRouterActive ? getFunctionPrefs("chat")?.model || "" : "";
@@ -60,15 +81,30 @@ export const AIComposer = memo(function AIComposer({
         : []
       : CHAT_MODELS);
   const [model, setModel] = useState(() =>
-    openRouterActive ? orPrimary : listModels[0]?.id || "Auto"
+    models ? models[0]?.id || "Auto" : readComposerDefaults().model
   );
+  const [imageModel, setImageModel] = useState(() => readComposerDefaults().imageModel);
+  const applyDefaults = () => {
+    const next = readComposerDefaults();
+    setProvider(next.provider);
+    setModel(next.model);
+    setImageModel(next.imageModel);
+  };
+  // Outro composer (chat principal ou Canvas) ou a tela de Modelos mudou a escolha: acompanha.
+  useEffect(() => subscribeModelPrefs(applyDefaults), []);
   const chooseProvider = (id) => {
     setActiveProvider(id);
-    setProvider(id);
-    const useOr = id === "openrouter" && hasOpenRouterKey;
-    setModel(useOr ? getFunctionPrefs("chat")?.model || "" : CHAT_MODELS[0].id);
+    applyDefaults();
   };
-  const [imageModel, setImageModel] = useState(NANO_BANANA_MODELS[0].id);
+  const chooseModel = (id) => {
+    if (imageMode) {
+      setImageModel(id);
+      setDefaultImageModel(id);
+      return;
+    }
+    setModel(id);
+    if (!openRouterActive) setDefaultChatModel(id);
+  };
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [research, setResearch] = useState(false);
@@ -532,10 +568,7 @@ export const AIComposer = memo(function AIComposer({
                             role="option"
                             aria-selected={selected}
                             onClick={() => {
-                              if (imageMode) setImageModel(m.id);
-                              else {
-                                setModel(m.id);
-                              }
+                              chooseModel(m.id);
                               setMenu(false);
                               inputRef.current?.focus();
                             }}

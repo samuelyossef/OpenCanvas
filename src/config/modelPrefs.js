@@ -15,12 +15,33 @@ function read(key, fallback) {
   }
 }
 
+const CHANGE_EVENT = "espaco-branco:model-prefs-change";
+
+/** Avisa as telas abertas (composers, painéis) que uma escolha de modelo ou provedor mudou. */
+export function notifyModelPrefsChanged() {
+  try {
+    if (typeof window?.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    }
+  } catch {
+    /* ambiente sem eventos */
+  }
+}
+
+/** Assina as mudanças de preferências. Devolve a função que cancela a assinatura. */
+export function subscribeModelPrefs(listener) {
+  if (typeof window?.addEventListener !== "function") return () => {};
+  window.addEventListener(CHANGE_EVENT, listener);
+  return () => window.removeEventListener(CHANGE_EVENT, listener);
+}
+
 function write(key, value) {
   try {
     window.localStorage.setItem(key, String(value));
   } catch {
     /* armazenamento indisponível */
   }
+  notifyModelPrefsChanged();
 }
 
 export function getDefaultChatModel() {
