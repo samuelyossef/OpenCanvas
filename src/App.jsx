@@ -10,7 +10,8 @@ import { CanvasDocumentView } from "./components/CanvasDocumentView";
 import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
-import { getOcrSources } from "./services/ocr/ocrAttachments.js";
+import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
+import { validateDocumentCitations } from "./lib/citations.js";
 import { loadOrBuildDocumentIndex } from "./services/ragIndexStore";
 import { ToolCallsSection } from "./components/ToolCallsSection";
 import { agentStepToEntry, finishResearchSteps } from "./lib/researchSteps";
@@ -1234,6 +1235,12 @@ export function App() {
           });
         }
 
+        // [Fonte: ...] in the answer must point to a page that was really sent (checked against the OCR pages).
+        const sentDocumentPages = files.flatMap((f) => getOcrPages(f) || []).map((p) => p.source);
+        if (sentDocumentPages.length && result.text) {
+          result = { ...result, text: validateDocumentCitations(result.text, sentDocumentPages).text };
+        }
+
         const docWorthy =
           Boolean(decisionInsights?.openInCanvas && decisionInsights?.intent !== "workspace") ||
           isDocumentWorthy(promptText, result.text, {
@@ -1493,7 +1500,11 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
 
         // Conversa vai para o chat do Canvas; só "documento" substitui o texto. Respostas vazias ou não estruturadas não apagam nada.
         const reply = parseCanvasReply(result.text);
-        const nextContent = reply.document;
+        const sentDocumentPages = files.flatMap((f) => getOcrPages(f) || []).map((p) => p.source);
+        const nextContent =
+          reply.document && sentDocumentPages.length
+            ? validateDocumentCitations(reply.document, sentDocumentPages).text
+            : reply.document;
         const chatText = reply.chat || t(nextContent ? "app.docUpdatedCanvas" : "app.canvasNoChange");
 
         if (nextContent) {

@@ -15,7 +15,7 @@ test("a busca devolve achados com arquivo, página e confiança", () => {
   const doc = buildDocumentIndex(pages);
   const [first] = documentFindings(doc, "multa atraso");
   assert.ok(first.key.startsWith(DOC_KEY_PREFIX));
-  assert.equal(first.label, '"contrato.pdf", página 2 · confiança 90%');
+  assert.equal(first.label, '"contrato.pdf", página 2, linha 1 · confiança 90%');
   assert.match(first.text, /Multa por atraso/);
 });
 

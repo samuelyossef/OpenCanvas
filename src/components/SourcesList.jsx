@@ -21,7 +21,16 @@ export function SourcesList({ sources = [], title = null, className = "" }) {
           );
           return (
             <li key={`${src.uri}-${i}`} className="text-[12px] leading-snug">
-              {isDocument ? (
+              {isDocument && src.excerpt ? (
+                <details className="group max-w-full">
+                  <summary className="inline-flex max-w-full cursor-pointer list-none items-center gap-1.5 text-neutral-600 hover:text-neutral-900">
+                    {body}
+                  </summary>
+                  <p className="mt-1 whitespace-pre-wrap rounded-lg bg-neutral-100/80 p-2 text-[11px] leading-relaxed text-neutral-600">
+                    {src.excerpt}
+                  </p>
+                </details>
+              ) : isDocument ? (
                 <span className="inline-flex max-w-full items-center gap-1.5 text-neutral-600">{body}</span>
               ) : (
                 <a
