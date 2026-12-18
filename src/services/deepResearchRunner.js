@@ -3,6 +3,8 @@
 // goes through callGeminiTextAPI (Gemini or OpenRouter, whichever the user picked).
 import { runDeepResearch } from "./deepResearch.js";
 import { RESEARCH_LIMITS } from "../lib/deepResearchPlan.js";
+import { DOC_KEY_PREFIX, documentFindings } from "../lib/ragDocuments.js";
+import { missingByRule } from "./deepResearchCoverage.js";
 
 /** Removes [n] markers from a worker's text: its numbers mean nothing outside that call. */
 export function stripCitationMarkers(text) {
@@ -57,7 +59,7 @@ export function synthesisPrompt({ question, findings }) {
  * callText({ prompt, search, signal }) -> { text, sources } is the app's text call, bound to the user's model.
  * callDecisions({ prompt, signal }) -> { complexityScore } | null is the app's Decisions call.
  */
-export function createResearchDeps({ callText, callDecisions, signal }) {
+export function createResearchDeps({ callText, callDecisions, signal, documentIndex = null, checkCoverage = null }) {
   return {
     decide: async ({ question }) => {
       // When Decisions is unavailable, research still runs: "compare" is the safe middle ground.
@@ -84,17 +86,22 @@ export function createResearchDeps({ callText, callDecisions, signal }) {
       const result = await callText({ prompt: workerPrompt({ subquestion }), search: true, signal });
       const summary = stripCitationMarkers(result.text).slice(0, 1200);
       const sources = (result.sources || []).filter((s) => s.uri);
-      if (sources.length === 0) {
+      const webFindings = sources.map((s) => ({
+        key: s.uri,
+        label: s.title || s.domain || s.uri,
+        url: s.uri,
+        text: summary,
+      }));
+      // Passages from the user's documents (OCR) go next to the web findings.
+      const docFindings = documentFindings(documentIndex, subquestion);
+      const findings = [...webFindings, ...docFindings];
+      if (findings.length === 0) {
         return { findings: [{ key: `sem-fonte:${subquestion.slice(0, 80)}`, label: "Sem fonte web", text: summary }] };
       }
-      return {
-        findings: sources.map((s) => ({ key: s.uri, label: s.title || s.domain || s.uri, url: s.uri, text: summary })),
-      };
+      return { findings };
     },
 
-    // Deterministic for now: a subquestion without any finding is re-run once. A Jev check comes later.
-    checkCoverage: async ({ subquestions }) =>
-      subquestions.filter((q) => (q.findings || []).length === 0).map((q) => q.id),
+    checkCoverage: checkCoverage ?? (async ({ subquestions }) => missingByRule(subquestions)),
 
     synthesize: async ({ question, findings }) => {
       const result = await callText({ prompt: synthesisPrompt({ question, findings }), search: false, signal });
@@ -105,24 +112,39 @@ export function createResearchDeps({ callText, callDecisions, signal }) {
 
 /** Shape the chat already renders for sources: { index, uri, title, domain }. */
 export function toAppSources(sources = []) {
-  return (sources || []).map((s, i) => ({
-    index: s.index ?? i + 1,
-    uri: s.uri ?? s.url,
-    title: s.title ?? s.label ?? "",
-    domain: s.domain ?? "",
-  }));
+  return (sources || []).map((s, i) => {
+    const key = s.uri ?? s.url ?? s.key ?? "";
+    const isDoc = String(key).startsWith(DOC_KEY_PREFIX);
+    return {
+      index: s.index ?? s.n ?? i + 1,
+      uri: key,
+      title: s.title ?? s.label ?? "",
+      domain: isDoc ? "documento" : s.domain ?? "",
+    };
+  });
 }
 
 /**
  * Runs Deep Research for the chat. Returns the same fields the chat reads from callGeminiTextAPI,
  * plus the plan and the mode, so the message can show what happened.
  */
-export async function runResearchForChat({ question, callText, callDecisions, approve, onStatus = () => {}, signal }) {
-  const deps = createResearchDeps({ callText, callDecisions, signal });
+export async function runResearchForChat({
+  question,
+  callText,
+  callDecisions,
+  approve,
+  documentIndex = null,
+  checkCoverage = null,
+  resume = null,
+  onStatus = () => {},
+  signal,
+}) {
+  const deps = createResearchDeps({ callText, callDecisions, signal, documentIndex, checkCoverage });
   const result = await runDeepResearch({
     question,
     deps,
     approve,
+    resume,
     signal,
     onEvent: (event) => {
       if (event.type === "mode") onStatus(`Pesquisa em modo ${event.mode === "simple" ? "simples" : event.mode === "compare" ? "comparação" : "ampla"}`);
