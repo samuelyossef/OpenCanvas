@@ -3,6 +3,7 @@ import { t, withLanguage } from "../i18n/index.js";
 import { attachmentMeta, elapsedMs, logEvent, logFailure, nowMark, traced } from "../lib/activityLog.js";
 
 import { GEMINI_CONTENT_RULES, NANO_BANANA_MODELS, NO_RESPONSE_TEXT } from "../config/constants.js";
+import { resolveImagePrompt } from "../lib/imagePrompt.js";
 
 // Sent with a mask: the last image is a PNG where white marks the area to change.
 const MASK_EDIT_INSTRUCTION =
@@ -1008,8 +1009,10 @@ async function callNanoBananaImageAPIImpl({
   signal,
 }) {
   const imagePrefs = getFunctionPrefs("image");
+  const hasInputImages = files.length > 0 || Boolean(previousImageBase64);
+  const text = resolveImagePrompt(prompt, hasInputImages);
   if (isOpenRouterActive(getOpenRouterApiKey()) && imagePrefs.model) {
-    return generateImageWithOpenRouter({ prompt, files, previousImageBase64, previousImageMimeType, maskBase64, signal });
+    return generateImageWithOpenRouter({ prompt: text, files, previousImageBase64, previousImageMimeType, maskBase64, signal });
   }
   const parts = [];
 
@@ -1030,9 +1033,7 @@ async function callNanoBananaImageAPIImpl({
     parts.push({ text: MASK_EDIT_INSTRUCTION });
   }
 
-  parts.push({
-    text: prompt || "Crie uma imagem minimalista de estética limpa e editorial.",
-  });
+  parts.push({ text });
 
   const generationConfig = { responseModalities: ["TEXT", "IMAGE"] };
   const imageConfig = {};
@@ -1137,6 +1138,7 @@ async function generateImageWithOpenRouterImpl({ prompt, files, previousImageBas
   }
   // Same rule as Gemini: with attachments, the chat's previous image is not included as a reference.
   if (!files.length && previousImageBase64) references.push(`data:${previousImageMimeType};base64,${previousImageBase64}`);
+  prompt = resolveImagePrompt(prompt, references.length > 0);
   if (maskBase64) {
     references.push(`data:image/png;base64,${maskBase64}`);
     prompt = `${prompt || ""}\n\n${MASK_EDIT_INSTRUCTION}`.trim();
