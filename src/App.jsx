@@ -12,6 +12,7 @@ import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { loadOrBuildDocumentIndex } from "./services/ragIndexStore";
+import { ToolCallsSection } from "./components/ToolCallsSection";
 import { makeCoverageCheck } from "./services/deepResearchCoverage";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
@@ -187,6 +188,8 @@ export function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isCanvasGenerating, setIsCanvasGenerating] = useState(false);
   const [agentLiveStatus, setAgentLiveStatus] = useState("");
+  // Steps of the research run in progress, shown live in the chat until the answer is saved.
+  const [liveResearchSteps, setLiveResearchSteps] = useState([]);
   const [speakingId, setSpeakingId] = useState(null);
   const [loadingTtsId, setLoadingTtsId] = useState(null);
 
@@ -1153,6 +1156,7 @@ export function App() {
 
         let result;
         let researchPlan = null;
+        let researchSteps = [];
         if (options.research) {
           // Deep Research: planner, parallel search workers and a cited report, all with the same model the user picked.
           const researchCall = (args) =>
@@ -1185,13 +1189,16 @@ export function App() {
             }),
             resume: options.resumePlan || null,
             onStatus: (label) => setAgentLiveStatus(label),
+            onSteps: (steps) => setLiveResearchSteps(steps),
             signal: controller.signal,
           });
           if (research.cancelled) {
             setAgentLiveStatus("");
+            setLiveResearchSteps([]);
             return;
           }
           researchPlan = research.plan;
+          researchSteps = research.steps || [];
           result = {
             text: research.text,
             resolvedLabel: `Deep Research (${research.researchMode}) · ${options.model || getDefaultChatModel()}`,
@@ -1254,6 +1261,7 @@ export function App() {
           isResearchArtifact: Boolean(options.research),
           // Keeps the plan and question so the research card can show progress and resume unfinished subquestions.
           researchPlan,
+          researchSteps,
           researchQuestion: researchPlan ? promptText : "",
           canvasTitle: docWorthy ? extractDocumentTitle(promptText, result.text) : "",
           timestamp: Date.now(),
@@ -1317,6 +1325,7 @@ export function App() {
       } finally {
         setIsGenerating(false);
         setAgentLiveStatus("");
+        setLiveResearchSteps([]);
         abortControllerRef.current = null;
       }
     },
@@ -2146,6 +2155,9 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                         <span className="size-2 animate-pulse rounded-full bg-neutral-900" />
                         <span>{agentLiveStatus || "Escrevendo…"}</span>
                       </div>
+                    )}
+                    {isGenerating && liveResearchSteps.length > 0 && (
+                      <ToolCallsSection toolCalls={liveResearchSteps} defaultExpanded />
                     )}
                     <div ref={messagesEndRef} />
                   </div>

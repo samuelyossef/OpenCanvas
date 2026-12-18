@@ -5,6 +5,7 @@ import { Bot, ChevronDown, Copy, Download, Edit3, Eye, Loader2, PenLine, Plug, R
 
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
+import { ToolCallsSection } from "./ToolCallsSection";
 import { cn } from "../lib/utils";
 import { DataChartBlockView, DataTableBlockView } from "./DataElements.jsx";
 import { splitChatContent } from "../lib/dataParsers.js";
@@ -267,21 +268,16 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             {showThoughts && (
               <div className="space-y-2.5 border-t border-neutral-200/70 px-3.5 py-3 text-xs text-neutral-600">
                 {message.agentTrace?.length > 0 && (
-                  <ul className="space-y-1">
-                    {message.agentTrace.map((step, sIdx) => (
-                      <li key={sIdx} className="flex items-start gap-2 text-[11px]">
-                        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-neutral-400" />
-                        <div className="min-w-0">
-                          <span className="font-medium text-neutral-800">{step.title}</span>
-                          {step.detail && (
-                            <span className="ml-1.5 font-mono text-[10px] text-neutral-400">
-                              {step.detail}
-                            </span>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  <ToolCallsSection
+                    toolCalls={message.agentTrace.map((step, sIdx) => ({
+                      tool_call_id: `trace-${sIdx}`,
+                      tool_name: step.type || "step",
+                      tool_category: step.type === "decision" ? "decisions" : "agent",
+                      message: step.title,
+                      output: step.detail,
+                      status: "done",
+                    }))}
+                  />
                 )}
                 {message.thoughts && (
                   <p className="whitespace-pre-line rounded-xl bg-white p-2.5 text-[11.5px] leading-relaxed text-neutral-600">
@@ -363,6 +359,12 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
         {message.sources?.length > 0 && (
           <div className="pt-2">
             <SourcesList sources={message.sources} />
+          </div>
+        )}
+
+        {message.researchSteps?.length > 0 && (
+          <div className="pt-1">
+            <ToolCallsSection toolCalls={message.researchSteps} />
           </div>
         )}
 
