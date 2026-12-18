@@ -18,6 +18,8 @@ import {
 import { ScrollArea as ScrollAreaPrimitive } from "radix-ui"
 import { createPortal } from "react-dom"
 
+import WorkbookFormatBar from "../WorkbookFormatBar"
+
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import {
@@ -1268,11 +1270,13 @@ export function XlsxViewerPreview({
   showDownload = true,
   showToolbar = true,
   showUpload = true,
+  formatBar = false,
   src,
   toolbarActions,
 }: {
   className?: string
   fileName?: string
+  formatBar?: boolean
   onWorkbookChange?: (snapshot: Uint8Array) => void
   readOnly?: boolean
   showDownload?: boolean
@@ -1292,6 +1296,7 @@ export function XlsxViewerPreview({
       showDownload={showDownload}
       showToolbar={showToolbar}
       showUpload={showUpload}
+      formatBar={formatBar}
       toolbarActions={toolbarActions}
       url={src}
     />
@@ -1306,12 +1311,14 @@ function XlsxViewerContent({
   showDownload,
   showToolbar = true,
   showUpload,
+  formatBar = false,
   toolbarActions,
   url,
 }: {
   className?: string
   effectiveIsDark: boolean
   fileName?: string
+  formatBar?: boolean
   onWorkbookChange?: (snapshot: Uint8Array) => void
   readOnly?: boolean
   showDownload: boolean
@@ -1509,6 +1516,7 @@ function XlsxViewerContent({
         showDownloadButton={showDownload}
         showToolbar={showToolbar}
         showUploadButton={showUpload}
+        formatBar={formatBar}
         toolbarActions={toolbarActions}
         workbookBuffer={activeBuffer}
         workbookIdentity={activeIdentity}
@@ -1528,12 +1536,14 @@ function XlsxWorkbookLoadedViewer({
   showDownloadButton,
   showToolbar = true,
   showUploadButton,
+  formatBar = false,
   toolbarActions,
   workbookBuffer,
   workbookIdentity,
 }: {
   className?: string
   fileName: string
+  formatBar?: boolean
   isDark: boolean
   onDownload: () => void
   onUploadClick: () => void
@@ -1613,7 +1623,13 @@ function XlsxWorkbookLoadedViewer({
         showDownloadButton={showDownloadButton}
         showToolbar={showToolbar}
         showUploadButton={showUploadButton}
-        toolbarActions={toolbarActions}
+        toolbarActions={
+          formatBar && !readOnly ? (
+            <WorkbookFormatBar controller={controller} />
+          ) : (
+            toolbarActions
+          )
+        }
         workbookIdentity={workbookIdentity}
       />
     </XlsxViewerProvider>
