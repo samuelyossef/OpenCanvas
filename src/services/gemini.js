@@ -1045,6 +1045,8 @@ async function callNanoBananaImageAPIImpl({
   };
 
   let response = await postWithBusyRetry(modelMeta.id);
+  // Id of the model that actually answered: it may be the reserve after a quota or availability error.
+  let answeredId = modelMeta.id;
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
     const quota = analyzeGeminiQuotaError(response.status, errText, modelMeta.id);
@@ -1053,6 +1055,7 @@ async function callNanoBananaImageAPIImpl({
     if (!shouldTryFallbackModel({ quota, hasFallback })) throwNanoBananaError(response.status, errText, modelMeta.id);
 
     response = await postWithBusyRetry(modelMeta.fallbackId);
+    answeredId = modelMeta.fallbackId;
     if (!response.ok) {
       const fallbackErrText = await response.text().catch(() => "");
       throwNanoBananaError(response.status, fallbackErrText, modelMeta.fallbackId);
@@ -1078,14 +1081,22 @@ async function callNanoBananaImageAPIImpl({
 
   if (!imageUrl) throw new Error("O modelo não retornou uma imagem.");
 
-  const modelName = modelMeta.name || "Nano Banana 3";
+  // The name shown must be the model that generated the image, not the one the user chose.
+  const answeredMeta = NANO_BANANA_MODELS.find((m) => m.id === answeredId) || modelMeta;
+  const modelName = answeredMeta.name || "Nano Banana 3";
+  const switchNote =
+    answeredId !== modelMeta.id
+      ? `Modelo usado: ${modelName}. ${modelMeta.name || "O modelo escolhido"} está sem cota ou indisponível agora, então usei o reserva.`
+      : "";
+  const baseCaption = caption.trim() || `Imagem gerada com ${modelName}.`;
 
   return {
     imageUrl,
     rawBase64,
     mimeType,
-    caption: caption.trim() || `Imagem gerada com ${modelName}.`,
+    caption: switchNote ? `${baseCaption}\n\n${switchNote}` : baseCaption,
     modelName,
+    fallbackFrom: answeredId !== modelMeta.id ? modelMeta.name : "",
   };
 }
 
