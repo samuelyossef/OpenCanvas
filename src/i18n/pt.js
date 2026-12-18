@@ -439,4 +439,13 @@ export default {
   "research.step.workers": "Buscando {count} subperguntas em paralelo",
   "research.step.coverage": "Checagem de cobertura",
   "research.step.coverageMissing": "{count} subperguntas sem fonte suficiente",
+  "agent.steps.used": "Usou {count} ferramentas",
+  "agent.steps.usedOne": "Usou 1 ferramenta",
+  "agent.category.research": "Pesquisa",
+  "agent.category.search": "Busca",
+  "agent.category.agent": "Agente",
+  "agent.category.tool": "Ferramenta",
+  "agent.category.skill": "Skill",
+  "agent.category.decisions": "Decisions",
+  "agent.category.governance": "Governança",
 };
