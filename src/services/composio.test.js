@@ -1,0 +1,60 @@
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+const store = new Map();
+globalThis.window = {
+  localStorage: {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  },
+};
+
+const { setComposioApiKey, getComposioUserId } = await import("../config/apiKey.js");
+const composio = await import("./composio.js");
+
+beforeEach(() => store.clear());
+
+const ok = (body) => async () => ({ ok: true, status: 200, json: async () => body });
+const fail = (status, body) => async () => ({ ok: false, status, json: async () => body });
+
+test("without a saved key it fails before any request", async () => {
+  let called = false;
+  await assert.rejects(
+    composio.listComposioToolkits({ fetchImpl: async () => { called = true; } }),
+    (e) => e.code === "missing_key",
+  );
+  assert.equal(called, false);
+});
+
+test("sends the key only in the header and a stable user id in the body", async () => {
+  setComposioApiKey("ak_secret_1234567");
+  let seen;
+  const fetchImpl = async (url, init) => {
+    seen = { url, init };
+    return { ok: true, status: 200, json: async () => ({ items: [{ slug: "gmail" }] }) };
+  };
+  const items = await composio.listComposioToolkits({ fetchImpl });
+  assert.deepEqual(items, [{ slug: "gmail" }]);
+  assert.equal(seen.url, "/api/composio");
+  assert.equal(seen.init.headers["x-composio-api-key"], "ak_secret_1234567");
+  assert.ok(!seen.init.body.includes("ak_secret_1234567"));
+  const body = JSON.parse(seen.init.body);
+  assert.equal(body.action, "toolkits");
+  assert.equal(body.userId, getComposioUserId());
+  assert.match(body.userId, /^ob_[0-9a-f]{24}$/);
+  assert.equal(getComposioUserId(), body.userId);
+});
+
+test("authorize returns the Connect Link", async () => {
+  setComposioApiKey("ak_secret_1234567");
+  const url = await composio.authorizeComposioToolkit("notion", { fetchImpl: ok({ redirectUrl: "https://connect.example/x" }) });
+  assert.equal(url, "https://connect.example/x");
+});
+
+test("maps proxy errors to clear messages", async () => {
+  setComposioApiKey("ak_secret_1234567");
+  await assert.rejects(composio.listComposioToolkits({ fetchImpl: fail(401, { error: "invalid_key" }) }), (e) => e.code === "invalid_key" && e.status === 401);
+  await assert.rejects(composio.listComposioToolkits({ fetchImpl: fail(404, null) }), (e) => e.code === "no_proxy");
+  await assert.rejects(composio.listComposioToolkits({ fetchImpl: async () => { throw new TypeError("offline"); } }), (e) => e.code === "network");
+});

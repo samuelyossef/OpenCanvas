@@ -1,0 +1,146 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handleComposio, sanitizeMessage } from "./composioHandler.js";
+
+const KEY = "ak_test1234567890";
+const USER = "user_abcdef12";
+
+function fakeClient(overrides = {}) {
+  const calls = [];
+  const session = {
+    toolkits: async () => ({
+      items: [
+        { slug: "gmail", name: "Gmail", isNoAuth: false, connection: { isActive: true, connectedAccount: { status: "ACTIVE", id: "c1" } } },
+        { slug: "notion", name: "Notion", isNoAuth: false },
+        { slug: "hackernews", name: "Hacker News", isNoAuth: true },
+      ],
+    }),
+    authorize: async (toolkit, options) => {
+      calls.push(["authorize", toolkit, options]);
+      return { id: "r1", status: "INITIATED", redirectUrl: "https://connect.example/link" };
+    },
+    search: async (params) => {
+      calls.push(["search", params]);
+      return { success: true, error: null, results: [{ useCase: "send email", primaryToolSlugs: ["GMAIL_SEND_EMAIL"] }] };
+    },
+    execute: async (slug, args) => {
+      calls.push(["execute", slug, args]);
+      return { data: { ok: true }, error: null, logId: "log_1", resultType: "completed" };
+    },
+    ...overrides,
+  };
+  return {
+    calls,
+    createClient: (apiKey) => ({
+      create: async (userId) => {
+        calls.push(["create", apiKey, userId]);
+        return session;
+      },
+    }),
+  };
+}
+
+const req = (body, headers = {}, method = "POST") => ({
+  method,
+  headers: { "x-composio-api-key": KEY, host: "app.example", ...headers },
+  body,
+});
+
+test("rejects methods other than POST", async () => {
+  const { createClient } = fakeClient();
+  const res = await handleComposio(req({}, {}, "GET"), { createClient });
+  assert.equal(res.status, 405);
+});
+
+test("requires the user's key in the header", async () => {
+  const { createClient } = fakeClient();
+  const res = await handleComposio(req({ action: "toolkits", userId: USER }, { "x-composio-api-key": "" }), { createClient });
+  assert.equal(res.status, 401);
+  assert.equal(res.body.error, "missing_key");
+});
+
+test("rejects a request from another origin", async () => {
+  const { createClient } = fakeClient();
+  const res = await handleComposio(
+    req({ action: "toolkits", userId: USER }, { origin: "https://evil.example" }),
+    { createClient },
+  );
+  assert.equal(res.status, 403);
+});
+
+test("accepts the same origin and forwarded host", async () => {
+  const { createClient } = fakeClient();
+  const res = await handleComposio(
+    req({ action: "toolkits", userId: USER }, { origin: "https://app.example", "x-forwarded-host": "app.example" }),
+    { createClient },
+  );
+  assert.equal(res.status, 200);
+});
+
+test("validates action and user id", async () => {
+  const { createClient } = fakeClient();
+  assert.equal((await handleComposio(req({ action: "nope", userId: USER }), { createClient })).body.error, "unknown_action");
+  assert.equal((await handleComposio(req({ action: "toolkits", userId: "x" }), { createClient })).body.error, "invalid_user_id");
+  assert.equal((await handleComposio(req("not json"), { createClient })).body.error, "invalid_json");
+});
+
+test("lists toolkits with connection state, using the key and user id from the request", async () => {
+  const { createClient, calls } = fakeClient();
+  const res = await handleComposio(req({ action: "toolkits", userId: USER }), { createClient });
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    res.body.items.map((i) => [i.slug, i.connected]),
+    [["gmail", true], ["notion", false], ["hackernews", true]],
+  );
+  assert.deepEqual(calls[0], ["create", KEY, USER]);
+});
+
+test("authorize returns the Connect Link and validates the callback URL", async () => {
+  const { createClient, calls } = fakeClient();
+  const ok = await handleComposio(
+    req({ action: "authorize", userId: USER, toolkit: "notion", callbackUrl: "https://app.example/settings" }),
+    { createClient },
+  );
+  assert.equal(ok.body.redirectUrl, "https://connect.example/link");
+  assert.deepEqual(calls.at(-1), ["authorize", "notion", { callbackUrl: "https://app.example/settings" }]);
+  const bad = await handleComposio(
+    req({ action: "authorize", userId: USER, toolkit: "notion", callbackUrl: "javascript:alert(1)" }),
+    { createClient },
+  );
+  assert.equal(bad.body.error, "invalid_callback_url");
+  const badToolkit = await handleComposio(req({ action: "authorize", userId: USER, toolkit: "no spaces" }), { createClient });
+  assert.equal(badToolkit.body.error, "invalid_toolkit");
+});
+
+test("search and execute pass validated input to the session", async () => {
+  const { createClient, calls } = fakeClient();
+  const search = await handleComposio(req({ action: "search", userId: USER, query: "send an email", toolkits: ["gmail", "bad slug"] }), { createClient });
+  assert.equal(search.body.results[0].primaryToolSlugs[0], "GMAIL_SEND_EMAIL");
+  assert.deepEqual(calls.at(-1)[1], { query: "send an email", toolkits: ["gmail"] });
+  const run = await handleComposio(req({ action: "execute", userId: USER, toolSlug: "GMAIL_FETCH_EMAILS", arguments: { max_results: 1 } }), { createClient });
+  assert.equal(run.body.logId, "log_1");
+  assert.equal(run.body.resultType, "completed");
+  assert.deepEqual(calls.at(-1), ["execute", "GMAIL_FETCH_EMAILS", { max_results: 1 }]);
+  const bad = await handleComposio(req({ action: "execute", userId: USER, toolSlug: "x; rm", arguments: {} }), { createClient });
+  assert.equal(bad.body.error, "invalid_tool");
+  const badArgs = await handleComposio(req({ action: "execute", userId: USER, toolSlug: "GMAIL_X", arguments: [1] }), { createClient });
+  assert.equal(badArgs.body.error, "invalid_arguments");
+});
+
+test("maps Composio errors without echoing the key", async () => {
+  const unauthorized = fakeClient({ toolkits: async () => { throw Object.assign(new Error(`bad key ${KEY}`), { status: 401 }); } });
+  const res = await handleComposio(req({ action: "toolkits", userId: USER }), { createClient: unauthorized.createClient });
+  assert.equal(res.status, 401);
+  assert.equal(res.body.error, "invalid_key");
+  assert.ok(!JSON.stringify(res.body).includes(KEY));
+
+  const limited = fakeClient({ toolkits: async () => { throw Object.assign(new Error("slow down"), { status: 429 }); } });
+  assert.equal((await handleComposio(req({ action: "toolkits", userId: USER }), { createClient: limited.createClient })).status, 429);
+
+  const down = fakeClient({ toolkits: async () => { throw new Error("boom"); } });
+  assert.equal((await handleComposio(req({ action: "toolkits", userId: USER }), { createClient: down.createClient })).status, 502);
+});
+
+test("sanitizeMessage hides the key and key-shaped tokens", () => {
+  assert.equal(sanitizeMessage("failed with ak_abcdefghijkl and custom123", "custom123"), "failed with [removed] and [removed]");
+});

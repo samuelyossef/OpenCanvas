@@ -57,3 +57,22 @@ export const getOpenRouterApiKey = () => read(OR_KEY_STORAGE);
 export const setOpenRouterApiKey = (value) => write(OR_KEY_STORAGE, value);
 export const getOpenRouterModel = () => read(OR_MODEL_STORAGE) || OPENROUTER_DEFAULT_MODEL;
 export const setOpenRouterModel = (value) => write(OR_MODEL_STORAGE, value);
+
+// Composio: the user's own project key, kept only in this browser and sent to /api/composio
+// (a thin proxy on this deployment) in a header on each request. Never in the code or the build.
+const COMPOSIO_KEY_STORAGE = "espaco-branco:composio-api-key";
+const COMPOSIO_USER_STORAGE = "espaco-branco:composio-user-id";
+
+export const getComposioApiKey = () => read(COMPOSIO_KEY_STORAGE);
+export const setComposioApiKey = (value) => write(COMPOSIO_KEY_STORAGE, value);
+
+/** Stable id for this browser. Each person brings their own Composio key, so this is their own tenant. */
+export function getComposioUserId() {
+  const existing = read(COMPOSIO_USER_STORAGE);
+  if (existing) return existing;
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  const id = `ob_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+  write(COMPOSIO_USER_STORAGE, id);
+  return id;
+}

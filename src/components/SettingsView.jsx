@@ -3,6 +3,7 @@ import { BookOpen, Bot, Calendar, Check, ChevronDown, Download, FileText, Folder
 
 import { GoogleLogoIcon } from "./icons";
 import { ModelsRoutersPanel } from "./ModelsRoutersPanel";
+import { ComposioPanel } from "./ComposioPanel";
 import { UserInstructionsPanel } from "./UserInstructionsPanel";
 import { cn } from "../lib/utils";
 import { LogsPanel } from "./LogsPanel";
@@ -551,6 +552,8 @@ export const SettingsView = memo(function SettingsView({
                   </div>
                 </div>
               </div>
+
+              <ComposioPanel />
             </>
           ) : settingsSection === "logs" ? (
             <LogsPanel />
