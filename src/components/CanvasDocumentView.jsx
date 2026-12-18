@@ -6,6 +6,7 @@ import "./ui";
 import { SourcesList } from "./SourcesList";
 
 import CanvasRichDocument from "./CanvasRichDocument";
+import CanvasImageEditor from "./CanvasImageEditor";
 const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
 const CanvasWorkbookView = lazy(() => import("./CanvasWorkbookView"));
 
@@ -17,20 +18,23 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
   isSpreadsheetCanvas,
   spreadsheetEditable,
   onUpdateCanvasData,
+  onNotify,
 }) {
   if (canvasData?.mode === "image" && canvasData?.imageUrl) {
     return (
-      <div className="mx-auto flex max-w-4xl flex-col items-center">
-        <div className="w-full overflow-hidden border border-neutral-200 bg-neutral-50">
-          <img
-            src={canvasData.imageUrl}
-            alt={canvasData.title || "Imagem no Canvas"}
-            className="max-h-[72dvh] w-full rounded-none bg-white object-contain"
-          />
-        </div>
-        {canvasData.title && (
-          <p className="mt-3 text-center text-xs text-neutral-500">{canvasData.title}</p>
-        )}
+      <div className="mx-auto flex h-full w-full max-w-5xl flex-col">
+        <CanvasImageEditor
+          key={canvasChatId}
+          imageUrl={canvasData.imageUrl}
+          title={canvasData.title}
+          onChange={(dataUrl) =>
+            onUpdateCanvasData?.(
+              { imageUrl: dataUrl, imageBase64: dataUrl.split(",")[1] || "", imageMimeType: "image/png" },
+              canvasChatId
+            )
+          }
+          onNotify={onNotify}
+        />
       </div>
     );
   }
