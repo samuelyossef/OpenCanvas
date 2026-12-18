@@ -23,12 +23,16 @@ export function buildDocumentIndex(pages) {
 /** Findings for one subquestion from the document index. Empty when nothing matches. */
 export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PER_SUBQUESTION) {
   if (!documentIndex) return [];
-  return searchBm25(documentIndex.index, subquestion, k).map(({ chunk }) => ({
-    key: `${DOC_KEY_PREFIX}${chunk.id}`,
-    label: formatSourceLine({ fileName: chunk.fileName, page: chunk.page, confidence: chunk.confidence }),
-    text: chunk.text.slice(0, 1200),
-    confidence: chunk.confidence,
-  }));
+  return searchBm25(documentIndex.index, subquestion, k).map(({ chunk }) => {
+    const excerpt = chunk.text.slice(0, 1200);
+    return {
+      key: `${DOC_KEY_PREFIX}${chunk.id}`,
+      label: formatSourceLine(chunk),
+      text: excerpt,
+      excerpt,
+      confidence: chunk.confidence,
+    };
+  });
 }
 
 /** Bump when the chunk format changes, so old cached chunks are ignored. */

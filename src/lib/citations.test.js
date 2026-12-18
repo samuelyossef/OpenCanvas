@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSourceList, citedSources, formatSourceLine, validateCitations } from "./citations.js";
+import { buildSourceList, citedSources, formatSourceLine, validateCitations, validateDocumentCitations } from "./citations.js";
 
 test("a lista de fontes é numerada na ordem e sem duplicatas", () => {
   const { sources, numberOf } = buildSourceList([
@@ -37,4 +37,30 @@ test("linha de fonte de arquivo traz página e confiança do OCR", () => {
     '"contrato.pdf", página 2 · confiança 91%'
   );
   assert.equal(formatSourceLine({ label: "Título da página", url: "https://a.com" }), "Título da página");
+});
+
+test("a citação de documento precisa existir: arquivo e página enviados", () => {
+  const known = [
+    { fileName: "contrato.pdf", page: 1 },
+    { fileName: "contrato.pdf", page: 2 },
+    { fileName: "foto.png", page: null },
+  ];
+  const text = 'A multa é de 2%. [Fonte: "contrato.pdf", página 2] Outro ponto [Fonte: "contrato.pdf", página 9] e [Fonte: "outro.pdf"] e [Fonte: "foto.png" · OCR local].';
+  const { text: cleaned, invalid } = validateDocumentCitations(text, known);
+  assert.match(cleaned, /\[Fonte: "contrato\.pdf", página 2\]/);
+  assert.match(cleaned, /\[Fonte: "foto\.png" · OCR local\]/);
+  assert.doesNotMatch(cleaned, /página 9/);
+  assert.doesNotMatch(cleaned, /outro\.pdf/);
+  assert.deepEqual(invalid, ['contrato.pdf, página 9', "outro.pdf"]);
+});
+
+test("a citação com linhas aparece no rótulo da fonte", () => {
+  assert.equal(
+    formatSourceLine({ fileName: "a.pdf", page: 3, lineStart: 4, lineEnd: 9, confidence: 0.91 }),
+    '"a.pdf", página 3, linhas 4–9 · confiança 91%'
+  );
+  assert.equal(
+    formatSourceLine({ fileName: "a.pdf", page: 3, lineStart: 4, lineEnd: 4 }),
+    '"a.pdf", página 3, linha 4'
+  );
 });

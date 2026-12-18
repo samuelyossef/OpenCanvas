@@ -122,6 +122,7 @@ export function toAppSources(sources = []) {
       uri: key,
       title: s.title ?? s.label ?? "",
       domain: isDoc ? "documento" : s.domain ?? "",
+      excerpt: s.excerpt ?? null,
     };
   });
 }
