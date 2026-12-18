@@ -51,12 +51,14 @@ description: Especialista em Google AI Studio, SDK @google/genai, Interactions A
     enabledByDefault: true,
     skillMd: `---
 name: deep-research
-description: Conduz investigações aprofundadas com cruzamento de fontes e síntese executiva.
+description: Pesquisa aprofundada com fontes verificadas e relatório estruturado. Use quando o usuário pedir pesquisa, comparação entre opções, análise de mercado ou tendências, ou um relatório com fontes.
 ---
 # Instruções da Skill
-1. Utilize \`google_search\` e \`url_context\` para verificar fatos atualizados.
-2. Estruture o relatório em: Resumo Executivo, Análise Comparativa (tabela Markdown), Pontos de Atenção e Conclusão Prática.
-3. Cite explicitamente as fontes consultadas.`,
+1. Pergunta direta, de resposta curta, não precisa desta skill: responda sem pesquisa extensa.
+2. Use \`google_search\` para fatos atualizados. Use \`url_context\` apenas para URLs que o usuário citou.
+3. Cada afirmação factual leva a fonte no formato [n]. Cite só fontes que vieram da busca ou que você leu.
+4. Estruture o relatório em: Resumo executivo (até 3 frases), Análise (tabela Markdown quando houver comparação), Pontos de atenção (o que é incerto ou contraditório) e Fontes (lista numerada).
+5. Se não achar fonte confiável, diga isso em vez de inventar um dado ou uma fonte.`,
   },
   {
     id: "data_analyst",
