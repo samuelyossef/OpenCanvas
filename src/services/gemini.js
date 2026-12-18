@@ -27,7 +27,7 @@ import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, p
 import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, GOOGLE_MCP_SERVERS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall } from "../mcp/googleMcp.js";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall, selectActiveGoogleMcpServers } from "../mcp/googleMcp.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -404,14 +404,10 @@ async function callGeminiTextAPIImpl({
   const activeMcpDeclarations = [];
   const activeMcpNames = [];
 
-  for (const srv of GOOGLE_MCP_SERVERS) {
-    const isAvailable = srv.requiresGoogleLogin
-      ? Boolean(mcpConfig.googleAccount?.email && mcpEnabledApps[srv.id])
-      : Boolean(mcpEnabledApps[srv.id]);
-    if (isAvailable) {
-      activeMcpNames.push(srv.name);
-      activeMcpDeclarations.push(...(GOOGLE_MCP_FUNCTION_DECLARATIONS[srv.id] || []));
-    }
+  // Só entram no fluxo os servidores conectados que o pedido realmente precisa.
+  for (const srv of selectActiveGoogleMcpServers({ prompt, mcpEnabledApps, mcpConfig })) {
+    activeMcpNames.push(srv.name);
+    activeMcpDeclarations.push(...(GOOGLE_MCP_FUNCTION_DECLARATIONS[srv.id] || []));
   }
 
   // On-demand selection (progressive disclosure) of the most suitable SKILL.md

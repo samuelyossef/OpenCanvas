@@ -513,7 +513,7 @@ test("Chat with attachment and MCP filters primary and fallbacks before sending 
   };
 
   await callGeminiTextAPI({
-    prompt: "Leia a imagem",
+    prompt: "Leia a imagem e consulte a documentação do Gemini API",
     files: [file],
     mcpEnabledApps: { geminiDocs: true },
     onAgentStep: () => {},
