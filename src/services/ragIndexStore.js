@@ -44,6 +44,19 @@ export function loadChunks(key) {
 }
 
 /**
+ * Index saved earlier under `key` (see documentSetKey). Used to resume a research run, whose
+ * attachments are no longer in the chat's send. Null when nothing is stored.
+ */
+export async function loadDocumentIndexByKey(key) {
+  if (!key) return null;
+  try {
+    return indexFromChunks(await loadChunks(key));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Document index for the attached files: from IndexedDB when stored, otherwise from their OCR pages
  * (then stored for next time). Returns null when there is no text to search.
  */

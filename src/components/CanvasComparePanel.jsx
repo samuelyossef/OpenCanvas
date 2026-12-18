@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import React, { useMemo, useState } from "react";
-import { findVersion, restoreFromVersion, versionsForStorage } from "../lib/canvasVersions";
+import { findVersion, restoreFromVersion, versionsForStorage, versionsBeforeReplace } from "../lib/canvasVersions";
 import { diffLines, summarizeDiff } from "../lib/textDiff";
 import { toastStore } from "../lib/notifications";
 
@@ -68,7 +68,8 @@ export default function CanvasComparePanel({ chatId, canvasData, onUpdateCanvasD
       return;
     }
 
-    onUpdateCanvasData(patch, chatId);
+    // The text being replaced becomes a version, so the restore can be undone from the list.
+    onUpdateCanvasData({ ...patch, versions: versionsBeforeReplace(canvasData, patch.content) }, chatId);
     toastStore.add({ text: t("compare.restored"), tone: "success", duration: 3800 });
   };
 
