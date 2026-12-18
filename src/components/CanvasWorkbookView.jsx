@@ -108,6 +108,7 @@ export default function CanvasWorkbookView({ workbookId, workbookName = "", titl
           fileName={workbookExportName(title)}
           onWorkbookChange={readOnly ? undefined : handleWorkbookChange}
           readOnly={readOnly}
+          formatBar={!readOnly}
           showDownload={false}
           showUpload={false}
           className="h-full! min-h-0 w-full rounded-none border-0"
