@@ -1,6 +1,7 @@
 // Preferências do OpenRouter por função (Chat, Canvas, Imagem, Voz, Decisions) e roteamento global.
 // Ficam só no localStorage do navegador. Chaves nunca entram aqui.
 import { getOpenRouterModel } from "./apiKey.js";
+import { notifyModelPrefsChanged } from "./modelPrefs.js";
 import { DEFAULT_ROUTING, normalizeSlugs, MAX_FALLBACKS } from "../services/openrouterRouting.js";
 
 export { DEFAULT_ROUTING, normalizeSlugs };
@@ -106,6 +107,7 @@ function save(patch) {
     routing: { ...current.routing, ...(patch.routing || {}) },
   };
   writeRaw(next);
+  notifyModelPrefsChanged();
   return next;
 }
 
