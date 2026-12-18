@@ -41,6 +41,7 @@ import {
 import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./lib/workbookStore";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_SERVERS } from "./mcp/googleMcp";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
+import { runResearchForChat } from "./services/deepResearchRunner";
 import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
 import { getOpenRouterApiKey } from "./config/apiKey";
 import { getFunctionPrefs } from "./config/openrouterPrefs";
@@ -1166,24 +1167,65 @@ export function App() {
           return;
         }
 
-        const result = await callGeminiTextAPI({
-          prompt: promptText,
-          history: baseHistory,
-          files,
-          modelChoice: options.model || getDefaultChatModel(),
-          search: Boolean(options.search),
-          research: Boolean(options.research),
-          decisionInsights,
-          mcpEnabledApps: curMcpApps,
-          mcpConfig: curMcpCfg,
-          agentsMd: curAgentsMd,
-          enabledSkills: curSkills,
-          requestToolApproval,
-          onAgentStep: (step) => {
-            if (step?.label) setAgentLiveStatus(step.label);
-          },
-          signal: controller.signal,
-        });
+        let result;
+        if (options.research) {
+          // Deep Research: planner, parallel search workers and a cited report, all with the same model the user picked.
+          const researchCall = (args) =>
+            callGeminiTextAPI({
+              modelChoice: options.model || getDefaultChatModel(),
+              history: [],
+              files: [],
+              decisionInsights: null,
+              mcpEnabledApps: {},
+              mcpConfig: {},
+              agentsMd: curAgentsMd,
+              enabledSkills: {},
+              ...args,
+              signal: controller.signal,
+            });
+          const research = await runResearchForChat({
+            question: promptText,
+            callText: researchCall,
+            callDecisions: async () => decisionInsights,
+            approve: ({ plan }) =>
+              window.confirm(
+                `Pesquisa ampla: ${plan.subquestions.length} buscas em paralelo, com teto fixo de chamadas de texto. Continuar?`
+              ),
+            onStatus: (label) => setAgentLiveStatus(label),
+            signal: controller.signal,
+          });
+          if (research.cancelled) {
+            setAgentLiveStatus("");
+            return;
+          }
+          result = {
+            text: research.text,
+            resolvedLabel: `Deep Research (${research.researchMode}) · ${options.model || getDefaultChatModel()}`,
+            sources: research.sources,
+            mcpCalls: [],
+            thoughts: "",
+            agentTrace: [],
+          };
+        } else {
+          result = await callGeminiTextAPI({
+            prompt: promptText,
+            history: baseHistory,
+            files,
+            modelChoice: options.model || getDefaultChatModel(),
+            search: Boolean(options.search),
+            research: false,
+            decisionInsights,
+            mcpEnabledApps: curMcpApps,
+            mcpConfig: curMcpCfg,
+            agentsMd: curAgentsMd,
+            enabledSkills: curSkills,
+            requestToolApproval,
+            onAgentStep: (step) => {
+              if (step?.label) setAgentLiveStatus(step.label);
+            },
+            signal: controller.signal,
+          });
+        }
 
         const docWorthy =
           Boolean(decisionInsights?.openInCanvas && decisionInsights?.intent !== "workspace") ||
