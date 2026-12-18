@@ -13,6 +13,7 @@ import { SettingsView } from "./components/SettingsView";
 import { getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { loadOrBuildDocumentIndex } from "./services/ragIndexStore";
 import { ToolCallsSection } from "./components/ToolCallsSection";
+import { agentStepToEntry, finishResearchSteps } from "./lib/researchSteps";
 import { makeCoverageCheck } from "./services/deepResearchCoverage";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
@@ -1156,7 +1157,8 @@ export function App() {
 
         let result;
         let researchPlan = null;
-        let researchSteps = [];
+        // Steps of this answer (research or ordinary agent steps), saved on the message.
+        let agentSteps = [];
         if (options.research) {
           // Deep Research: planner, parallel search workers and a cited report, all with the same model the user picked.
           const researchCall = (args) =>
@@ -1198,7 +1200,7 @@ export function App() {
             return;
           }
           researchPlan = research.plan;
-          researchSteps = research.steps || [];
+          agentSteps = research.steps || [];
           result = {
             text: research.text,
             resolvedLabel: `Deep Research (${research.researchMode}) · ${options.model || getDefaultChatModel()}`,
@@ -1223,6 +1225,10 @@ export function App() {
             requestToolApproval,
             onAgentStep: (step) => {
               if (step?.label) setAgentLiveStatus(step.label);
+              if (step?.label || step?.type) {
+                agentSteps = [...agentSteps, agentStepToEntry(step, agentSteps.length)];
+                setLiveResearchSteps(agentSteps);
+              }
             },
             signal: controller.signal,
           });
@@ -1261,7 +1267,7 @@ export function App() {
           isResearchArtifact: Boolean(options.research),
           // Keeps the plan and question so the research card can show progress and resume unfinished subquestions.
           researchPlan,
-          researchSteps,
+          agentSteps: finishResearchSteps(agentSteps, true),
           researchQuestion: researchPlan ? promptText : "",
           canvasTitle: docWorthy ? extractDocumentTitle(promptText, result.text) : "",
           timestamp: Date.now(),
