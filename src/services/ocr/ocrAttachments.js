@@ -50,6 +50,14 @@ export function getOcrSources(file) {
 }
 
 /**
+ * Recognized lines per page of a finished OCR, for the document index of Deep Research.
+ * [{ source: { fileName, page? }, origin: "ocr", lines: [{ text, score }] }], or [] when there is none.
+ */
+export function getOcrPages(file) {
+  return finished.get(file)?.pages ?? [];
+}
+
+/**
  * For the OpenRouter path: the attachment is already a base64 inline part, as the chat payload has it.
  * Not cached per File (the payload has no File object); same contract as ocrAttachment.
  */
@@ -67,8 +75,8 @@ export async function ocrInlinePart(inlineData, fileName) {
 async function ocrImage(blob, fileName) {
   const { recognizeImage } = await import("./paddleOcr.js");
   const lines = await recognizeImage(blob);
-  const results = [{ source: { fileName }, lines }];
-  return { block: buildOcrBlock(results), sources: ocrSourceList(results) };
+  const results = [{ source: { fileName }, origin: "ocr", lines }];
+  return { block: buildOcrBlock(results), sources: ocrSourceList(results), pages: results };
 }
 
 async function ocrPdf(base64, fileName) {
@@ -84,9 +92,9 @@ async function ocrPdf(base64, fileName) {
     for (const { number } of pages) {
       const blob = await renderPdfPage(doc, number);
       const lines = await recognizeImage(blob);
-      results.push({ source: { fileName, page: number }, lines });
+      results.push({ source: { fileName, page: number }, origin: "ocr", lines });
     }
-    return { block: buildOcrBlock(results), sources: ocrSourceList(results) };
+    return { block: buildOcrBlock(results), sources: ocrSourceList(results), pages: results };
   } finally {
     doc.destroy();
   }

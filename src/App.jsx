@@ -10,7 +10,9 @@ import { CanvasDocumentView } from "./components/CanvasDocumentView";
 import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { SettingsView } from "./components/SettingsView";
-import { getOcrSources } from "./services/ocr/ocrAttachments.js";
+import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
+import { buildDocumentIndex } from "./lib/ragDocuments";
+import { makeCoverageCheck } from "./services/deepResearchCoverage";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import {
@@ -1168,6 +1170,7 @@ export function App() {
         }
 
         let result;
+        let researchPlan = null;
         if (options.research) {
           // Deep Research: planner, parallel search workers and a cited report, all with the same model the user picked.
           const researchCall = (args) =>
@@ -1183,6 +1186,8 @@ export function App() {
               ...args,
               signal: controller.signal,
             });
+          // Documents attached to this send: their OCR pages become passages the workers can cite as "documento".
+          const documentIndex = buildDocumentIndex(files.flatMap((f) => getOcrPages(f) || []));
           const research = await runResearchForChat({
             question: promptText,
             callText: researchCall,
@@ -1191,6 +1196,12 @@ export function App() {
               window.confirm(
                 `Pesquisa ampla: ${plan.subquestions.length} buscas em paralelo, com teto fixo de chamadas de texto. Continuar?`
               ),
+            documentIndex,
+            checkCoverage: makeCoverageCheck({
+              hasOpenRouterKey: Boolean(getOpenRouterApiKey()),
+              signal: controller.signal,
+            }),
+            resume: options.resumePlan || null,
             onStatus: (label) => setAgentLiveStatus(label),
             signal: controller.signal,
           });
@@ -1198,6 +1209,7 @@ export function App() {
             setAgentLiveStatus("");
             return;
           }
+          researchPlan = research.plan;
           result = {
             text: research.text,
             resolvedLabel: `Deep Research (${research.researchMode}) · ${options.model || getDefaultChatModel()}`,
@@ -1258,6 +1270,9 @@ export function App() {
           ],
           isDocument: docWorthy,
           isResearchArtifact: Boolean(options.research),
+          // Keeps the plan and question so the research card can show progress and resume unfinished subquestions.
+          researchPlan,
+          researchQuestion: researchPlan ? promptText : "",
           canvasTitle: docWorthy ? extractDocumentTitle(promptText, result.text) : "",
           timestamp: Date.now(),
         };
@@ -1335,6 +1350,23 @@ export function App() {
         options,
         baseHistory: currentChat.messages || [],
         targetChatId: currentChat.id,
+      });
+    },
+    [executeMainTurn]
+  );
+
+  // Resumes a research run: only the subquestions not yet done run again, with no new user message in the chat.
+  const handleResumeResearch = useCallback(
+    (message) => {
+      if (!message?.researchPlan) return;
+      const currentChat = latestChatRef.current;
+      executeMainTurn({
+        promptText: message.researchQuestion || message.researchPlan.question || "",
+        files: [],
+        options: { research: true, resumePlan: message.researchPlan },
+        baseHistory: currentChat.messages || [],
+        targetChatId: currentChat.id,
+        userMsgId: "resume",
       });
     },
     [executeMainTurn]
@@ -2117,6 +2149,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                         onOpenInCanvas={handleOpenMessageInCanvas}
                         onDismissCanvasPrompt={handleDismissCanvasPrompt}
                         onChooseWorkbookMode={handleChooseWorkbookMode}
+                        onResumeResearch={handleResumeResearch}
                         onCopy={handleCopyText}
                         onSpeak={handleSpeakText}
                         speakingId={speakingId}
