@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { reduceResearchSteps, finishResearchSteps } from "./researchSteps.js";
+import { reduceResearchSteps, finishResearchSteps, agentStepToEntry } from "./researchSteps.js";
 
 const t = (key, vars = {}) => `${key}${vars.count ?? ""}${vars.mode ?? ""}`;
 const plan = { subquestions: [{ id: "q1", text: "preço do café" }, { id: "q2", text: "clima em Recife" }] };
@@ -35,4 +35,14 @@ test("finish marks running steps as done, or error when the run failed", () => {
 test("unknown events leave the steps untouched", () => {
   const steps = [{ tool_call_id: "x", status: "done" }];
   assert.equal(reduceResearchSteps(steps, { type: "resume" }, t), steps);
+});
+
+test("ordinary chat steps map to entries with a category and running status", () => {
+  const entry = agentStepToEntry({ type: "tool", label: "Executando ferramenta MCP: buscar()", detail: "{}" }, 2);
+  assert.equal(entry.tool_call_id, "agent-2");
+  assert.equal(entry.tool_category, "tool");
+  assert.equal(entry.message, "Executando ferramenta MCP: buscar()");
+  assert.equal(entry.status, "running");
+  assert.equal(agentStepToEntry({ type: "route", label: "Modelo" }, 0).tool_category, "agent");
+  assert.equal(agentStepToEntry({ type: "unknown", label: "x" }, 0).tool_category, "agent");
 });
