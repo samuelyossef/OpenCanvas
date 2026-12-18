@@ -2280,7 +2280,9 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                 "min-h-0 flex-1",
                 isSpreadsheetCanvas
                   ? "w-full overflow-hidden p-0"
-                  : "overflow-y-auto px-4 py-8 sm:px-8 sm:py-12"
+                  : activeChat?.canvasData?.mode === "image"
+                    ? "overflow-hidden p-3 sm:p-4"
+                    : "overflow-y-auto px-4 py-8 sm:px-8 sm:py-12"
               )}
               style={{ contain: "content" }}
             >
@@ -2292,6 +2294,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                 isSpreadsheetCanvas={isSpreadsheetCanvas}
                 spreadsheetEditable={spreadsheetEditable}
                 onUpdateCanvasData={handleUpdateCanvasData}
+                onNotify={addNotification}
               />
             </div>
 
