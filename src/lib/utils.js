@@ -1,6 +1,7 @@
 
 import { OFFICE_FORMATS } from "./fileFormats.js";
 import { t } from "../i18n/index.js";
+import { versionsForStorage } from "./canvasVersions.js";
 
 
 
@@ -329,6 +330,8 @@ export function sanitizeChatsForStorage(chats) {
           workbookId: chat.canvasData.workbookId || null,
           workbookName: chat.canvasData.workbookName || "",
           workbookReadOnly: Boolean(chat.canvasData.workbookReadOnly),
+          // Saved versions only; they are created explicitly by "Salvar nova versão".
+          versions: versionsForStorage(chat.canvasData.versions),
         }
       : { title: "", content: "", mode: "text", isResearchArtifact: false, sources: [], workbookId: null, workbookName: "" },
   }));

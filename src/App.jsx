@@ -3,12 +3,13 @@ import { t } from "./i18n";
 import { useLanguage } from "./i18n/useLanguage.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Archive, ArchiveRestore, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, ShieldAlert, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, GitCompare, Bell, CheckCheck } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, ShieldAlert, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, GitCompare, Bell, CheckCheck } from "lucide-react";
 
 import { AIComposer } from "./components/AIComposer";
 import { CanvasDocumentView } from "./components/CanvasDocumentView";
 import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
+import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { validateDocumentCitations } from "./lib/citations.js";
@@ -446,6 +447,13 @@ export function App() {
     [addNotification]
   );
 
+  const handleCopyCanvasDocument = useCallback(() => {
+    const canvas = latestChatRef.current?.canvasData;
+    const body = canvas?.content || "";
+    if (!body.trim()) return;
+    handleCopyText(canvas.title ? `# ${canvas.title}\n\n${body}` : body);
+  }, [handleCopyText]);
+
   const handleStopAudio = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause();
@@ -722,6 +730,24 @@ export function App() {
           ...patch,
         },
       }));
+    },
+    [updateChatById]
+  );
+
+  // Creates a version only when the user asks for it. Returns false when there is nothing new to save.
+  const handleSaveCanvasVersion = useCallback(
+    (chatId) => {
+      const currentChatId = chatId || latestChatRef.current.id;
+      const result = saveCanvasVersion(latestChatRef.current?.canvasData || {});
+      if (!result.saved) return false;
+      updateChatById(currentChatId, (prev) => ({
+        ...prev,
+        canvasData: {
+          ...(prev.canvasData || {}),
+          versions: result.canvasData.versions,
+        },
+      }));
+      return true;
     },
     [updateChatById]
   );
@@ -2325,6 +2351,18 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                   Boolean(activeChat?.canvasData?.content?.trim()) && (
                     <button
                       type="button"
+                      onClick={handleCopyCanvasDocument}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+                    >
+                      <Copy className="size-3.5" />
+                      <span className="hidden sm:inline">{t("canvas.copy")}</span>
+                    </button>
+                  )}
+
+                {activeChat?.canvasData?.mode !== "image" &&
+                  Boolean(activeChat?.canvasData?.content?.trim()) && (
+                    <button
+                      type="button"
                       onClick={() =>
                         handleSpeakText(
                           "canvas-doc",
@@ -2375,6 +2413,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                   chatId={activeChatId}
                   canvasData={activeChat?.canvasData}
                   onUpdateCanvasData={handleUpdateCanvasData}
+                  onSaveVersion={handleSaveCanvasVersion}
                 />
               </div>
             )}
