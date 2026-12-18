@@ -19,7 +19,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
   spreadsheetEditable,
   onUpdateCanvasData,
   onNotify,
-  onGenerateImage,
+  onMaskChange,
 }) {
   if (canvasData?.mode === "image" && canvasData?.imageUrl) {
     return (
@@ -35,7 +35,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
             )
           }
           onNotify={onNotify}
-          onGenerate={onGenerateImage}
+          onMaskChange={onMaskChange}
         />
       </div>
     );

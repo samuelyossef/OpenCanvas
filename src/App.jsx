@@ -719,22 +719,10 @@ export function App() {
     [updateChatById]
   );
 
-  // Edit requests from the Canvas image editor, sent through the app's image provider (Gemini or OpenRouter).
-  const generateCanvasImageEdit = useCallback(async ({ prompt, images, maskBase64, aspectRatio }) => {
-    const files = await Promise.all(
-      images.map(async (dataUrl, index) => {
-        const blob = await (await fetch(dataUrl)).blob();
-        return new File([blob], `canvas-${index}.png`, { type: blob.type || "image/png" });
-      })
-    );
-    const result = await callNanoBananaImageAPI({
-      prompt,
-      files,
-      maskBase64,
-      aspectRatio,
-      imageModel: getDefaultImageModel(),
-    });
-    return result.imageUrl;
+  // Brush mask drawn in the Canvas image editor. The next image request in the Canvas chat sends it, then it is cleared.
+  const canvasImageMaskRef = useRef(null);
+  const handleCanvasImageMaskChange = useCallback((maskBase64) => {
+    canvasImageMaskRef.current = maskBase64 || null;
   }, []);
 
   const handleOpenMessageInCanvas = useCallback(
@@ -1400,14 +1388,17 @@ export function App() {
         const turnOcrSources = files.flatMap((f) => getOcrSources(f) || []);
 
         if (options.imageMode || currentCanvas.mode === "image") {
+          const maskBase64 = canvasImageMaskRef.current;
           const imgRes = await callNanoBananaImageAPI({
             prompt: promptText,
             files,
             previousImageBase64: currentCanvas.imageBase64 || null,
             previousImageMimeType: currentCanvas.imageMimeType || "image/png",
             imageModel: options.imageModel || getDefaultImageModel(),
+            maskBase64,
             signal: controller.signal,
           });
+          canvasImageMaskRef.current = null;
 
           updateChatById(targetChatId, (prev) => ({
             ...prev,
@@ -2355,7 +2346,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                 spreadsheetEditable={spreadsheetEditable}
                 onUpdateCanvasData={handleUpdateCanvasData}
                 onNotify={addNotification}
-                onGenerateImage={generateCanvasImageEdit}
+                onMaskChange={handleCanvasImageMaskChange}
               />
             </div>
 
