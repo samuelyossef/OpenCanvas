@@ -58,3 +58,25 @@ test("maps proxy errors to clear messages", async () => {
   await assert.rejects(composio.listComposioToolkits({ fetchImpl: fail(404, null) }), (e) => e.code === "no_proxy");
   await assert.rejects(composio.listComposioToolkits({ fetchImpl: async () => { throw new TypeError("offline"); } }), (e) => e.code === "network");
 });
+
+test("shows what Composio reported next to the generic message, without the key", async () => {
+  setComposioApiKey("ak_secret_1234567");
+  await assert.rejects(
+    composio.listComposioToolkits({
+      fetchImpl: fail(401, { error: "invalid_key", message: "Invalid API key", step: "create_session", upstreamStatus: 401, requestId: "req_9" }),
+    }),
+    (e) => {
+      assert.equal(e.code, "invalid_key");
+      assert.match(e.message, /HTTP 401/);
+      assert.match(e.message, /create_session/);
+      assert.match(e.message, /Invalid API key/);
+      assert.match(e.message, /req_9/);
+      assert.ok(!e.message.includes("ak_secret_1234567"));
+      return true;
+    },
+  );
+  await assert.rejects(
+    composio.listComposioToolkits({ fetchImpl: fail(403, { error: "forbidden", message: "no scope", upstreamStatus: 403 }) }),
+    (e) => e.code === "forbidden" && /no scope/.test(e.message),
+  );
+});

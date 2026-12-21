@@ -4,12 +4,27 @@ import { t } from "../i18n/index.js";
 const ENDPOINT = "/api/composio";
 
 export class ComposioError extends Error {
-  constructor(code, message, status) {
+  constructor(code, message, status, detail) {
     super(message);
     this.name = "ComposioError";
     this.code = code;
     this.status = status;
+    this.detail = detail;
   }
+}
+
+/** One line with what Composio reported (never the key), so a rejection can be diagnosed. */
+export function describeComposioDetail(data) {
+  if (!data || typeof data !== "object") return "";
+  const parts = [];
+  if (data.upstreamStatus) parts.push(`HTTP ${data.upstreamStatus}`);
+  if (data.step) parts.push(data.step);
+  if (data.apiErrorCode) parts.push(data.apiErrorCode);
+  else if (data.code) parts.push(data.code);
+  if (data.message) parts.push(data.message);
+  if (data.cause && data.cause !== data.message) parts.push(data.cause);
+  if (data.requestId) parts.push(`request ${data.requestId}`);
+  return parts.join(" · ");
 }
 
 function messageFor(code, detail) {
@@ -18,6 +33,8 @@ function messageFor(code, detail) {
       return t("composio.err.missingKey");
     case "invalid_key":
       return t("composio.err.invalidKey");
+    case "forbidden":
+      return t("composio.err.forbidden");
     case "rate_limited":
       return t("composio.err.rateLimited");
     case "composio_unavailable":
@@ -51,8 +68,10 @@ async function call(action, params = {}, { fetchImpl = fetch, signal } = {}) {
   }
   if (!res.ok) {
     const code = data?.error || (res.status === 404 ? "no_proxy" : "generic");
-    const message = code === "no_proxy" ? t("composio.err.noProxy") : messageFor(code, data?.message);
-    throw new ComposioError(code, message, res.status);
+    const base = code === "no_proxy" ? t("composio.err.noProxy") : messageFor(code, data?.message);
+    const detail = describeComposioDetail(data);
+    const message = detail ? `${base} ${t("composio.err.detail", { detail })}` : base;
+    throw new ComposioError(code, message, res.status, detail || undefined);
   }
   return data;
 }
