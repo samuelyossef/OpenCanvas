@@ -147,4 +147,4 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
   );
 });
 
-/** Página dedicada de Configurações (Agentes & Skills, Google Workspace MCP e Geral) */
+/** Página dedicada de Configurações (Agentes & Skills, Apps conectados e Geral) */

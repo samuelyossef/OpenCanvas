@@ -206,7 +206,7 @@ test("provider follows routing and order suppresses sort in Chat Completions", (
   assert.equal(body.provider.sort, undefined);
 });
 
-test("google_search becomes a single Exa server tool and stays alongside the MCP functions", () => {
+test("google_search becomes a single Exa server tool and stays alongside the function tools", () => {
   const body = toOpenRouterBody(
     {
       ...textPayload(),
@@ -496,7 +496,7 @@ test("saved Canvas model missing from the catalog fails before any POST", async 
   assert.equal(chatCalls().length, 0);
 });
 
-test("Chat with attachment and MCP filters primary and fallbacks before sending the reference", async () => {
+test("Chat with attachment filters primary and fallbacks before sending the reference", async () => {
   configure({
     openRouterKey: "sk-test",
     chat: { model: "acme/chat-text", fallbacks: ["acme/chat", "acme/chat-multimodal"] },
@@ -513,9 +513,8 @@ test("Chat with attachment and MCP filters primary and fallbacks before sending 
   };
 
   await callGeminiTextAPI({
-    prompt: "Leia a imagem e consulte a documentação do Gemini API",
+    prompt: "Leia a imagem",
     files: [file],
-    mcpEnabledApps: { geminiDocs: true },
     onAgentStep: () => {},
   });
 
@@ -523,7 +522,6 @@ test("Chat with attachment and MCP filters primary and fallbacks before sending 
   assert.equal(chatCalls()[0].body.model, "acme/chat");
   assert.equal(chatCalls()[0].body.model, "acme/chat");
   assert.equal(chatCalls()[0].body.models, undefined);
-  assert.ok(chatCalls()[0].body.tools.some((tool) => tool.type === "function"));
   assert.ok(
     chatCalls()[0].body.messages.some((message) =>
       Array.isArray(message.content) && message.content.some((part) => part.type === "image_url"),

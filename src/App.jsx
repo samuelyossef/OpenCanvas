@@ -3,7 +3,7 @@ import { t } from "./i18n";
 import { useLanguage } from "./i18n/useLanguage.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Archive, ArchiveRestore, Copy, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, ShieldAlert, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, GitCompare, Bell, CheckCheck } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, GitCompare, Bell, CheckCheck } from "lucide-react";
 
 import { AIComposer } from "./components/AIComposer";
 import { CanvasDocumentView } from "./components/CanvasDocumentView";
@@ -47,7 +47,7 @@ import {
   workbookTitleFromName,
 } from "./lib/canvasWorkbook";
 import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./lib/workbookStore";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_SERVERS } from "./mcp/googleMcp";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { runResearchForChat } from "./services/deepResearchRunner";
 import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
@@ -126,51 +126,6 @@ export function App() {
     };
   });
 
-  const [mcpEnabledApps, setMcpEnabledApps] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.mcpApps) || "null");
-      if (saved && typeof saved === "object") {
-        return { geminiDocs: true, ...saved };
-      }
-    } catch {
-      // ignore error
-    }
-    return {
-      geminiDocs: true,
-      drive: true,
-      gmail: true,
-      calendar: true,
-      docs: true,
-      sheets: true,
-    };
-  });
-
-  const [mcpConfig, setMcpConfig] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.mcpConfig) || "null");
-      if (saved && typeof saved === "object") {
-        return {
-          googleAccount: null,
-          oauthClientId: "",
-          customEndpoint: "",
-          autoApproveWrites: false,
-          ...saved,
-        };
-      }
-    } catch {
-      // ignore error
-    }
-    return {
-      googleAccount: null,
-      oauthClientId: "",
-      customEndpoint: "",
-      autoApproveWrites: false,
-    };
-  });
-
-  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
-  const [pendingToolApproval, setPendingToolApproval] = useState(null);
-
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.soundEnabled);
@@ -224,8 +179,8 @@ export function App() {
   const latestChatRef = useRef(activeChat);
   latestChatRef.current = activeChat;
 
-  const latestMcpStateRef = useRef({ mcpEnabledApps, mcpConfig, agentsMd, enabledSkills });
-  latestMcpStateRef.current = { mcpEnabledApps, mcpConfig, agentsMd, enabledSkills };
+  const latestAgentStateRef = useRef({ agentsMd, enabledSkills });
+  latestAgentStateRef.current = { agentsMd, enabledSkills };
 
   // Static base prompt memoized before the callbacks that use it
   const staticAgentSystemPrompt = useMemo(
@@ -253,21 +208,15 @@ export function App() {
     }
   }, [chats]);
 
+  // The removed Google Workspace integration saved an OAuth token here: erase it.
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.mcpApps, JSON.stringify(mcpEnabledApps));
+      localStorage.removeItem("espaco_branco_google_mcp_v1");
+      localStorage.removeItem("espaco_branco_google_mcp_cfg_v1");
     } catch {
       // ignore error
     }
-  }, [mcpEnabledApps]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.mcpConfig, JSON.stringify(mcpConfig));
-    } catch {
-      // ignore error
-    }
-  }, [mcpConfig]);
+  }, []);
 
   useEffect(() => {
     try {
@@ -313,7 +262,7 @@ export function App() {
   }, []);
 
   // --------------------------------------------------------------------------
-  // Notificações, Cópia, Áudio TTS e Login Google Workspace MCP
+  // Notificações, Cópia, Áudio TTS
   // --------------------------------------------------------------------------
   useEffect(() => {
     saveNotificationPrefs(window.localStorage, notificationPrefs);
@@ -412,33 +361,12 @@ export function App() {
     setNotifications((prev) =>
       prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
     );
-    if (item.actionTarget === "settings-mcp") {
-      setSettingsSection("google-mcp");
-      setSettingsPageOpen(true);
-      setCanvasOpen(false);
-      setNotificationsOpen(false);
-    } else if (item.actionTarget === "canvas") {
+    if (item.actionTarget === "canvas") {
       setSettingsPageOpen(false);
       setCanvasOpen(true);
       setNotificationsOpen(false);
     }
   }, []);
-
-  const requestToolApproval = useCallback(
-    ({ toolName, args }) =>
-      new Promise((resolve) => {
-        addNotification(t("app.notif.permTitle"), t("app.notif.permBody", { tool: toolName }), "warning", null, "permissions");
-        setPendingToolApproval({
-          toolName,
-          args,
-          resolve: (decision) => {
-            setPendingToolApproval(null);
-            resolve(Boolean(decision));
-          },
-        });
-      }),
-    [addNotification]
-  );
 
   const handleCopyText = useCallback(
     (text) => {
@@ -498,144 +426,6 @@ export function App() {
     },
     [speakingId, handleStopAudio, addNotification]
   );
-
-  const completeGoogleAccountSession = useCallback(
-    (accountPayload) => {
-      setMcpConfig((prev) => ({
-        ...prev,
-        googleAccount: accountPayload,
-        accessToken: accountPayload.accessToken || prev.accessToken || "",
-      }));
-      setMcpEnabledApps((prev) => ({
-        geminiDocs: true,
-        drive: prev.drive ?? true,
-        gmail: prev.gmail ?? true,
-        calendar: prev.calendar ?? true,
-        docs: prev.docs ?? true,
-        sheets: prev.sheets ?? true,
-      }));
-      setIsConnectingGoogle(false);
-      addNotification(
-        "Conta Google conectada",
-        `${accountPayload.email} vinculada ao Google Workspace MCP`,
-        "success"
-      );
-    },
-    [addNotification]
-  );
-
-  const handleStartGoogleAccountLogin = useCallback(() => {
-    setIsConnectingGoogle(true);
-    const clientId = (mcpConfig.oauthClientId || "").trim();
-
-    const failGoogleLogin = () => {
-      setIsConnectingGoogle(false);
-      addNotification(t("app.notif.googleUnavailableTitle"), t("app.notif.googleUnavailableBody"), "error");
-    };
-
-    if (clientId && typeof window !== "undefined") {
-      const launchOAuth = () => {
-        try {
-          if (window.google?.accounts?.oauth2?.initTokenClient) {
-            const tokenClient = window.google.accounts.oauth2.initTokenClient({
-              client_id: clientId,
-              scope: [
-                "https://www.googleapis.com/auth/userinfo.email",
-                "https://www.googleapis.com/auth/userinfo.profile",
-                "https://www.googleapis.com/auth/drive.readonly",
-                "https://www.googleapis.com/auth/gmail.readonly",
-                "https://www.googleapis.com/auth/gmail.compose",
-                "https://www.googleapis.com/auth/calendar.events",
-              ].join(" "),
-              callback: async (tokenResponse) => {
-                if (tokenResponse?.error || !tokenResponse?.access_token) {
-                  setIsConnectingGoogle(false);
-                  addNotification(
-                    "Login Google cancelado",
-                    tokenResponse?.error_description || t("app.notif.authFailed"),
-                    "warning"
-                  );
-                  return;
-                }
-                let profile = {
-                  name: "Conta Google",
-                  email: "usuario@gmail.com",
-                  picture: "",
-                };
-                try {
-                  const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-                    headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
-                  });
-                  if (userRes.ok) {
-                    const info = await userRes.json();
-                    profile = {
-                      name: info.name || info.email || "Conta Google",
-                      email: info.email || "usuario@gmail.com",
-                      picture: info.picture || "",
-                    };
-                  }
-                } catch {
-                  // keep the default profile if userinfo does not respond
-                }
-                completeGoogleAccountSession({
-                  ...profile,
-                  accessToken: tokenResponse.access_token,
-                  connectedAt: new Date().toISOString(),
-                });
-              },
-            });
-            tokenClient.requestAccessToken({ prompt: "consent" });
-            return;
-          }
-        } catch {
-          // fallback below in case GSI is not loaded
-        }
-        failGoogleLogin();
-      };
-
-      if (window.google?.accounts?.oauth2) {
-        launchOAuth();
-        return;
-      }
-
-      const existingScript = document.getElementById("google-gsi-client-script");
-      if (!existingScript) {
-        const script = document.createElement("script");
-        script.id = "google-gsi-client-script";
-        script.src = "https://accounts.google.com/gsi/client";
-        script.async = true;
-        script.defer = true;
-        script.onload = launchOAuth;
-        script.onerror = () => {
-          script.remove();
-          failGoogleLogin();
-        };
-        document.body.appendChild(script);
-        return;
-      }
-      failGoogleLogin();
-      return;
-    }
-
-    window.setTimeout(() => {
-      completeGoogleAccountSession({
-        name: "Conta Google",
-        email: "usuario.google@gmail.com",
-        picture: "",
-        accessToken: `demo_oauth_${Date.now()}`,
-        connectedAt: new Date().toISOString(),
-      });
-    }, 260);
-  }, [mcpConfig.oauthClientId, completeGoogleAccountSession, addNotification]);
-
-  const handleDisconnectGoogleAccount = useCallback(() => {
-    setMcpConfig((prev) => ({
-      ...prev,
-      googleAccount: null,
-      accessToken: "",
-    }));
-    addNotification("Conta Google desconectada", "Workspace MCP pausado", "message");
-  }, [addNotification]);
 
   // --------------------------------------------------------------------------
   // Gerenciamento de Conversas e Histórico
@@ -1057,8 +847,7 @@ export function App() {
       setIsGenerating(true);
       setAgentLiveStatus(t("app.agentAnalyzing"));
 
-      const { mcpEnabledApps: curMcpApps, mcpConfig: curMcpCfg, agentsMd: curAgentsMd, enabledSkills: curSkills } =
-        latestMcpStateRef.current;
+      const { agentsMd: curAgentsMd, enabledSkills: curSkills } = latestAgentStateRef.current;
 
       const attachmentMeta = await Promise.all(
         files.map(async (f) => {
@@ -1198,8 +987,6 @@ export function App() {
               history: [],
               files: [],
               decisionInsights: null,
-              mcpEnabledApps: {},
-              mcpConfig: {},
               agentsMd: curAgentsMd,
               enabledSkills: {},
               ...args,
@@ -1243,7 +1030,6 @@ export function App() {
             text: research.text,
             resolvedLabel: `Deep Research (${research.researchMode}) · ${options.model || getDefaultChatModel()}`,
             sources: research.sources,
-            mcpCalls: [],
             thoughts: "",
             agentTrace: [],
           };
@@ -1256,11 +1042,8 @@ export function App() {
             search: Boolean(options.search),
             research: false,
             decisionInsights,
-            mcpEnabledApps: curMcpApps,
-            mcpConfig: curMcpCfg,
             agentsMd: curAgentsMd,
             enabledSkills: curSkills,
-            requestToolApproval,
             onAgentStep: (step) => {
               if (step?.label) setAgentLiveStatus(step.label);
               if (step?.label || step?.type) {
@@ -1279,7 +1062,7 @@ export function App() {
         }
 
         const docWorthy =
-          Boolean(decisionInsights?.openInCanvas && decisionInsights?.intent !== "workspace") ||
+          Boolean(decisionInsights?.openInCanvas) ||
           isDocumentWorthy(promptText, result.text, {
             research: Boolean(options.research),
             imageMode: false,
@@ -1293,7 +1076,6 @@ export function App() {
             ? `${result.resolvedLabel} · ${decisionInsights.summaryBadge}`
             : result.resolvedLabel,
           sources: result.sources || [],
-          mcpCalls: result.mcpCalls || [],
           thoughts: result.thoughts || "",
           agentTrace: [
             ...(decisionInsights
@@ -1380,7 +1162,7 @@ export function App() {
         abortControllerRef.current = null;
       }
     },
-    [updateChatById, requestToolApproval, addNotification, offerWorkbookChoice]
+    [updateChatById, addNotification, offerWorkbookChoice]
   );
 
   const handleSendMainMessage = useCallback(
@@ -1450,8 +1232,7 @@ export function App() {
 
       setIsCanvasGenerating(true);
 
-      const { mcpEnabledApps: curMcpApps, mcpConfig: curMcpCfg, agentsMd: curAgentsMd, enabledSkills: curSkills } =
-        latestMcpStateRef.current;
+      const { agentsMd: curAgentsMd, enabledSkills: curSkills } = latestAgentStateRef.current;
 
       if (!userMsgId) {
         const userCanvasMsg = {
@@ -1527,11 +1308,8 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
           search: Boolean(options.search),
           research: Boolean(options.research),
           isIncrementalEdit: hasExistingDoc,
-          mcpEnabledApps: curMcpApps,
-          mcpConfig: curMcpCfg,
           agentsMd: curAgentsMd,
           enabledSkills: curSkills,
-          requestToolApproval,
           systemInstruction: canvasSystemPrompt,
           signal: controller.signal,
         });
@@ -1614,7 +1392,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
         canvasAbortControllerRef.current = null;
       }
     },
-    [staticAgentSystemPrompt, updateChatById, requestToolApproval, addNotification]
+    [staticAgentSystemPrompt, updateChatById, addNotification]
   );
 
   const handleSendCanvasMessage = useCallback(
@@ -1665,18 +1443,6 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
   // --------------------------------------------------------------------------
   // Render-derived data (memoized for smoothness)
   // --------------------------------------------------------------------------
-  const activeMcpServers = useMemo(
-    () =>
-      GOOGLE_MCP_SERVERS.filter((srv) =>
-        srv.requiresGoogleLogin
-          ? Boolean(mcpConfig.googleAccount?.email && mcpEnabledApps[srv.id])
-          : Boolean(mcpEnabledApps[srv.id])
-      ),
-    [mcpEnabledApps, mcpConfig.googleAccount]
-  );
-
-  const activeMcpCount = activeMcpServers.length;
-
   const filteredChats = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
     return chats
@@ -1828,11 +1594,6 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
             >
               <Settings className="size-3.5" />
               <span className="hidden sm:inline">{t("app.settings")}</span>
-              {activeMcpCount > 0 && !settingsPageOpen && (
-                <span className="rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-800">
-                  MCP {activeMcpCount}
-                </span>
-              )}
             </button>
 
             <div className="relative">
@@ -2132,24 +1893,6 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
               })
             }
             onExportAgentsBundle={handleExportAgentsBundle}
-            mcpEnabledApps={mcpEnabledApps}
-            onToggleMcpApp={(srv) =>
-              setMcpEnabledApps((prev) => {
-                const next = !prev[srv.id];
-                addNotification(
-                  srv.name,
-                  next ? "Servidor MCP ativado" : "Desativado",
-                  next ? "success" : "message"
-                );
-                return { ...prev, [srv.id]: next };
-              })
-            }
-            mcpConfig={mcpConfig}
-            onChangeMcpConfig={(patch) => setMcpConfig((prev) => ({ ...prev, ...patch }))}
-            activeMcpCount={activeMcpCount}
-            isConnectingGoogle={isConnectingGoogle}
-            onStartGoogleLogin={handleStartGoogleAccountLogin}
-            onDisconnectGoogle={handleDisconnectGoogleAccount}
             chatsCount={chats.length}
             onSaveContextNow={() => {
               try {
@@ -2802,63 +2545,6 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                   )}
                 </div>
               </motion.aside>
-            </>
-          )}
-        </AnimatePresence>
-
-        {/* MODAL HUMAN-IN-THE-LOOP: APROVAÇÃO DE AÇÃO EXTERNA DO AGENTE */}
-        <AnimatePresence>
-          {pendingToolApproval && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-50 bg-black/25"
-              />
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 10 }}
-                transition={{ duration: 0.16 }}
-                className="fixed top-1/2 left-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-neutral-200 bg-white p-6 shadow-2xl"
-              >
-                <div className="flex items-center gap-2.5 text-amber-700">
-                  <ShieldAlert className="size-5 shrink-0" />
-                  <h3 className="text-base font-semibold text-neutral-900">
-                    {t("app.confirmAgentAction")}
-                  </h3>
-                </div>
-
-                <p className="mt-2 text-xs leading-relaxed text-neutral-600">
-                  O agente solicitou permissão para executar a ferramenta{" "}
-                  <code className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-neutral-900">
-                    {pendingToolApproval.toolName}()
-                  </code>
-                  :
-                </p>
-
-                <pre className="mt-3 max-h-40 overflow-auto rounded-2xl border border-neutral-200 bg-neutral-50 p-3 font-mono text-[11px] text-neutral-700">
-                  {JSON.stringify(pendingToolApproval.args, null, 2)}
-                </pre>
-
-                <div className="mt-5 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => pendingToolApproval.resolve(false)}
-                    className="cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-                  >
-                    Recusar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => pendingToolApproval.resolve(true)}
-                    className="cursor-pointer rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
-                  >
-                    Aprovar e executar
-                  </button>
-                </div>
-              </motion.div>
             </>
           )}
         </AnimatePresence>

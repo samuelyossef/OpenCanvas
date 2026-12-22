@@ -10,7 +10,7 @@ Editorial and conversational workspace built with React and Gemini models. Clean
 - Canvas for documents, with quick actions and export to Markdown and CSV.
 - Table extraction and display in Markdown.
 - Image generation and editing (Nano Banana family) and text-to-speech (TTS).
-- Optional Google Workspace integration via MCP (Gmail, Drive, Calendar), with human approval before any write.
+- Optional connected apps (Notion, Slack, GitHub and others) through Composio, with your own key.
 
 ## How to get your key
 
@@ -26,7 +26,7 @@ In **Settings > Models and routers**, paste a key from [openrouter.ai/keys](http
 
 | Function | OpenRouter route | Notes |
 | --- | --- | --- |
-| Chat | `POST /api/v1/chat/completions` | Fallbacks are sent in the `models` field; MCP tools depend on the model. |
+| Chat | `POST /api/v1/chat/completions` | Fallbacks are sent in the `models` field. |
 | Canvas | `POST /api/v1/chat/completions` | Asks for JSON; fallbacks without structured output are removed before sending. |
 | Image | `POST /api/v1/images` | Editing only with models that accept reference images (maximum 16). |
 | Voice | `POST /api/v1/audio/speech` | Voice and format are checked against the voice catalog; PCM is played as WAV. |
@@ -42,7 +42,7 @@ In **Settings > Models and routers**, paste a key from [openrouter.ai/keys](http
 
 ## Composio (optional)
 
-Bring your own [Composio](https://composio.dev) **project key** (`ak_...`) in **Settings > MCP** to connect apps such as Notion, Slack, and GitHub. This uses Composio Platform sessions.
+Bring your own [Composio](https://composio.dev) **project key** (`ak_...`) in **Settings > Connected apps** to connect apps such as Notion, Slack, and GitHub. This uses Composio Platform sessions.
 
 - **Thin proxy:** the browser calls `/api/composio`, a small Vercel function (`api/composio.js`). Composio's SDK runs only there, so it never loads in the browser.
 - **Your key, your account:** the key stays in your browser's `localStorage` and travels in the `x-composio-api-key` header on each call. The function uses it for that request only. It does not store, log, or return it, and it refuses requests from other origins.
@@ -52,15 +52,6 @@ Bring your own [Composio](https://composio.dev) **project key** (`ak_...`) in **
 - The agent can already call `searchComposioTools` and `executeComposioTool` from `src/services/composio.js`, but no chat flow uses them yet.
 
 The repository also carries the official `composio` agent skill in `.agents/skills/composio` for coding agents working on this integration.
-
-## Google Workspace (optional)
-
-1. In Google Cloud, enable the **Drive**, **Gmail**, **Calendar**, and **Sheets** APIs.
-2. On the consent screen, add the scopes `userinfo.email`, `userinfo.profile`, `drive.readonly`, `gmail.readonly`, `gmail.compose`, and `calendar.events`, and add your email as a test user.
-3. Create an OAuth client of type **Web application** with the JavaScript origins `http://localhost` and `http://localhost:5173` (plus your production domain). No redirect URI is needed.
-4. Paste the client ID into **Settings** and click **Sign in with Google**.
-
-Without the client ID, the app runs in demo mode: nothing is read or created in your account. Access expires in about 1 hour; after that, sign in again.
 
 ## Run locally
 
@@ -105,8 +96,6 @@ src/
   config/                 constants, API key storage, user preferences
   i18n/                   interface strings (en, pt, es) and the language hook
   services/               Gemini and OpenRouter clients, quotas, routing, column fill
-  mcp/
-    googleMcp.js          MCP tools for Google Workspace
   lib/                    parsers, file extraction, Canvas helpers, notifications
   components/             composer, messages, Canvas views, settings, UI primitives
 ```
@@ -117,7 +106,6 @@ Tests live next to the code as `*.test.js` and run with `npm test`.
 
 - API keys are not kept in the code. The `.env.example` file exists only as a reference, with no values.
 - Calls use the `x-goog-api-key` header, not `?key=` in the URL, so the key does not show up in access logs.
-- Write actions in Google Workspace (creating an email draft, creating an event) require confirmation, unless you enable automatic approval in Settings.
 - To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
 ## Contributing

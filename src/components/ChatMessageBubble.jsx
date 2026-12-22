@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 
 import React, { memo, useEffect, useMemo, useState } from "react";
-import { Bot, ChevronDown, Copy, Download, Edit3, Eye, Loader2, PenLine, Plug, RotateCcw, Sparkles, Square, Table2, Volume2, X } from "lucide-react";
+import { Bot, ChevronDown, Copy, Download, Edit3, Eye, Loader2, PenLine, RotateCcw, Sparkles, Square, Table2, Volume2, X } from "lucide-react";
 
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
@@ -286,21 +286,6 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 )}
               </div>
             )}
-          </div>
-        )}
-
-        {message.mcpCalls?.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {message.mcpCalls.map((call, idx) => (
-              <div
-                key={idx}
-                className="flex items-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/60 px-3 py-1.5 text-[11px] text-emerald-900"
-              >
-                <Plug className="size-3.5 shrink-0 text-emerald-700" />
-                <span className="font-semibold">{call.result?.app || "Google MCP"}</span>
-                <span className="text-emerald-700">· {call.name}</span>
-              </div>
-            ))}
           </div>
         )}
 

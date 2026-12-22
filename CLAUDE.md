@@ -19,14 +19,12 @@ CI runs `npm ci`, `npm audit --audit-level=high`, `npm run lint`, test and build
 - `src/App.jsx`: root component, send and edit flows (~2,900 lines; search it, do not read it whole). Put new logic in `src/lib` or `src/services`.
 - `src/services/`: Gemini and OpenRouter clients, routing, Deep Research, Composio
 - `src/lib/`: helpers (parsers, citations, RAG chunks, Canvas workbook and versions)
-- `src/mcp/googleMcp.js`: Google Workspace tools
-- `src/config/`: key storage and user preferences
+- `src/config/`: key storage, user preferences, AGENTS.md and skills
 
 ## Rules
 
 - New interface text goes in `src/i18n/en.js`, `pt.js` and `es.js`. Missing keys silently fall back to English.
 - Never name a local variable `t`: it shadows the translation function, and lint rejects it.
 - Keys live only in `localStorage` and travel in headers, never in URLs, logs or code.
-- Google Workspace writes need user confirmation unless the user enabled automatic approval.
 - Add or update tests for logic in `src/lib`, `src/services` and `src/config`.
 - `xlsx` is installed from `vendor/`; do not replace it with the npm version.

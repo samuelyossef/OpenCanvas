@@ -33,7 +33,7 @@ test("valores inválidos ou ausentes caem para o padrão", () => {
   assert.equal(prefs.inApp.errors, true);
   assert.equal(prefs.inApp.responses, false);
   assert.equal(prefs.inApp.activity, true);
-  assert.equal(prefs.browser.permissions, false);
+  assert.equal(prefs.browser.activity, false);
 });
 
 test("categorias desconhecidas são ignoradas na normalização", () => {
@@ -62,8 +62,8 @@ test("central respeita a categoria desligada", () => {
 });
 
 test("navegador só avisa com aba oculta, permissão concedida e categoria ligada", () => {
-  const prefs = normalizeNotificationPrefs({ browser: { permissions: true } });
-  const base = { prefs, category: "permissions", hidden: true, permission: "granted" };
+  const prefs = normalizeNotificationPrefs({ browser: { activity: true } });
+  const base = { prefs, category: "activity", hidden: true, permission: "granted" };
   assert.equal(shouldSendBrowserNotification(base), true);
   assert.equal(shouldSendBrowserNotification({ ...base, hidden: false }), false);
   assert.equal(shouldSendBrowserNotification({ ...base, permission: "default" }), false);
