@@ -141,6 +141,42 @@ test("maps Composio errors without echoing the key", async () => {
   assert.equal((await handleComposio(req({ action: "toolkits", userId: USER }), { createClient: down.createClient })).status, 502);
 });
 
+test("a 403 is reported as forbidden with sanitized upstream detail and the failing step", async () => {
+  const upstream = Object.assign(new Error(`scope missing for ${KEY}`), {
+    statusCode: 403,
+    code: "TS-SDK::API_ERROR",
+    apiErrorCode: "SCOPE_MISSING",
+    requestId: "req_123",
+    possibleFixes: ["Enable Session management"],
+    cause: new Error(`denied ${KEY}`),
+  });
+  const forbidden = fakeClient({ toolkits: async () => { throw upstream; } });
+  const res = await handleComposio(req({ action: "toolkits", userId: USER }), { createClient: forbidden.createClient });
+  assert.equal(res.status, 403);
+  assert.equal(res.body.error, "forbidden");
+  assert.equal(res.body.step, "toolkits");
+  assert.equal(res.body.upstreamStatus, 403);
+  assert.equal(res.body.apiErrorCode, "SCOPE_MISSING");
+  assert.equal(res.body.requestId, "req_123");
+  assert.deepEqual(res.body.possibleFixes, ["Enable Session management"]);
+  assert.ok(!JSON.stringify(res.body).includes(KEY));
+});
+
+test("a rejected key while creating the session reports that step", async () => {
+  const client = {
+    createClient: () => ({
+      create: async () => {
+        throw Object.assign(new Error("Invalid API key"), { statusCode: 401, requestId: "req_9" });
+      },
+    }),
+  };
+  const res = await handleComposio(req({ action: "toolkits", userId: USER }), client);
+  assert.equal(res.status, 401);
+  assert.equal(res.body.error, "invalid_key");
+  assert.equal(res.body.step, "create_session");
+  assert.equal(res.body.requestId, "req_9");
+});
+
 test("sanitizeMessage hides the key and key-shaped tokens", () => {
   assert.equal(sanitizeMessage("failed with ak_abcdefghijkl and custom123", "custom123"), "failed with [removed] and [removed]");
 });

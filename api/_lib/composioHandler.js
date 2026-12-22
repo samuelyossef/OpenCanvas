@@ -38,13 +38,38 @@ function sameOrigin(headers) {
   }
 }
 
-function classify(error, apiKey) {
-  const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+function shorten(value, apiKey, max = 200) {
+  if (value === undefined || value === null || value === "") return undefined;
+  return sanitizeMessage(String(value), apiKey).slice(0, max);
+}
+
+/** What Composio reported, with the key removed, so a rejected call can be diagnosed. */
+function upstreamDetail(error, apiKey) {
+  const status = Number(error?.status ?? error?.statusCode ?? error?.cause?.status ?? error?.response?.status);
+  const fixes = Array.isArray(error?.possibleFixes)
+    ? error.possibleFixes.slice(0, 3).map((fix) => shorten(fix, apiKey)).filter(Boolean)
+    : undefined;
+  const detail = {
+    upstreamStatus: Number.isFinite(status) && status > 0 ? status : undefined,
+    code: shorten(error?.code, apiKey, 80),
+    apiErrorCode: shorten(error?.apiErrorCode, apiKey, 80),
+    requestId: shorten(error?.requestId, apiKey, 80),
+    cause: shorten(error?.cause?.message, apiKey),
+    possibleFixes: fixes?.length ? fixes : undefined,
+  };
+  return Object.fromEntries(Object.entries(detail).filter(([, v]) => v !== undefined));
+}
+
+function classify(error, apiKey, step) {
+  const detail = { step, ...upstreamDetail(error, apiKey) };
+  const status = detail.upstreamStatus;
   const message = sanitizeMessage(error?.message, apiKey);
-  if (status === 401 || status === 403) return json(401, { error: "invalid_key", message });
-  if (status === 429) return json(429, { error: "rate_limited", message });
-  if (status >= 400 && status < 500) return json(400, { error: "composio_error", message });
-  return json(502, { error: "composio_unavailable", message });
+  const body = (code) => ({ error: code, message, ...detail });
+  if (status === 401) return json(401, body("invalid_key"));
+  if (status === 403) return json(403, body("forbidden"));
+  if (status === 429) return json(429, body("rate_limited"));
+  if (status >= 400 && status < 500) return json(400, body("composio_error"));
+  return json(502, body("composio_unavailable"));
 }
 
 /**
@@ -74,9 +99,11 @@ export async function handleComposio({ method, headers, body }, { createClient }
   if (!ACTIONS.includes(action)) return json(400, { error: "unknown_action" });
   if (!USER_ID_PATTERN.test(String(userId || ""))) return json(400, { error: "invalid_user_id" });
 
+  let step = "create_session";
   try {
     const composio = createClient(apiKey);
     const session = await composio.create(userId);
+    step = action;
 
     if (action === "toolkits") {
       const list = await session.toolkits();
@@ -136,6 +163,6 @@ export async function handleComposio({ method, headers, body }, { createClient }
       resultType: result?.resultType ?? "completed",
     });
   } catch (error) {
-    return classify(error, apiKey);
+    return classify(error, apiKey, step);
   }
 }

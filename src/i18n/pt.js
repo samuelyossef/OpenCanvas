@@ -504,4 +504,6 @@ export default {
   "composio.err.network": "Não foi possível falar com o servidor do app. Verifique sua internet.",
   "composio.err.noProxy": "A função /api/composio não existe aqui. Use a versão publicada na Vercel ou rode o app com npm run dev.",
   "composio.err.generic": "Não foi possível concluir a chamada ao Composio.",
+  "composio.err.forbidden": "O Composio negou o acesso. A chave pode ter permissões limitadas (escopo) ou ser de outro projeto.",
+  "composio.err.detail": "Detalhe: {detail}",
 };
