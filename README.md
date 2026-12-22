@@ -55,7 +55,7 @@ The repository also carries the official `composio` agent skill in `.agents/skil
 
 ## Run locally
 
-Requirements: Node.js 18 or higher.
+Requirements: Node.js 22.22.3 or higher (needed by `@composio/core`).
 
 ```bash
 git clone https://github.com/samuelyossef/openconvas.git
