@@ -740,5 +740,5 @@ export const AIComposer = memo(function AIComposer({
 /**
  * Bolha individual de mensagem no fluxo do chat:
  * - For the user: allows inline editing of the sent prompt and reprocessing.
- * - For the assistant: shows model/MCP badges, quick table extraction, generated images, sources, TTS audio, and a shortcut to the Canvas.
+ * - For the assistant: shows model badges, quick table extraction, generated images, sources, TTS audio, and a shortcut to the Canvas.
  */

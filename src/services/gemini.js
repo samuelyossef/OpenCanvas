@@ -27,7 +27,7 @@ import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, p
 import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD, GOOGLE_MCP_FUNCTION_DECLARATIONS, MCP_WRITE_TOOL_NAMES, executeGoogleMcpToolCall, selectActiveGoogleMcpServers } from "../mcp/googleMcp.js";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -41,14 +41,13 @@ const DECISION_QUESTIONS = {
       chat: "General conversation, Q&A, explanation, or troubleshooting.",
       document: "Writing or editing a poem, article, essay, report, email, or creative text.",
       image: "Generating, drawing, illustrating, or visually editing a picture, illustration, photo or artwork. Charts, tables, and data visualizations are NOT images: they belong to chat.",
-      workspace: "Interacting with Google Drive, Gmail, Calendar, Docs, or Sheets.",
     },
   },
   skill: {
     type: "choice",
     instructions: "Which specialized agent skill best fits this user request?",
     criteria: {
-      gemini_dev_expert: "Building with Gemini API, Google AI Studio, SDK @google/genai, MCP, or AI agents.",
+      gemini_dev_expert: "Building with Gemini API, Google AI Studio, SDK @google/genai, or AI agents.",
       research_agent: "In-depth web research, multi-source synthesis, or current facts investigation.",
       data_analyst: "Analyzing CSV/JSON datasets, spreadsheets, numbers, or Python calculations.",
       editorial_writer: "Drafting, rewriting, or polishing articles, essays, poems, or structured documents.",
@@ -121,7 +120,7 @@ function normalizeDecisionAnswers(answers) {
 
 /**
  * Evaluates in a single parallel forward pass (with 0 output tokens via gemini-decision-1):
- * - intent (choice): chat | document | image | workspace
+ * - intent (choice): chat | document | image
  * - skill (choice): the modular skill best suited on demand
  * - complexity (score 0..3): nível de profundidade analítica
  * - needs_live_web (noul): necessidade de pesquisa na web em tempo real
@@ -265,7 +264,6 @@ export function addCitationMarkers(text, supports = []) {
  * - Histórico conversacional, AGENTS.md e SKILL.md carregadas sob demanda (Progressive Disclosure)
  * - Telemetria de raciocínio (thought: true) e etapas do agente em tempo real
  * - Ferramentas nativas: Google Search, URL Context, Python Code Execution
- * - Function Calling execution loop for the Gemini Docs MCP and Google Workspace MCP
  * - Human-in-the-Loop governance for external write actions
  */
 /** Chamada de chat: o início e as tentativas são registrados no fluxo; aqui entram falhas e cancelamentos. */
@@ -288,12 +286,9 @@ async function callGeminiTextAPIImpl({
   research = false,
   isIncrementalEdit = false,
   decisionInsights = null,
-  mcpEnabledApps = {},
-  mcpConfig = {},
   agentsMd = DEFAULT_AGENTS_MD,
   enabledSkills = {},
   onAgentStep = null,
-  requestToolApproval = null,
   systemInstruction = "",
   signal,
 }) {
@@ -401,15 +396,6 @@ async function callGeminiTextAPIImpl({
   const detectedUrls = extractUrlsFromText(prompt);
   const activeTools = [];
   const activeBadges = [];
-  const activeMcpDeclarations = [];
-  const activeMcpNames = [];
-
-  // Só entram no fluxo os servidores conectados que o pedido realmente precisa.
-  for (const srv of selectActiveGoogleMcpServers({ prompt, mcpEnabledApps, mcpConfig })) {
-    activeMcpNames.push(srv.name);
-    activeMcpDeclarations.push(...(GOOGLE_MCP_FUNCTION_DECLARATIONS[srv.id] || []));
-  }
-
   // On-demand selection (progressive disclosure) of the most suitable SKILL.md
   const resolvedSkillId =
     research && enabledSkills.research_agent !== false
@@ -418,7 +404,7 @@ async function callGeminiTextAPIImpl({
       ? "data_analyst"
       : decisionInsights?.selectedSkill && enabledSkills[decisionInsights.selectedSkill] !== false
       ? decisionInsights.selectedSkill
-      : /\b(gemini|ai studio|@google\/genai|decisions api|nano banana|mcp|agente|agent)\b/i.test(prompt || "") &&
+      : /\b(gemini|ai studio|@google\/genai|decisions api|nano banana|agente|agent)\b/i.test(prompt || "") &&
         enabledSkills.gemini_dev_expert !== false
       ? "gemini_dev_expert"
       : null;
@@ -437,10 +423,6 @@ async function callGeminiTextAPIImpl({
 
   // Stable tool order to maximize implicit context caching
   const autoWebSearch = Boolean(decisionInsights?.needsLiveWeb);
-  if (activeMcpDeclarations.length > 0) {
-    activeTools.push({ functionDeclarations: activeMcpDeclarations });
-    activeBadges.push(`MCP (${activeMcpNames.length})`);
-  }
   if (search || research || detectedUrls.length > 0 || autoWebSearch) {
     activeTools.push({ google_search: {} });
     if (autoWebSearch && !search && !research) {
@@ -473,15 +455,6 @@ async function callGeminiTextAPIImpl({
       text: `Habilidade especializada ativa (${activeSkill.slug}/SKILL.md):\n${activeSkill.skillMd}`,
     });
   }
-  if (activeMcpNames.length > 0) {
-    systemParts.push({ text: `Data e hora atuais do usuário: ${new Date().toString()}.` });
-    systemParts.push({
-      text: `Servidores MCP (Model Context Protocol) ativos: ${activeMcpNames.join(
-        ", "
-      )}. Utilize as ferramentas MCP declaradas sempre que o pedido envolver documentação do Gemini/AI Studio ou aplicativos do Google Workspace.`,
-    });
-  }
-
   const basePayload = {
     contents,
     systemInstruction: {
@@ -540,7 +513,7 @@ async function callGeminiTextAPIImpl({
   let codeExecutionUsed = hasTabularOrStructuredData && !useOpenRouter;
 
   // 400 fallback: first remove only thinkingConfig; if it persists, also remove
-  // URL Context e Code Execution. O payload aceito é reutilizado no loop de ferramentas.
+  // URL Context e Code Execution. 
   // With OpenRouter, the 400 is already handled in the client itself (without reasoning); retrying here would redo the whole chain.
   if (!useOpenRouter && !response.ok && response.status === 400) {
     logEvent({ level: "warn", category: "chat", message: `${provedor} respondeu 400 em ${activeEndpointModel}; repetindo sem thinkingConfig`, details: { status: 400, modelo: activeEndpointModel } });
@@ -574,7 +547,7 @@ async function callGeminiTextAPIImpl({
     throw apiError;
   }
 
-  let data = await response.json();
+  const data = await response.json();
   applyEffectiveModel(data);
   const usage = data?.usageMetadata;
   const modeloResposta = data?.model || activeEndpointModel;
@@ -588,9 +561,8 @@ async function callGeminiTextAPIImpl({
       tokens: usage ? { entrada: usage.promptTokenCount, saida: usage.candidatesTokenCount, total: usage.totalTokenCount } : undefined,
     },
   });
-  let candidate = data?.candidates?.[0];
-  let parts = candidate?.content?.parts || [];
-  const executedMcpCalls = [];
+  const candidate = data?.candidates?.[0];
+  const parts = candidate?.content?.parts || [];
   const collectedThoughts = [];
   const agentTrace = routeTrace.map((title) => ({ type: "route", title }));
 
@@ -616,74 +588,6 @@ async function callGeminiTextAPIImpl({
   };
 
   extractThoughtsFromParts(parts);
-
-  for (let hop = 0; hop < 4; hop++) {
-    const fnCallParts = parts.filter((p) => p.functionCall);
-    if (fnCallParts.length === 0) break;
-
-    contents.push({ role: "model", parts });
-    const responseParts = [];
-    for (const part of fnCallParts) {
-      const fc = part.functionCall;
-      const isWriteAction = MCP_WRITE_TOOL_NAMES.has(fc.name);
-
-      onAgentStep?.({
-        type: "tool",
-        label: `Executando ferramenta MCP: ${fc.name}()`,
-      });
-
-      let toolResult;
-      if (isWriteAction && !mcpConfig.autoApproveWrites && typeof requestToolApproval === "function") {
-        const approved = await requestToolApproval({
-          toolName: fc.name,
-          args: fc.args || {},
-        });
-        if (!approved) {
-          toolResult = {
-            app: "Governança MCP (Human-in-the-Loop)",
-            status: "rejected_by_user",
-            message: "O usuário optou por não executar esta ação externa agora.",
-          };
-          agentTrace.push({
-            type: "governance",
-            title: `Ação bloqueada pelo usuário: ${fc.name}`,
-            detail: JSON.stringify(fc.args || {}),
-          });
-        } else {
-          toolResult = await executeGoogleMcpToolCall(fc, mcpConfig);
-          agentTrace.push({
-            type: "tool",
-            title:
-              toolResult?.status === "error" || toolResult?.status === "not_connected"
-                ? `Ação aprovada, mas não executada: ${fc.name}`
-                : `Ação aprovada e executada: ${fc.name}`,
-            detail: JSON.stringify(fc.args || {}),
-          });
-        }
-      } else {
-        toolResult = await executeGoogleMcpToolCall(fc, mcpConfig);
-        agentTrace.push({
-          type: "tool",
-          title: `Ferramenta MCP: ${fc.name}`,
-          detail: JSON.stringify(fc.args || {}),
-        });
-      }
-
-      executedMcpCalls.push({ name: fc.name, args: fc.args || {}, result: toolResult });
-      responseParts.push({
-        functionResponse: { name: fc.name, response: { result: toolResult } },
-      });
-    }
-    contents.push({ role: "user", parts: responseParts });
-
-    const followUpRes = await sendWithRetry({ ...payload, contents }, activeEndpointModel);
-    if (!followUpRes.ok) break;
-    data = await followUpRes.json();
-    applyEffectiveModel(data);
-    candidate = data?.candidates?.[0];
-    parts = candidate?.content?.parts || [];
-    extractThoughtsFromParts(parts);
-  }
 
   const rawText = parts
     .filter((p) => typeof p.text === "string" && !p.thought)
@@ -718,7 +622,6 @@ async function callGeminiTextAPIImpl({
     sources,
     hasUrlContext: urlContextUsed,
     hasCodeExecution: codeExecutionUsed,
-    mcpCalls: executedMcpCalls,
     thoughts: collectedThoughts.join("\n\n"),
     agentTrace,
     activeSkill,

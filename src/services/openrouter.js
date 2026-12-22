@@ -1,5 +1,5 @@
 // OpenRouter como provedor de texto. Recebe o payload no formato Gemini e devolve a resposta
-// in this same format, so chat, Canvas and the MCP loop keep working unchanged.
+// in this same format, so chat and Canvas keep working unchanged.
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { getOpenRouterApiKey } from "../config/apiKey.js";
 import { logEvent } from "../lib/activityLog.js";
