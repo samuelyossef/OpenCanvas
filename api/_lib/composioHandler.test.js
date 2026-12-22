@@ -95,6 +95,23 @@ test("lists toolkits with connection state, using the key and user id from the r
   assert.deepEqual(calls[0], ["create", KEY, USER]);
 });
 
+test("passes search, cursor and the connected filter to the catalog and returns the next cursor", async () => {
+  const seen = [];
+  const { createClient } = fakeClient({
+    toolkits: async (options) => {
+      seen.push(options);
+      return { items: [], cursor: "next_1" };
+    },
+  });
+  const res = await handleComposio(
+    req({ action: "toolkits", userId: USER, search: "  mail ", cursor: "c1", connectedOnly: true }),
+    { createClient },
+  );
+  assert.equal(res.body.cursor, "next_1");
+  await handleComposio(req({ action: "toolkits", userId: USER }), { createClient });
+  assert.deepEqual(seen, [{ limit: 48, search: "mail", cursor: "c1", isConnected: true }, { limit: 48 }]);
+});
+
 test("authorize returns the Connect Link and validates the callback URL", async () => {
   const { createClient, calls } = fakeClient();
   const ok = await handleComposio(

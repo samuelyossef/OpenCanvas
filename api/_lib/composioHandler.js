@@ -9,6 +9,7 @@ const TOOL_SLUG_PATTERN = /^[A-Za-z0-9_]{1,128}$/;
 const MAX_KEY_LENGTH = 4096;
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_ARGUMENTS_BYTES = 128 * 1024;
+const TOOLKITS_PAGE_SIZE = 48; // Composio allows at most 50 per page
 
 export const ACTIONS = ["toolkits", "authorize", "search", "execute"];
 
@@ -106,7 +107,14 @@ export async function handleComposio({ method, headers, body }, { createClient }
     step = action;
 
     if (action === "toolkits") {
-      const list = await session.toolkits();
+      const search = String(payload.search || "").trim().slice(0, 100);
+      const cursor = String(payload.cursor || "").slice(0, 500);
+      const list = await session.toolkits({
+        limit: TOOLKITS_PAGE_SIZE,
+        ...(search ? { search } : {}),
+        ...(cursor ? { cursor } : {}),
+        ...(payload.connectedOnly === true ? { isConnected: true } : {}),
+      });
       const items = (list?.items || []).map((item) => ({
         slug: item.slug,
         name: item.name,
@@ -115,7 +123,7 @@ export async function handleComposio({ method, headers, body }, { createClient }
         connected: Boolean(item.connection?.isActive) || Boolean(item.isNoAuth),
         status: item.connection?.connectedAccount?.status,
       }));
-      return json(200, { items });
+      return json(200, { items, cursor: list?.cursor || null });
     }
 
     if (action === "authorize") {
