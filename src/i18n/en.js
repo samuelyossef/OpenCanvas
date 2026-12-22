@@ -504,4 +504,6 @@ export default {
   "composio.err.network": "Could not reach the app server. Check your internet.",
   "composio.err.noProxy": "The /api/composio function does not exist here. Use the version deployed on Vercel or run the app with npm run dev.",
   "composio.err.generic": "Could not complete the Composio call.",
+  "composio.err.forbidden": "Composio denied access. The key may have limited permissions (scope) or belong to another project.",
+  "composio.err.detail": "Detail: {detail}",
 };
