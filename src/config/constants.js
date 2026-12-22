@@ -10,8 +10,6 @@
 /** Chaves de persistência local no navegador */
 export const STORAGE_KEYS = {
   chats: "espaco_branco_chats_v2",
-  mcpApps: "espaco_branco_google_mcp_v1",
-  mcpConfig: "espaco_branco_google_mcp_cfg_v1",
   soundEnabled: "espaco_branco_sound_v1",
   agentsMd: "espaco_branco_agents_md_v1",
   skillsConfig: "espaco_branco_skills_cfg_v1",

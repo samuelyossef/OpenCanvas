@@ -10,11 +10,6 @@ export const NOTIFICATION_CATEGORIES = [
     get description() { return t("notif.cat.responses.desc"); },
   },
   {
-    id: "permissions",
-    get label() { return t("notif.cat.permissions.label"); },
-    get description() { return t("notif.cat.permissions.desc"); },
-  },
-  {
     id: "activity",
     get label() { return t("notif.cat.activity.label"); },
     get description() { return t("notif.cat.activity.desc"); },
@@ -40,9 +35,9 @@ const CATEGORY_IDS = NOTIFICATION_CATEGORIES.map((c) => c.id);
 
 export const DEFAULT_NOTIFICATION_PREFS = {
   // Central de notificações e aviso na tela (toast) por categoria.
-  inApp: { responses: true, permissions: true, activity: true, errors: true },
+  inApp: { responses: true, activity: true, errors: true },
   // System (browser) notification when the tab is hidden. Off by default.
-  browser: { responses: false, permissions: false, activity: false, errors: false },
+  browser: { responses: false, activity: false, errors: false },
 };
 
 export function isNotificationCategory(id) {

@@ -38,10 +38,10 @@ test("unknown events leave the steps untouched", () => {
 });
 
 test("ordinary chat steps map to entries with a category and running status", () => {
-  const entry = agentStepToEntry({ type: "tool", label: "Executando ferramenta MCP: buscar()", detail: "{}" }, 2);
+  const entry = agentStepToEntry({ type: "tool", label: "Executando ferramenta: buscar()", detail: "{}" }, 2);
   assert.equal(entry.tool_call_id, "agent-2");
   assert.equal(entry.tool_category, "tool");
-  assert.equal(entry.message, "Executando ferramenta MCP: buscar()");
+  assert.equal(entry.message, "Executando ferramenta: buscar()");
   assert.equal(entry.status, "running");
   assert.equal(agentStepToEntry({ type: "route", label: "Modelo" }, 0).tool_category, "agent");
   assert.equal(agentStepToEntry({ type: "unknown", label: "x" }, 0).tool_category, "agent");
