@@ -37,7 +37,17 @@ const noShadowTranslate = {
 
 export default [
   {
-    ignores: ["dist", "node_modules", "vendor", "src/components/extend/**"],
+    ignores: [
+      "dist",
+      "node_modules",
+      "vendor",
+      "src/components/extend/**",
+      // Untracked local folders: agent worktrees, backups and old copies of the app.
+      ".claude/**",
+      "_*/**",
+      "backup-*/**",
+      "espaco-branco-mvp*/**",
+    ],
   },
   {
     files: ["**/*.{js,jsx}"],
