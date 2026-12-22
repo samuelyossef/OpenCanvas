@@ -13,7 +13,7 @@
     "url": "https://github.com/samuelyossef/openconvas/issues"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.22.3"
   },
   "scripts": {
     "dev": "vite",

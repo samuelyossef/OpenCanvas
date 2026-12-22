@@ -47,7 +47,7 @@ Bring your own [Composio](https://composio.dev) **project key** (`ak_...`) in **
 - **Thin proxy:** the browser calls `/api/composio`, a small Vercel function (`api/composio.js`). Composio's SDK runs only there, so it never loads in the browser.
 - **Your key, your account:** the key stays in your browser's `localStorage` and travels in the `x-composio-api-key` header on each call. The function uses it for that request only. It does not store, log, or return it, and it refuses requests from other origins.
 - **Identity:** each browser gets a random Composio user id, because each person brings their own key. There is no shared account.
-- **Connecting apps:** *Connect* opens the Composio authorization link in a new tab. Reload the list after you authorize.
+- **Connecting apps:** *Connect* opens the Composio authorization link in a new tab. The list refreshes when you come back to the tab.
 - **Local development:** `npm run dev` serves the same function through a Vite middleware.
 - The agent can already call `searchComposioTools` and `executeComposioTool` from `src/services/composio.js`, but no chat flow uses them yet.
 
@@ -55,7 +55,7 @@ The repository also carries the official `composio` agent skill in `.agents/skil
 
 ## Run locally
 
-Requirements: Node.js 18 or higher.
+Requirements: Node.js 22.22.3 or higher (needed by `@composio/core`).
 
 ```bash
 git clone https://github.com/samuelyossef/openconvas.git

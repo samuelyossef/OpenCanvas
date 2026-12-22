@@ -76,7 +76,12 @@ async function call(action, params = {}, { fetchImpl = fetch, signal } = {}) {
   return data;
 }
 
-export const listComposioToolkits = (options) => call("toolkits", {}, options).then((d) => d.items || []);
+/** One page of the catalog. `cursor` from a result asks for the next page. */
+export const listComposioToolkits = ({ search, cursor, connectedOnly } = {}, options) =>
+  call("toolkits", { search, cursor, connectedOnly }, options).then((d) => ({
+    items: d.items || [],
+    cursor: d.cursor || null,
+  }));
 
 /** Returns the Connect Link the person opens to authorize an app. */
 export const authorizeComposioToolkit = (toolkit, options) =>

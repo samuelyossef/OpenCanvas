@@ -21,7 +21,7 @@ const fail = (status, body) => async () => ({ ok: false, status, json: async () 
 test("without a saved key it fails before any request", async () => {
   let called = false;
   await assert.rejects(
-    composio.listComposioToolkits({ fetchImpl: async () => { called = true; } }),
+    composio.listComposioToolkits({}, { fetchImpl: async () => { called = true; } }),
     (e) => e.code === "missing_key",
   );
   assert.equal(called, false);
@@ -34,13 +34,14 @@ test("sends the key only in the header and a stable user id in the body", async 
     seen = { url, init };
     return { ok: true, status: 200, json: async () => ({ items: [{ slug: "gmail" }] }) };
   };
-  const items = await composio.listComposioToolkits({ fetchImpl });
-  assert.deepEqual(items, [{ slug: "gmail" }]);
+  const items = await composio.listComposioToolkits({ search: "mail" }, { fetchImpl });
+  assert.deepEqual(items, { items: [{ slug: "gmail" }], cursor: null });
   assert.equal(seen.url, "/api/composio");
   assert.equal(seen.init.headers["x-composio-api-key"], "ak_secret_1234567");
   assert.ok(!seen.init.body.includes("ak_secret_1234567"));
   const body = JSON.parse(seen.init.body);
   assert.equal(body.action, "toolkits");
+  assert.equal(body.search, "mail");
   assert.equal(body.userId, getComposioUserId());
   assert.match(body.userId, /^ob_[0-9a-f]{24}$/);
   assert.equal(getComposioUserId(), body.userId);
@@ -54,15 +55,15 @@ test("authorize returns the Connect Link", async () => {
 
 test("maps proxy errors to clear messages", async () => {
   setComposioApiKey("ak_secret_1234567");
-  await assert.rejects(composio.listComposioToolkits({ fetchImpl: fail(401, { error: "invalid_key" }) }), (e) => e.code === "invalid_key" && e.status === 401);
-  await assert.rejects(composio.listComposioToolkits({ fetchImpl: fail(404, null) }), (e) => e.code === "no_proxy");
-  await assert.rejects(composio.listComposioToolkits({ fetchImpl: async () => { throw new TypeError("offline"); } }), (e) => e.code === "network");
+  await assert.rejects(composio.listComposioToolkits({}, { fetchImpl: fail(401, { error: "invalid_key" }) }), (e) => e.code === "invalid_key" && e.status === 401);
+  await assert.rejects(composio.listComposioToolkits({}, { fetchImpl: fail(404, null) }), (e) => e.code === "no_proxy");
+  await assert.rejects(composio.listComposioToolkits({}, { fetchImpl: async () => { throw new TypeError("offline"); } }), (e) => e.code === "network");
 });
 
 test("shows what Composio reported next to the generic message, without the key", async () => {
   setComposioApiKey("ak_secret_1234567");
   await assert.rejects(
-    composio.listComposioToolkits({
+    composio.listComposioToolkits({}, {
       fetchImpl: fail(401, { error: "invalid_key", message: "Invalid API key", step: "create_session", upstreamStatus: 401, requestId: "req_9" }),
     }),
     (e) => {
@@ -76,7 +77,7 @@ test("shows what Composio reported next to the generic message, without the key"
     },
   );
   await assert.rejects(
-    composio.listComposioToolkits({ fetchImpl: fail(403, { error: "forbidden", message: "no scope", upstreamStatus: 403 }) }),
+    composio.listComposioToolkits({}, { fetchImpl: fail(403, { error: "forbidden", message: "no scope", upstreamStatus: 403 }) }),
     (e) => e.code === "forbidden" && /no scope/.test(e.message),
   );
 });
