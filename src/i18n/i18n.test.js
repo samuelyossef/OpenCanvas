@@ -50,3 +50,11 @@ test("t replaces {name} placeholders and keeps unknown ones", () => {
   assert.equal(i18n.t("demo.count", { n: 3 }, "pt"), "Você tem 3 conversas");
   assert.equal(i18n.t("demo.count", {}, "en"), "You have {n} chats");
 });
+
+test("pt and es have the same keys and placeholders as en", async () => {
+  const load = async (lang) => (await import(`./${lang}.js`)).default;
+  const shape = (dict) =>
+    Object.keys(dict).sort().map((key) => [key, (dict[key].match(/\{\w+\}/g) || []).sort()]);
+  const en = shape(await load("en"));
+  for (const lang of ["pt", "es"]) assert.deepEqual(shape(await load(lang)), en, lang);
+});
