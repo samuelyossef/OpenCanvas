@@ -447,6 +447,7 @@ export default {
   "agent.category.skill": "Skill",
   "agent.category.decisions": "Decisions",
   "agent.category.governance": "Governance",
+  "gmail.pendingLead": "I prepared this action. Confirm it below to run it.",
   "gmail.confirmTitle": "Gmail action waiting for your confirmation",
   "gmail.confirmSend": "Send email",
   "gmail.confirmDraft": "Create draft",
