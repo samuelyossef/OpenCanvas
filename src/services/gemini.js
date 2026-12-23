@@ -28,6 +28,7 @@ import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
+import { MAX_APP_TOOL_STEPS, nextGmailStep, runGmailRead } from "./composioGmail.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -186,6 +187,24 @@ async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
   }
 }
 
+/** The error a failed text call throws, with the provider's message. */
+async function textCallFailure(response, useOpenRouter) {
+  if (useOpenRouter) {
+    const failure = new Error(await openRouterFailureMessage(response));
+    failure.status = response.status;
+    return failure;
+  }
+  if (response.status === 429) {
+    const quotaError = new Error(QUOTA_MESSAGE);
+    quotaError.status = 429;
+    return quotaError;
+  }
+  const errText = await response.text().catch(() => "");
+  const apiError = new Error(`Erro na API (${response.status}): ${errText || "Falha ao gerar resposta"}`);
+  apiError.status = response.status;
+  return apiError;
+}
+
 const QUOTA_MESSAGE =
   "Cota da sua chave Gemini esgotada (429), inclusive no modelo reserva. Aguarde alguns minutos ou confira limites e faturamento em https://aistudio.google.com/rate-limit.";
 
@@ -290,6 +309,7 @@ async function callGeminiTextAPIImpl({
   enabledSkills = {},
   onAgentStep = null,
   systemInstruction = "",
+  appTools = null,
   signal,
 }) {
   const selected = selectGeminiTextModel(
@@ -439,6 +459,13 @@ async function callGeminiTextAPIImpl({
     activeBadges.push("Python Sandbox");
   }
 
+  // Gmail (Composio) entra só quando nenhuma outra ferramenta está ativa: Gemini não recebe busca e funções juntas.
+  const useAppTools = Array.isArray(appTools) && appTools.length > 0 && activeTools.length === 0;
+  if (useAppTools) {
+    activeTools.push({ functionDeclarations: appTools });
+    activeBadges.push("Gmail (Composio)");
+  }
+
   // Static prefix in parts[0] (editorial rules + AGENTS.md) for cache hits of up to 95%
   const basePrompt = systemInstruction || `${GEMINI_CONTENT_RULES}\n\n${agentsMd}`;
   // With its own systemInstruction (Canvas), the output format remains its own.
@@ -530,25 +557,34 @@ async function callGeminiTextAPIImpl({
     }
   }
 
-  if (!response.ok) {
-    if (useOpenRouter) {
-      const failure = new Error(await openRouterFailureMessage(response));
-      failure.status = response.status;
-      throw failure;
-    }
-    if (response.status === 429) {
-      const quotaError = new Error(QUOTA_MESSAGE);
-      quotaError.status = 429;
-      throw quotaError;
-    }
-    const errText = await response.text().catch(() => "");
-    const apiError = new Error(`Erro na API (${response.status}): ${errText || "Falha ao gerar resposta"}`);
-    apiError.status = response.status;
-    throw apiError;
-  }
+  if (!response.ok) throw await textCallFailure(response, useOpenRouter);
 
-  const data = await response.json();
+  let data = await response.json();
   applyEffectiveModel(data);
+
+  // Gmail (Composio): leituras rodam aqui e voltam ao modelo; um envio ou rascunho para e espera a confirmação da pessoa.
+  let pendingAction = null;
+  const appTrace = [];
+  for (let step = 0; useAppTools && step < MAX_APP_TOOL_STEPS; step += 1) {
+    const modelParts = data?.candidates?.[0]?.content?.parts || [];
+    const next = nextGmailStep(modelParts, `app-${Date.now()}-${step}`);
+    if (next.kind === "done") break;
+    if (next.kind === "confirm") {
+      pendingAction = next.pendingAction;
+      break;
+    }
+    const results = await Promise.all(next.calls.map((call) => runGmailRead(call, { signal })));
+    appTrace.push(...next.calls.map((call) => ({ type: "route", title: `Gmail (Composio): ${call.name}` })));
+    contents.push({ role: "model", parts: modelParts });
+    contents.push({
+      role: "user",
+      parts: next.calls.map((call, i) => ({ functionResponse: { name: call.name, response: results[i] } })),
+    });
+    response = await sendWithRetry(payload, activeEndpointModel);
+    if (!response.ok) throw await textCallFailure(response, useOpenRouter);
+    data = await response.json();
+    applyEffectiveModel(data);
+  }
   const usage = data?.usageMetadata;
   const modeloResposta = data?.model || activeEndpointModel;
   logEvent({
@@ -564,7 +600,7 @@ async function callGeminiTextAPIImpl({
   const candidate = data?.candidates?.[0];
   const parts = candidate?.content?.parts || [];
   const collectedThoughts = [];
-  const agentTrace = routeTrace.map((title) => ({ type: "route", title }));
+  const agentTrace = [...routeTrace.map((title) => ({ type: "route", title })), ...appTrace];
 
   if (activeSkill) {
     agentTrace.push({
@@ -625,6 +661,7 @@ async function callGeminiTextAPIImpl({
     thoughts: collectedThoughts.join("\n\n"),
     agentTrace,
     activeSkill,
+    pendingAction,
   };
 }
 
