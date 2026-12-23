@@ -273,3 +273,12 @@ test("rejects auth config values that are not ac_ ids", async () => {
     assert.equal(result.body.error, "invalid_auth_config");
   }
 });
+
+test("execute passes Composio's success flag through to the app", async () => {
+  const { createClient } = fakeClient({
+    execute: async () => ({ data: null, error: null, successful: false, logId: "log_9" }),
+  });
+  const run = await handleComposio(req({ action: "execute", userId: USER, toolSlug: "GMAIL_CREATE_EMAIL_DRAFT", arguments: {} }), { createClient });
+  assert.equal(run.status, 200);
+  assert.equal(run.body.successful, false);
+});

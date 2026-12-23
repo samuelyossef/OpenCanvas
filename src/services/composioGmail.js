@@ -181,5 +181,6 @@ export async function runGmailRead(call, { signal, execute = executeComposioTool
 export async function runConfirmedGmailAction(action, { signal, execute = executeComposioTool } = {}) {
   const out = await execute(action.slug, action.args, { signal });
   if (out?.error) throw new Error(String(out.error));
+  if (out?.successful === false) throw new Error("Composio reported that the action did not succeed.");
   return out;
 }
