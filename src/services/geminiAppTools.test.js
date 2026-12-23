@@ -127,3 +127,25 @@ test("OpenRouter gets the Gmail functions as JSON Schema and the results as tool
   assert.equal(JSON.parse(tool.content).result.subject, "Oi");
   assert.ok(body.messages.some((m) => m.role === "assistant" && m.tool_calls?.[0]?.id === "call_1"));
 });
+
+test("an e-mail request with Gmail on keeps the Gmail functions even when web search would be automatic", async () => {
+  geminiReplies = [textReply("Pronto.")];
+  await callGeminiTextAPI({
+    prompt: "Quais são os e-mails de hoje sobre o preço do dólar?",
+    modelChoice: "Auto",
+    appTools: gmailToolDeclarations(),
+    decisionInsights: { needsLiveWeb: true },
+  });
+  const tools = geminiBodies[0].tools;
+  assert.equal(tools.length, 1);
+  assert.ok(tools[0].functionDeclarations.some((f) => f.name === "gmail_search_emails"));
+  assert.equal(tools.some((t) => t.google_search), false);
+});
+
+test("an explicit search toggle still wins over Gmail", async () => {
+  geminiReplies = [textReply("ok")];
+  await callGeminiTextAPI({ prompt: "cotação do dólar", modelChoice: "Auto", search: true, appTools: gmailToolDeclarations() });
+  const tools = geminiBodies[0].tools;
+  assert.ok(tools.some((t) => t.google_search));
+  assert.equal(tools.some((t) => t.functionDeclarations), false);
+});
