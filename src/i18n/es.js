@@ -481,4 +481,5 @@ export default {
   "composio.err.generic": "No se pudo completar la llamada a Composio.",
   "composio.err.forbidden": "Composio denegó el acceso. La clave puede tener permisos limitados (alcance) o ser de otro proyecto.",
   "composio.err.detail": "Detalle: {detail}",
+  "composio.err.noManagedAuth": "Composio no tiene un inicio de sesión listo para esta app. Crea una auth config con las credenciales OAuth propias de la app en el panel de Composio e inténtalo de nuevo.",
 };
