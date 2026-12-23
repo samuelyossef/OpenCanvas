@@ -68,7 +68,12 @@ async function call(action, params = {}, { fetchImpl = fetch, signal } = {}) {
   }
   if (!res.ok) {
     const code = data?.error || (res.status === 404 ? "no_proxy" : "generic");
-    const base = code === "no_proxy" ? t("composio.err.noProxy") : messageFor(code, data?.message);
+    const base =
+      code === "no_proxy"
+        ? t("composio.err.noProxy")
+        : data?.apiErrorCode === "ToolRouterV2_NoManagedAuth"
+          ? t("composio.err.noManagedAuth")
+          : messageFor(code, data?.message);
     const detail = describeComposioDetail(data);
     const message = detail ? `${base} ${t("composio.err.detail", { detail })}` : base;
     throw new ComposioError(code, message, res.status, detail || undefined);

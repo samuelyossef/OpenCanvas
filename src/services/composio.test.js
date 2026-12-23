@@ -81,3 +81,19 @@ test("shows what Composio reported next to the generic message, without the key"
     (e) => e.code === "forbidden" && /no scope/.test(e.message),
   );
 });
+
+test("explains a toolkit without Composio-managed login instead of the raw upstream message", async () => {
+  const { t } = await import("../i18n/index.js");
+  setComposioApiKey("ak_secret_1234567");
+  const body = {
+    error: "composio_error",
+    apiErrorCode: "ToolRouterV2_NoManagedAuth",
+    step: "authorize",
+    upstreamStatus: 400,
+    message: "Composio does not manage auth for toolkit twitter",
+  };
+  await assert.rejects(
+    composio.authorizeComposioToolkit("twitter", { fetchImpl: fail(400, body) }),
+    (e) => e.code === "composio_error" && e.message.startsWith(t("composio.err.noManagedAuth")),
+  );
+});
