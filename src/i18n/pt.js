@@ -481,5 +481,10 @@ export default {
   "composio.err.generic": "Não foi possível concluir a chamada ao Composio.",
   "composio.err.forbidden": "O Composio negou o acesso. A chave pode ter permissões limitadas (escopo) ou ser de outro projeto.",
   "composio.err.detail": "Detalhe: {detail}",
+  "composio.authConfig.title": "Este app precisa das suas credenciais",
+  "composio.authConfig.help": "Crie uma auth config para {app} no painel do Composio, com as credenciais OAuth do app, e cole aqui o ID. Ele começa com ac_.",
+  "composio.authConfig.placeholder": "ac_...",
+  "composio.authConfig.save": "Salvar e conectar",
+  "composio.authConfig.invalid": "O ID deve começar com ac_ e não ter espaços.",
   "composio.err.noManagedAuth": "O Composio não tem login pronto para este app. Crie uma auth config com as credenciais OAuth do próprio app no painel do Composio e tente de novo.",
 };

@@ -244,3 +244,32 @@ test("finds the API slug in the message text when the SDK gives no details", asy
   );
   assert.equal(result.body.apiSlug, "ToolRouterV2_NoManagedAuth");
 });
+
+test("passes the person's auth config id to the session only for the login step", async () => {
+  const seen = [];
+  const createClient = () => ({
+    create: async (userId, config) => {
+      seen.push(config);
+      return fakeClient().createClient(KEY).create(userId);
+    },
+  });
+  const body = { userId: USER, toolkit: "twitter", authConfigs: { twitter: "ac_abc123" } };
+  const ok = await handleComposio({ method: "POST", headers: { "x-composio-api-key": KEY }, body: { action: "authorize", ...body } }, { createClient });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(seen.at(-1), { authConfigs: { twitter: "ac_abc123" } });
+
+  await handleComposio({ method: "POST", headers: { "x-composio-api-key": KEY }, body: { action: "toolkits", userId: USER, authConfigs: { twitter: "ac_abc123" } } }, { createClient });
+  assert.equal(seen.at(-1), undefined);
+});
+
+test("rejects auth config values that are not ac_ ids", async () => {
+  const client = fakeClient();
+  for (const authConfigs of [{ twitter: "ak_secret_key_value" }, { "bad slug!": "ac_x1" }, { twitter: "ac_bad id" }, []]) {
+    const result = await handleComposio(
+      { method: "POST", headers: { "x-composio-api-key": KEY }, body: { action: "authorize", userId: USER, toolkit: "twitter", authConfigs } },
+      { createClient: client.createClient },
+    );
+    assert.equal(result.status, 400, JSON.stringify(authConfigs));
+    assert.equal(result.body.error, "invalid_auth_config");
+  }
+});

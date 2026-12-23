@@ -3,7 +3,8 @@ import { Check, KeyRound, Loader2, RotateCw, Search } from "lucide-react";
 import { t } from "../i18n";
 import { useLanguage } from "../i18n/useLanguage.js";
 import { getComposioApiKey, setComposioApiKey } from "../config/apiKey";
-import { authorizeComposioToolkit, listComposioToolkits } from "../services/composio";
+import { authorizeComposioToolkit, isComposioAuthConfigId, listComposioToolkits } from "../services/composio";
+import { getComposioAuthConfigId, setComposioAuthConfigId } from "../config/composioAuthConfigs";
 import { cn } from "../lib/utils";
 
 const SEARCH_DELAY_MS = 300;
@@ -58,6 +59,8 @@ function AppCatalog({ onStatus }) {
   const [page, setPage] = useState({ items: [], cursor: null });
   const [loading, setLoading] = useState(true);
   const [busySlug, setBusySlug] = useState("");
+  const [needsConfig, setNeedsConfig] = useState(null);
+  const [configInput, setConfigInput] = useState("");
   const [version, setVersion] = useState(0);
   const request = useRef(0);
   const waitingForAuth = useRef(false);
@@ -106,7 +109,7 @@ function AppCatalog({ onStatus }) {
   const connect = async (app) => {
     setBusySlug(app.slug);
     try {
-      const url = await authorizeComposioToolkit(app.slug);
+      const url = await authorizeComposioToolkit(app.slug, { authConfigId: getComposioAuthConfigId(app.slug) });
       if (!url) throw new Error(t("composio.err.generic"));
       waitingForAuth.current = true;
       const opened = window.open(url, "_blank");
@@ -118,9 +121,26 @@ function AppCatalog({ onStatus }) {
       );
     } catch (error) {
       onStatus({ tone: "error", text: error?.message || t("composio.err.generic") });
+      // Composio has no login for this app: ask for the person's own auth config id.
+      if (error?.noManagedAuth) {
+        setNeedsConfig({ slug: app.slug, name: app.name || app.slug });
+        setConfigInput("");
+      }
     } finally {
       setBusySlug("");
     }
+  };
+
+  const saveAuthConfig = () => {
+    const id = configInput.trim();
+    if (!needsConfig) return;
+    if (!isComposioAuthConfigId(id) || !setComposioAuthConfigId(needsConfig.slug, id)) {
+      onStatus({ tone: "error", text: t("composio.authConfig.invalid") });
+      return;
+    }
+    const app = needsConfig;
+    setNeedsConfig(null);
+    connect(app);
   };
 
   const tab = (value, label) => (
@@ -166,6 +186,31 @@ function AppCatalog({ onStatus }) {
           </button>
         </div>
       </div>
+
+      {needsConfig && (
+        <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <p className="text-sm font-medium text-neutral-800">{t("composio.authConfig.title")}</p>
+          <p className="text-xs text-neutral-600">{t("composio.authConfig.help", { app: needsConfig.name })}</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={configInput}
+              onChange={(e) => setConfigInput(e.target.value)}
+              placeholder={t("composio.authConfig.placeholder")}
+              aria-label={t("composio.authConfig.placeholder")}
+              className="flex-1 rounded-full border border-neutral-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-neutral-400"
+            />
+            <div className="flex gap-2">
+              <button type="button" onClick={saveAuthConfig} className={SECONDARY}>
+                {t("composio.authConfig.save")}
+              </button>
+              <button type="button" onClick={() => setNeedsConfig(null)} className={SECONDARY}>
+                {t("composio.cancel")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {page.items.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-2" aria-busy={loading}>

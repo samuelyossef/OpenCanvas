@@ -481,5 +481,10 @@ export default {
   "composio.err.generic": "No se pudo completar la llamada a Composio.",
   "composio.err.forbidden": "Composio denegó el acceso. La clave puede tener permisos limitados (alcance) o ser de otro proyecto.",
   "composio.err.detail": "Detalle: {detail}",
+  "composio.authConfig.title": "Esta app necesita tus propias credenciales",
+  "composio.authConfig.help": "Crea una auth config para {app} en el panel de Composio, con las credenciales OAuth de la app, y pega aquí su ID. Empieza por ac_.",
+  "composio.authConfig.placeholder": "ac_...",
+  "composio.authConfig.save": "Guardar y conectar",
+  "composio.authConfig.invalid": "El ID debe empezar por ac_ y no tener espacios.",
   "composio.err.noManagedAuth": "Composio no tiene un inicio de sesión listo para esta app. Crea una auth config con las credenciales OAuth propias de la app en el panel de Composio e inténtalo de nuevo.",
 };
