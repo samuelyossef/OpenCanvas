@@ -36,6 +36,43 @@ function AttachmentTablePreview({ attachment }) {
 }
 
 // Shows the Deep Research plan: each subquestion with its status, and a button to resume unfinished ones.
+/** Gmail action waiting for the person: nothing is sent or created until they confirm here. */
+export function AppActionCard({ action, onDecide }) {
+  const status = action.status || "pending";
+  const busy = status === "running";
+  const confirmLabel = action.name === "gmail_send_email" ? t("gmail.confirmSend") : t("gmail.confirmDraft");
+  return (
+    <div className="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-[12px] text-neutral-700">
+      <div className="mb-1 font-medium text-neutral-900">{t("gmail.confirmTitle")}</div>
+      <p className="whitespace-pre-wrap">{action.summary}</p>
+      {status === "pending" && onDecide && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => onDecide(true)}
+            className="cursor-pointer rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+          >
+            {confirmLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => onDecide(false)}
+            className="cursor-pointer rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+          >
+            {t("gmail.cancel")}
+          </button>
+        </div>
+      )}
+      {busy && <p className="mt-2 text-neutral-500">{t("gmail.running")}</p>}
+      {status === "done" && <p className="mt-2 text-emerald-800">{t("gmail.done")}</p>}
+      {status === "cancelled" && <p className="mt-2 text-neutral-500">{t("gmail.cancelled")}</p>}
+      {status === "failed" && (
+        <p className="mt-2 text-red-700">{t("gmail.failed", { detail: action.error || "" })}</p>
+      )}
+    </div>
+  );
+}
+
 export function ResearchPlanCard({ plan, onResume, isGenerating }) {
   const subquestions = plan?.subquestions || [];
   if (subquestions.length === 0) return null;
@@ -87,6 +124,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   onDismissCanvasPrompt,
   onChooseWorkbookMode,
   onResumeResearch,
+  onAppAction,
   onCopy,
   onSpeak,
   speakingId,
@@ -351,6 +389,13 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
           <div className="pt-1">
             <ToolCallsSection toolCalls={message.agentSteps} />
           </div>
+        )}
+
+        {message.pendingAction && (
+          <AppActionCard
+            action={message.pendingAction}
+            onDecide={onAppAction ? (approve) => onAppAction(message.id, approve) : null}
+          />
         )}
 
         {message.researchPlan && (
