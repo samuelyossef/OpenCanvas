@@ -149,3 +149,17 @@ test("an explicit search toggle still wins over Gmail", async () => {
   assert.ok(tools.some((t) => t.google_search));
   assert.equal(tools.some((t) => t.functionDeclarations), false);
 });
+
+test("a model that keeps asking for Gmail gets one text-only answer, not an empty reply", async () => {
+  const again = callReply(callPart("gmail_search_emails", { query: "reunião", max_results: 10 }));
+  geminiReplies = [again, again, again, again, again, textReply("Achei 2 e-mails sobre reunião: ...")];
+  const result = await callGeminiTextAPI({
+    prompt: "Mostra os assuntos dos e-mails sobre reunião",
+    modelChoice: "Auto",
+    appTools: gmailToolDeclarations(),
+  });
+  assert.equal(result.text, "Achei 2 e-mails sobre reunião: ...");
+  assert.equal(composioCalls.length, 1, "identical calls run once and the result is reused");
+  assert.equal(geminiBodies.length, 6);
+  assert.equal(geminiBodies[5].toolConfig.functionCallingConfig.mode, "NONE");
+});
