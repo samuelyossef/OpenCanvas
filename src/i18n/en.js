@@ -481,4 +481,5 @@ export default {
   "composio.err.generic": "Could not complete the Composio call.",
   "composio.err.forbidden": "Composio denied access. The key may have limited permissions (scope) or belong to another project.",
   "composio.err.detail": "Detail: {detail}",
+  "composio.err.noManagedAuth": "Composio has no ready-made login for this app. Create an auth config with the app's own OAuth credentials in the Composio dashboard, then try again.",
 };
