@@ -137,11 +137,45 @@ export function pendingGmailAction(call, id) {
   return { id, name: prepared.name, slug: prepared.slug, args: prepared.args, summary: prepared.summary, status: "pending" };
 }
 
-/** Keeps what goes back to the model small. */
-export function limitResult(value) {
+const SNIPPET_MAX = 200;
+
+/** Keeps the fields a person needs from one e-mail: id, subject, sender, date and a short snippet. */
+function compactMessage(message) {
+  if (!message || typeof message !== "object") return message;
+  const pick = (...keys) => {
+    for (const key of keys) {
+      const value = message[key];
+      if (value !== undefined && value !== null && value !== "") return value;
+    }
+    return undefined;
+  };
+  const snippet = pick("snippet", "preview");
+  const compact = {
+    id: pick("messageId", "id"),
+    threadId: pick("threadId"),
+    subject: pick("subject"),
+    from: pick("sender", "from"),
+    date: pick("messageTimestamp", "date", "internalDate"),
+    snippet: typeof snippet === "string" ? snippet.slice(0, SNIPPET_MAX) : undefined,
+  };
+  return Object.fromEntries(Object.entries(compact).filter(([, v]) => v !== undefined));
+}
+
+function limitJson(value) {
   const json = JSON.stringify(value ?? null) ?? "null";
   if (json.length <= MAX_RESULT_CHARS) return value ?? null;
   return { truncated: true, text: json.slice(0, MAX_RESULT_CHARS) };
+}
+
+/**
+ * Keeps what goes back to the model small. A mailbox search returns a count and a compact list,
+ * so the model can count and list e-mails without the full bodies cutting the JSON.
+ */
+export function limitResult(value) {
+  if (value && typeof value === "object" && Array.isArray(value.messages)) {
+    return limitJson({ ...value, count: value.messages.length, messages: value.messages.map(compactMessage) });
+  }
+  return limitJson(value);
 }
 
 /**
