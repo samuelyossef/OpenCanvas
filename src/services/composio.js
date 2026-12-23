@@ -85,7 +85,9 @@ async function call(action, params = {}, { fetchImpl = fetch, signal } = {}) {
           : messageFor(code, data?.message);
     const detail = describeComposioDetail(data);
     const message = detail ? `${base} ${t("composio.err.detail", { detail })}` : base;
-    throw new ComposioError(code, message, res.status, detail || undefined);
+    const error = new ComposioError(code, message, res.status, detail || undefined);
+    error.noManagedAuth = isNoManagedAuth(data);
+    throw error;
   }
   return data;
 }
@@ -98,8 +100,20 @@ export const listComposioToolkits = ({ search, cursor, connectedOnly } = {}, opt
   }));
 
 /** Returns the Connect Link the person opens to authorize an app. */
-export const authorizeComposioToolkit = (toolkit, options) =>
-  call("authorize", { toolkit, callbackUrl: globalThis.location?.href }, options).then((d) => d.redirectUrl);
+/** An auth config id as Composio shows it in the dashboard: "ac_" followed by letters, digits, "_" or "-". */
+export const isComposioAuthConfigId = (value) => /^ac_[A-Za-z0-9_-]{1,80}$/.test(String(value || ""));
+
+/** Returns the Connect Link. `authConfigId` lets the person use their own app credentials (auth config). */
+export const authorizeComposioToolkit = (toolkit, { authConfigId, ...options } = {}) =>
+  call(
+    "authorize",
+    {
+      toolkit,
+      callbackUrl: globalThis.location?.href,
+      ...(authConfigId ? { authConfigs: { [toolkit]: authConfigId } } : {}),
+    },
+    options,
+  ).then((d) => d.redirectUrl);
 
 export const searchComposioTools = (query, toolkits, options) =>
   call("search", { query, toolkits }, options).then((d) => d.results || []);
