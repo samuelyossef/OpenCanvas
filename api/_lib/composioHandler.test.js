@@ -197,3 +197,50 @@ test("a rejected key while creating the session reports that step", async () => 
 test("sanitizeMessage hides the key and key-shaped tokens", () => {
   assert.equal(sanitizeMessage("failed with ak_abcdefghijkl and custom123", "custom123"), "failed with [removed] and [removed]");
 });
+
+test("reports the real API slug when Composio has no managed login for a toolkit", async () => {
+  // Shape of the error the SDK raises for an API 400 (see the message pasted from the app).
+  const apiBody = {
+    message: "Composio does not manage auth for toolkit twitter and no auth config without required fields is available.",
+    code: 4308,
+    slug: "ToolRouterV2_NoManagedAuth",
+    status: 400,
+    request_id: "req_1",
+  };
+  const error = Object.assign(
+    new Error(`400 ${JSON.stringify({ error: apiBody })}`),
+    { name: "ComposioError", status: 400, apiErrorCode: 4308, details: apiBody },
+  );
+  const client = fakeClient({
+    authorize: async () => {
+      throw error;
+    },
+  });
+  const result = await handleComposio(
+    {
+      method: "POST",
+      headers: { "x-composio-api-key": KEY },
+      body: { action: "authorize", userId: USER, toolkit: "twitter" },
+    },
+    { createClient: client.createClient },
+  );
+  assert.equal(result.status, 400);
+  assert.equal(result.body.error, "composio_error");
+  assert.equal(result.body.apiSlug, "ToolRouterV2_NoManagedAuth");
+  assert.equal(result.body.upstreamStatus, 400);
+  assert.equal(result.body.step, "authorize");
+});
+
+test("finds the API slug in the message text when the SDK gives no details", async () => {
+  const message = '400 {"error":{"message":"x","code":4308,"slug":"ToolRouterV2_NoManagedAuth","status":400}}';
+  const client = fakeClient({
+    authorize: async () => {
+      throw Object.assign(new Error(message), { status: 400 });
+    },
+  });
+  const result = await handleComposio(
+    { method: "POST", headers: { "x-composio-api-key": KEY }, body: { action: "authorize", userId: USER, toolkit: "twitter" } },
+    { createClient: client.createClient },
+  );
+  assert.equal(result.body.apiSlug, "ToolRouterV2_NoManagedAuth");
+});
