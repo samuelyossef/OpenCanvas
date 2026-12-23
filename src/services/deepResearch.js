@@ -1,6 +1,8 @@
-// Deep Research orchestrator: a planner, parallel search workers and one synthesis call.
+// Deep Research orchestrator, as a LangGraph.js graph: a planner, parallel search workers and one synthesis call.
+// It uses the "web" entry of LangGraph, which has no Node built-ins, because the app runs in the browser.
 // It has no network code of its own. The caller passes the model functions in `deps`, so the
 // flow can be tested without an API key and reused by the chat and by the Canvas.
+import { Annotation, END, Send, START, StateGraph } from "@langchain/langgraph/web";
 import {
   clampSubquestions,
   createPlan,
@@ -29,18 +31,186 @@ function throwIfAborted(signal) {
   if (signal?.aborted) throw abortError();
 }
 
-/** Runs `items` through `worker`, at most `limit` at a time. Results keep the input order. */
-async function mapWithLimit(items, limit, worker) {
-  const results = new Array(items.length);
-  let next = 0;
-  const lanes = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await worker(items[index], index);
+/** Graph state. `plan` is the saveable research plan (see deepResearchPlan.js). */
+const ResearchState = Annotation.Root({
+  mode: Annotation(),
+  plan: Annotation(),
+  // Sources and numbered findings collected by the workers. Each update is appended.
+  outcomes: Annotation({ reducer: (all, more) => (more === null ? [] : all.concat(more)), default: () => [] }),
+  // Subquestions the next dispatch runs.
+  queue: Annotation(),
+  result: Annotation(),
+});
+
+/** Applies worker outcomes to a plan: each one is a text call, whether it failed or not. */
+function applyOutcomes(plan, outcomes) {
+  return outcomes.reduce(
+    (next, { id, status, findings }) => setSubquestionResult(spendGenerative(next), id, { status, findings }),
+    plan
+  );
+}
+
+/** Numbers the findings, asks for the report and keeps only citations that point to a real source. */
+async function writeReport({ plan, deps, signal }) {
+  const findings = plan.subquestions.flatMap((q) => (q.status === "done" ? q.findings ?? [] : []));
+  const { sources, numberOf } = buildSourceList(findings);
+  // One entry per source: a source found by several workers is sent to synthesis once.
+  const seenKeys = new Set();
+  const numbered = findings
+    .filter((f) => {
+      const key = String(f.key ?? "").trim();
+      if (!numberOf.has(key) || seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    })
+    .map((f) => ({
+      n: numberOf.get(String(f.key).trim()),
+      label: f.label ?? f.key,
+      text: String(f.text ?? "").slice(0, MAX_FINDING_CHARS),
+    }));
+
+  const spent = spendGenerative(plan);
+  const draft = await deps.synthesize({ question: plan.question, findings: numbered, signal });
+  throwIfAborted(signal);
+
+  const checked = validateCitations(draft, new Set(sources.map((s) => s.n)));
+  return {
+    mode: spent.mode,
+    text: checked.text,
+    sources: citedSources(sources, checked.used),
+    invalid: checked.invalid,
+    plan: spent,
+  };
+}
+
+/**
+ * Builds the graph for one run.
+ *
+ * route -> direct (simple questions)
+ * route -> planning -> approval -> dispatch -> searchWorker (one per subquestion, in parallel)
+ *       -> collect -> gapCheck -> dispatch (one extra round) or synthesis
+ */
+function buildResearchGraph({ question, deps, mode, resume, approve, emit, signal }) {
+  // Plan as seen by progress events: updated as each worker ends, before the graph joins them.
+  let progress = null;
+
+  const route = async () => {
+    const saved = resume ? parsePlan(resume) : null;
+    if (saved) {
+      emit({ type: "resume", mode: saved.mode });
+      return { mode: saved.mode, plan: saved };
     }
-  });
-  await Promise.all(lanes);
-  return results;
+    let chosen = mode;
+    if (!chosen) {
+      try {
+        chosen = await deps.decide({ question });
+      } catch {
+        chosen = "simple";
+      }
+      throwIfAborted(signal);
+    }
+    emit({ type: "mode", mode: chosen });
+    return { mode: chosen };
+  };
+
+  const direct = async () => {
+    const answer = await deps.answerSimple({ question, signal });
+    throwIfAborted(signal);
+    return { result: { mode: "simple", text: answer.text, sources: answer.sources ?? [], invalid: [], plan: null } };
+  };
+
+  const planning = async (state) => {
+    let { plan } = state;
+    if (!plan) {
+      const planText = await deps.planner({ question, mode: state.mode, signal });
+      throwIfAborted(signal);
+      const subquestions = clampSubquestions(parsePlannerOutput(planText) ?? [question], state.mode);
+      plan = spendGenerative(createPlan({ question, mode: state.mode, subquestions }));
+    }
+    emit({ type: "plan", plan });
+    return { plan };
+  };
+
+  const approval = async ({ plan }) => {
+    if (plan.mode === "broad" && approve) {
+      const approved = await approve({ plan });
+      throwIfAborted(signal);
+      if (!approved) return { result: { mode: plan.mode, cancelled: true, plan } };
+    }
+    // Base workers. Synthesis needs one call, so workers may use at most the base cap minus planner and synthesis.
+    const baseRoom = RESEARCH_LIMITS[plan.mode].generative - plan.usage.generative - 1;
+    return { queue: pendingSubquestions(plan).slice(0, Math.max(0, baseRoom)) };
+  };
+
+  const dispatch = async ({ plan, queue }) => {
+    progress = plan;
+    if (queue.length > 0) emit({ type: "workers", count: queue.length });
+    return { outcomes: null };
+  };
+
+  const searchWorker = async ({ item }) => {
+    throwIfAborted(signal);
+    let outcome;
+    try {
+      const result = await deps.worker({ subquestion: item.text, signal });
+      outcome = { id: item.id, status: "done", findings: result.findings ?? [] };
+    } catch (err) {
+      if (err?.name === "AbortError" || signal?.aborted) throw err;
+      // One failed search must not sink the report: mark it and let the others finish.
+      outcome = { id: item.id, status: "failed", findings: [] };
+    }
+    throwIfAborted(signal);
+    progress = applyOutcomes(progress, [outcome]);
+    emit({ type: "subquestion", id: item.id, status: outcome.status, plan: progress });
+    return { outcomes: [outcome] };
+  };
+
+  const collect = async ({ plan, outcomes }) => ({ plan: applyOutcomes(plan, outcomes), queue: [] });
+
+  // Gap check: a Decisions call (not counted as text). Re-runs only the missing subquestions, once.
+  const gapCheck = async ({ plan }) => {
+    const allowance = extraWorkerAllowance(plan);
+    if (allowance <= 0 || plan.subquestions.every((q) => q.status === "done")) return { queue: [] };
+    const missing = new Set((await deps.checkCoverage({ question, subquestions: plan.subquestions, signal })) ?? []);
+    throwIfAborted(signal);
+    const rerun = plan.subquestions.filter((q) => missing.has(q.id) || q.status === "failed").slice(0, allowance);
+    if (rerun.length === 0) return { queue: [] };
+    let next = { ...plan, usage: { ...plan.usage, extraRoundUsed: true } };
+    for (const item of rerun) next = setSubquestionResult(next, item.id, { status: "pending", findings: [] });
+    return { plan: next, queue: rerun.map((item) => next.subquestions.find((q) => q.id === item.id)) };
+  };
+
+  const synthesis = async ({ plan }) => {
+    emit({ type: "synthesis" });
+    return { result: await writeReport({ plan, deps, signal }) };
+  };
+
+  return new StateGraph(ResearchState)
+    .addNode("route", route)
+    .addNode("direct", direct)
+    .addNode("planning", planning)
+    .addNode("approval", approval)
+    .addNode("dispatch", dispatch)
+    .addNode("searchWorker", searchWorker)
+    .addNode("collect", collect)
+    .addNode("gapCheck", gapCheck)
+    .addNode("synthesis", synthesis)
+    .addEdge(START, "route")
+    .addConditionalEdges("route", (s) => (s.mode === "simple" && !s.plan ? "direct" : "planning"), ["direct", "planning"])
+    .addEdge("direct", END)
+    .addEdge("planning", "approval")
+    .addConditionalEdges("approval", (s) => (s.result ? END : "dispatch"), ["dispatch", END])
+    .addConditionalEdges(
+      "dispatch",
+      (s) => (s.queue.length > 0 ? s.queue.map((item) => new Send("searchWorker", { item })) : "collect"),
+      ["searchWorker", "collect"]
+    )
+    .addEdge("searchWorker", "collect")
+    // After the extra round, extraWorkerAllowance is zero, so gapCheck sends the flow to synthesis.
+    .addEdge("collect", "gapCheck")
+    .addConditionalEdges("gapCheck", (s) => (s.queue.length > 0 ? "dispatch" : "synthesis"), ["dispatch", "synthesis"])
+    .addEdge("synthesis", END)
+    .compile();
 }
 
 /**
@@ -64,114 +234,14 @@ async function mapWithLimit(items, limit, worker) {
  * Returns { mode, text, sources, invalid, plan } or { mode, cancelled: true, plan }.
  */
 export async function runDeepResearch({ question, deps, mode, resume, approve, onEvent = () => {}, signal }) {
-  const emit = (event) => onEvent(event);
-
-  let plan = resume ? parsePlan(resume) : null;
-
-  if (!plan) {
-    let chosen = mode;
-    if (!chosen) {
-      try {
-        chosen = await deps.decide({ question });
-      } catch {
-        chosen = "simple";
-      }
-      throwIfAborted(signal);
-    }
-
-    if (chosen === "simple") {
-      emit({ type: "mode", mode: "simple" });
-      const answer = await deps.answerSimple({ question, signal });
-      throwIfAborted(signal);
-      return { mode: "simple", text: answer.text, sources: answer.sources ?? [], invalid: [], plan: null };
-    }
-
-    emit({ type: "mode", mode: chosen });
-    const planText = await deps.planner({ question, mode: chosen, signal });
-    throwIfAborted(signal);
-    const subquestions = clampSubquestions(parsePlannerOutput(planText) ?? [question], chosen);
-    plan = spendGenerative(createPlan({ question, mode: chosen, subquestions }));
-  } else {
-    emit({ type: "resume", mode: plan.mode });
+  const graph = buildResearchGraph({ question, deps, mode, resume, approve, emit: (event) => onEvent(event), signal });
+  // The signal is checked inside the nodes, so a cancelled run throws the same AbortError as the model calls.
+  try {
+    const state = await graph.invoke({}, { maxConcurrency: CONCURRENCY });
+    return state.result;
+  } catch (err) {
+    // LangGraph wraps errors from parallel workers: hand the caller the original one.
+    if (signal?.aborted) throw abortError();
+    throw err?.errors?.[0] ?? err;
   }
-  emit({ type: "plan", plan });
-
-  if (plan.mode === "broad" && approve) {
-    const approved = await approve({ plan });
-    throwIfAborted(signal);
-    if (!approved) return { mode: plan.mode, cancelled: true, plan };
-  }
-
-  // Base workers. Synthesis needs one call, so workers may use at most the base cap minus planner and synthesis.
-  const baseRoom = RESEARCH_LIMITS[plan.mode].generative - plan.usage.generative - 1;
-  const runWorkers = async (items) => {
-    emit({ type: "workers", count: items.length });
-    await mapWithLimit(items, CONCURRENCY, async (item) => {
-      throwIfAborted(signal);
-      let result;
-      try {
-        result = await deps.worker({ subquestion: item.text, signal });
-      } catch (err) {
-        if (err?.name === "AbortError" || signal?.aborted) throw err;
-        // One failed search must not sink the report: mark it and let the others finish.
-        plan = spendGenerative(plan);
-        plan = setSubquestionResult(plan, item.id, { status: "failed", findings: [] });
-        emit({ type: "subquestion", id: item.id, status: "failed", plan });
-        return;
-      }
-      throwIfAborted(signal);
-      plan = spendGenerative(plan);
-      plan = setSubquestionResult(plan, item.id, { status: "done", findings: result.findings ?? [] });
-      emit({ type: "subquestion", id: item.id, status: "done", plan });
-    });
-  };
-
-  const pending = pendingSubquestions(plan).slice(0, Math.max(0, baseRoom));
-  if (pending.length > 0) await runWorkers(pending);
-
-  // Gap check: a Decisions call (not counted as text). Re-runs only the missing subquestions, once.
-  const allowance = extraWorkerAllowance(plan);
-  if (allowance > 0 && plan.subquestions.some((q) => q.status !== "done")) {
-    const missing = new Set(
-      (await deps.checkCoverage({ question, subquestions: plan.subquestions, signal })) ?? []
-    );
-    throwIfAborted(signal);
-    const rerun = plan.subquestions.filter((q) => missing.has(q.id) || q.status === "failed").slice(0, allowance);
-    if (rerun.length > 0) {
-      plan = { ...plan, usage: { ...plan.usage, extraRoundUsed: true } };
-      for (const item of rerun) plan = setSubquestionResult(plan, item.id, { status: "pending", findings: [] });
-      await runWorkers(rerun.map((item) => plan.subquestions.find((q) => q.id === item.id)));
-    }
-  }
-
-  const findings = plan.subquestions.flatMap((q) => (q.status === "done" ? q.findings ?? [] : []));
-  const { sources, numberOf } = buildSourceList(findings);
-  // One entry per source: a source found by several workers is sent to synthesis once.
-  const seenKeys = new Set();
-  const numbered = findings
-    .filter((f) => {
-      const key = String(f.key ?? "").trim();
-      if (!numberOf.has(key) || seenKeys.has(key)) return false;
-      seenKeys.add(key);
-      return true;
-    })
-    .map((f) => ({
-      n: numberOf.get(String(f.key).trim()),
-      label: f.label ?? f.key,
-      text: String(f.text ?? "").slice(0, MAX_FINDING_CHARS),
-    }));
-
-  emit({ type: "synthesis" });
-  plan = spendGenerative(plan);
-  const draft = await deps.synthesize({ question, findings: numbered, signal });
-  throwIfAborted(signal);
-
-  const checked = validateCitations(draft, new Set(sources.map((s) => s.n)));
-  return {
-    mode: plan.mode,
-    text: checked.text,
-    sources: citedSources(sources, checked.used),
-    invalid: checked.invalid,
-    plan,
-  };
 }

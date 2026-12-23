@@ -69,7 +69,7 @@ export async function loadOrBuildDocumentIndex(files) {
   } catch {
     // No IndexedDB here (private mode, old browser): build from memory below.
   }
-  const built = buildDocumentIndex(files.flatMap((f) => getOcrPages(f) || []));
+  const built = await buildDocumentIndex(files.flatMap((f) => getOcrPages(f) || []));
   if (built) {
     try {
       await saveChunks(key, built.chunks);

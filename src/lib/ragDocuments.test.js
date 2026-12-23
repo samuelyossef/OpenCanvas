@@ -7,19 +7,19 @@ const pages = [
   { source: { fileName: "contrato.pdf", page: 3 }, origin: "ocr", lines: [{ text: "Foro da comarca de São Paulo", score: 0.6 }] },
 ];
 
-test("sem texto não há índice", () => {
-  assert.equal(buildDocumentIndex([]), null);
+test("sem texto não há índice", async () => {
+  assert.equal(await buildDocumentIndex([]), null);
 });
 
-test("a busca devolve achados com arquivo, página e confiança", () => {
-  const doc = buildDocumentIndex(pages);
+test("a busca devolve achados com arquivo, página e confiança", async () => {
+  const doc = await buildDocumentIndex(pages);
   const [first] = documentFindings(doc, "multa atraso");
   assert.ok(first.key.startsWith(DOC_KEY_PREFIX));
   assert.equal(first.label, '"contrato.pdf", página 2, linha 1 · confiança 90%');
   assert.match(first.text, /Multa por atraso/);
 });
 
-test("subpergunta sem relação com o documento não gera achado", () => {
-  assert.deepEqual(documentFindings(buildDocumentIndex(pages), "receita de bolo"), []);
+test("subpergunta sem relação com o documento não gera achado", async () => {
+  assert.deepEqual(documentFindings(await buildDocumentIndex(pages), "receita de bolo"), []);
   assert.deepEqual(documentFindings(null, "multa"), []);
 });

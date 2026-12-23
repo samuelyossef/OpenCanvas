@@ -49,7 +49,6 @@ import {
 import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./lib/workbookStore";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
-import { runResearchForChat } from "./services/deepResearchRunner";
 import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
 import { getOpenRouterApiKey } from "./config/apiKey";
 import { getFunctionPrefs } from "./config/openrouterPrefs";
@@ -998,6 +997,8 @@ export function App() {
             : await loadOrBuildDocumentIndex(files);
           // Saved on the message so a resume (which has no attachments) finds the same passages.
           researchDocKey = documentIndex ? (files.length ? documentSetKey(files) : options.documentKey || null) : null;
+          // Loaded on first use, so LangGraph stays out of the app's first download.
+          const { runResearchForChat } = await import("./services/deepResearchRunner");
           const research = await runResearchForChat({
             question: promptText,
             callText: researchCall,

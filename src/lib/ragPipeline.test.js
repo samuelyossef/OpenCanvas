@@ -21,8 +21,8 @@ const pages = [
   },
 ];
 
-test("pipeline: pergunta sobre o prazo cita a página certa com [n] válido", () => {
-  const built = buildDocumentIndex(pages);
+test("pipeline: pergunta sobre o prazo cita a página certa com [n] válido", async () => {
+  const built = await buildDocumentIndex(pages);
   const findings = documentFindings(built, "qual o prazo de entrega?", 2);
   const { sources } = buildSourceList(findings);
   assert.equal(sources.length, 1);
@@ -35,7 +35,7 @@ test("pipeline: pergunta sobre o prazo cita a página certa com [n] válido", ()
   assert.deepEqual(checked.invalid, [7]);
 });
 
-test("pipeline: [Fonte: ...] com página inexistente sai, com página real fica", () => {
+test("pipeline: [Fonte: ...] com página inexistente sai, com página real fica", async () => {
   const known = pages.map((p) => p.source);
   const answer = 'Prazo de 30 dias [Fonte: "contrato.pdf", página 1]. Foro em SP [Fonte: contrato.pdf, página 2]. Multa [Fonte: contrato.pdf, página 5].';
   const { text, invalid } = validateDocumentCitations(answer, known);
@@ -43,7 +43,7 @@ test("pipeline: [Fonte: ...] com página inexistente sai, com página real fica"
   assert.deepEqual(invalid, ["contrato.pdf, página 5"]);
 });
 
-test("pipeline: sem páginas OCR não há índice nem fontes", () => {
-  assert.equal(buildDocumentIndex([]), null);
+test("pipeline: sem páginas OCR não há índice nem fontes", async () => {
+  assert.equal(await buildDocumentIndex([]), null);
   assert.deepEqual(documentFindings(null, "prazo"), []);
 });

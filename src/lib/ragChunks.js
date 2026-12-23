@@ -1,4 +1,4 @@
-// Splits OCR and text-layer lines into chunks for the local document index.
+// Splits OCR and text-layer lines into chunks for the local document index, with LangChain.js.
 // Pure: no browser APIs, so the Node test suite covers it directly.
 
 /** About 500 tokens at roughly 4 characters per token. */
@@ -16,51 +16,47 @@ function averageOf(values) {
 
 /**
  * Builds chunks from pages. Input: [{ source: { fileName, page? }, origin: "text" | "ocr", lines: [{ text, score? }] }].
- * Lines are never split; a chunk closes before it would exceed the target size.
+ * Lines are never split: the splitter only breaks between lines, and a longer line stays in its own chunk.
  * Output: [{ id, fileName, page, origin, confidence, text }], with `confidence` 0 to 1 or null.
  */
-export function chunkPages(pages, { targetChars = CHUNK_TARGET_CHARS } = {}) {
+export async function chunkPages(pages, { targetChars = CHUNK_TARGET_CHARS } = {}) {
+  // Loaded on first use, so LangChain stays out of the app's first download.
+  const { RecursiveCharacterTextSplitter } = await import("@langchain/textsplitters");
+  const splitter = new RecursiveCharacterTextSplitter({
+    chunkSize: targetChars,
+    chunkOverlap: 0,
+    separators: ["\n"],
+    keepSeparator: false,
+  });
+
   const chunks = [];
   for (const page of Array.isArray(pages) ? pages : []) {
     const { source = {}, origin = "ocr", lines = [] } = page;
-    let buffer = [];
-    let length = 0;
-    let scores = [];
-    let firstLine = null;
-    let lastLine = null;
+    // Non-empty lines with their position (1-based, within the page) and OCR score.
+    const kept = [];
+    lines.forEach((line, index) => {
+      const text = String(line?.text ?? "").replace(/\s*\n\s*/g, " ").trim();
+      if (text) kept.push({ text, number: index + 1, score: Number(line?.score) });
+    });
+    if (kept.length === 0) continue;
 
-    const flush = () => {
-      if (buffer.length === 0) return;
+    let next = 0;
+    for (const text of await splitter.splitText(kept.map((line) => line.text).join("\n"))) {
+      // Each chunk is a run of whole lines, in order.
+      const own = kept.slice(next, next + text.split("\n").length);
+      next += own.length;
       chunks.push({
         id: `c${chunks.length + 1}`,
         fileName: source.fileName ?? "",
         page: source.page ?? null,
         origin,
-        confidence: averageOf(scores),
-        // Line numbers (1-based, within the page) of the first and last line in this chunk.
-        lineStart: firstLine,
-        lineEnd: lastLine,
-        text: buffer.join("\n"),
+        confidence: averageOf(own.map((line) => line.score).filter(Number.isFinite)),
+        // Line numbers of the first and last line in this chunk.
+        lineStart: own[0].number,
+        lineEnd: own.at(-1).number,
+        text,
       });
-      buffer = [];
-      length = 0;
-      scores = [];
-      firstLine = null;
-      lastLine = null;
-    };
-
-    lines.forEach((line, index) => {
-      const text = String(line?.text ?? "").trim();
-      if (!text) return;
-      if (buffer.length > 0 && length + text.length > targetChars) flush();
-      if (firstLine === null) firstLine = index + 1;
-      lastLine = index + 1;
-      buffer.push(text);
-      length += text.length + 1;
-      const score = Number(line?.score);
-      if (Number.isFinite(score)) scores.push(score);
-    });
-    flush();
+    }
   }
   return chunks;
 }
