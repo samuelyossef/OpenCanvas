@@ -10,6 +10,12 @@ const MAX_RESULT_CHARS = 8000;
 const EMAIL_PATTERN = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 const MESSAGE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** Tells the model it can reach the mailbox; without it the model may answer that it has no access. */
+export const GMAIL_SYSTEM_NOTE =
+  "A pessoa conectou o Gmail dela ao chat. Você tem acesso à caixa de e-mail dela pelas ferramentas gmail_search_emails e gmail_read_email. " +
+  "Quando ela pedir os e-mails, a caixa de entrada, os não lidos, um assunto, um remetente ou um e-mail específico, use essas ferramentas antes de responder. " +
+  "Nunca diga que não tem acesso ao e-mail dela. Se a ferramenta devolver erro, explique o erro em português.";
+
 const MESSAGE_PARAMETERS = {
   type: "OBJECT",
   properties: {
@@ -27,7 +33,7 @@ export const GMAIL_TOOLS = [
     slug: "GMAIL_FETCH_EMAILS",
     writes: false,
     description:
-      "Procura e-mails na caixa de entrada da pessoa usando a sintaxe de busca do Gmail (ex.: from:ana newer_than:7d). Use quando ela pedir para ver, achar ou resumir e-mails.",
+      "Procura e-mails na caixa de entrada e nas demais pastas da pessoa, usando a sintaxe de busca do Gmail (ex.: from:ana newer_than:7d, is:unread, subject:reunião). Use sempre que ela falar de e-mails, minha caixa, meus e-mails, não lidos, mensagens de alguém ou pedir para ver, achar, listar ou resumir e-mails.",
     parameters: {
       type: "OBJECT",
       properties: {
