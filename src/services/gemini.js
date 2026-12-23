@@ -441,26 +441,31 @@ async function callGeminiTextAPIImpl({
     });
   }
 
+  // Gmail (Composio) tem prioridade sobre as ferramentas implícitas (busca automática, URL, Python).
+  // A busca só fica ativa se a pessoa a ligou de propósito (search ou research).
+  const gmailWanted = Array.isArray(appTools) && appTools.length > 0 && !search && !research;
+
   // Stable tool order to maximize implicit context caching
-  const autoWebSearch = Boolean(decisionInsights?.needsLiveWeb);
-  if (search || research || detectedUrls.length > 0 || autoWebSearch) {
+  const autoWebSearch = !gmailWanted && Boolean(decisionInsights?.needsLiveWeb);
+  const implicitUrls = gmailWanted ? [] : detectedUrls;
+  if (search || research || implicitUrls.length > 0 || autoWebSearch) {
     activeTools.push({ google_search: {} });
     if (autoWebSearch && !search && !research) {
       activeBadges.push("Auto Search");
     }
   }
   // URL Context e Code Execution só existem na API do Gemini.
-  if (detectedUrls.length > 0 && !useOpenRouter) {
+  if (implicitUrls.length > 0 && !useOpenRouter) {
     activeTools.push({ url_context: {} });
     activeBadges.push("URL Context");
   }
-  if (hasTabularOrStructuredData && !useOpenRouter) {
+  if (hasTabularOrStructuredData && !useOpenRouter && !gmailWanted) {
     activeTools.push({ code_execution: {} });
     activeBadges.push("Python Sandbox");
   }
 
   // Gmail (Composio) entra só quando nenhuma outra ferramenta está ativa: Gemini não recebe busca e funções juntas.
-  const useAppTools = Array.isArray(appTools) && appTools.length > 0 && activeTools.length === 0;
+  const useAppTools = gmailWanted && activeTools.length === 0;
   if (useAppTools) {
     activeTools.push({ functionDeclarations: appTools });
     activeBadges.push("Gmail (Composio)");
@@ -536,8 +541,8 @@ async function callGeminiTextAPIImpl({
   let activeEndpointModel = apiModel;
   let payload = basePayload;
   let response = await sendWithRetry(payload, activeEndpointModel);
-  let urlContextUsed = detectedUrls.length > 0 && !useOpenRouter;
-  let codeExecutionUsed = hasTabularOrStructuredData && !useOpenRouter;
+  let urlContextUsed = implicitUrls.length > 0 && !useOpenRouter;
+  let codeExecutionUsed = hasTabularOrStructuredData && !useOpenRouter && !gmailWanted;
 
   // 400 fallback: first remove only thinkingConfig; if it persists, also remove
   // URL Context e Code Execution. 
