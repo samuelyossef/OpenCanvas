@@ -6,6 +6,7 @@ import { getComposioApiKey, setComposioApiKey } from "../config/apiKey";
 import { authorizeComposioToolkit, isComposioAuthConfigId, listComposioToolkits } from "../services/composio";
 import { getComposioAuthConfigId, setComposioAuthConfigId } from "../config/composioAuthConfigs";
 import { cn } from "../lib/utils";
+import { getGmailChatEnabled, setGmailChatEnabled } from "../config/composioPrefs";
 
 const SEARCH_DELAY_MS = 300;
 const SECONDARY =
@@ -48,6 +49,24 @@ function AppCard({ app, busy, onConnect }) {
         </button>
       )}
     </li>
+  );
+}
+
+/** Opt-in: lets the chat read and, after confirmation, send Gmail through Composio. Off by default. */
+function GmailChatSwitch() {
+  const [enabled, setEnabled] = useState(getGmailChatEnabled());
+  const toggle = (event) => {
+    setGmailChatEnabled(event.target.checked);
+    setEnabled(getGmailChatEnabled());
+  };
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-neutral-200/90 bg-white p-3">
+      <input type="checkbox" checked={enabled} onChange={toggle} className="mt-0.5 size-4 accent-neutral-900" />
+      <span className="text-xs leading-relaxed text-neutral-600">
+        <span className="block text-sm font-medium text-neutral-900">{t("composio.gmailChat")}</span>
+        {t("composio.gmailChatDesc")}
+      </span>
+    </label>
   );
 }
 
@@ -326,7 +345,10 @@ export function ComposioPanel() {
 
       {savedKey ? (
         // A new key is another Composio project: start the catalog over.
-        <AppCatalog key={savedKey} onStatus={setStatus} />
+        <>
+          <GmailChatSwitch />
+          <AppCatalog key={savedKey} onStatus={setStatus} />
+        </>
       ) : (
         <p className="rounded-2xl border border-dashed border-neutral-200 p-6 text-center text-xs text-neutral-500">
           {t("composio.noKey")}
