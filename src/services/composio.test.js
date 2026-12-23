@@ -105,3 +105,28 @@ test("recognizes a no-managed-auth refusal by its message text alone", async () 
   assert.equal(isNoManagedAuth({ apiSlug: "ToolRouterV2_NoManagedAuth" }), true);
   assert.equal(isNoManagedAuth({ apiSlug: "OTHER", message: "forbidden" }), false);
 });
+
+test("sends the person's auth config id only in the login request", async () => {
+  setComposioApiKey("ak_secret_1234567");
+  let sent;
+  const fetchImpl = async (url, init) => {
+    sent = JSON.parse(init.body);
+    return { ok: true, status: 200, json: async () => ({ redirectUrl: "https://connect.example/x" }) };
+  };
+  await composio.authorizeComposioToolkit("twitter", { authConfigId: "ac_abc123", fetchImpl });
+  assert.deepEqual(sent.authConfigs, { twitter: "ac_abc123" });
+  await composio.authorizeComposioToolkit("twitter", { fetchImpl });
+  assert.equal(sent.authConfigs, undefined);
+});
+
+test("flags a refusal for a toolkit without managed login so the panel can ask for an auth config", async () => {
+  setComposioApiKey("ak_secret_1234567");
+  await assert.rejects(
+    composio.authorizeComposioToolkit("twitter", {
+      fetchImpl: fail(400, { error: "composio_error", apiSlug: "ToolRouterV2_NoManagedAuth", message: "x" }),
+    }),
+    (e) => e.noManagedAuth === true,
+  );
+  assert.equal(composio.isComposioAuthConfigId("ac_abc-123_X"), true);
+  assert.equal(composio.isComposioAuthConfigId("ak_abc"), false);
+});

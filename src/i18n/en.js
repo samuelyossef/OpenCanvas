@@ -493,5 +493,10 @@ export default {
   "composio.err.generic": "Could not complete the Composio call.",
   "composio.err.forbidden": "Composio denied access. The key may have limited permissions (scope) or belong to another project.",
   "composio.err.detail": "Detail: {detail}",
+  "composio.authConfig.title": "This app needs your own credentials",
+  "composio.authConfig.help": "Create an auth config for {app} in the Composio dashboard, with the app's OAuth credentials, and paste its ID here. It starts with ac_.",
+  "composio.authConfig.placeholder": "ac_...",
+  "composio.authConfig.save": "Save and connect",
+  "composio.authConfig.invalid": "The ID must start with ac_ and have no spaces.",
   "composio.err.noManagedAuth": "Composio has no ready-made login for this app. Create an auth config with the app's own OAuth credentials in the Composio dashboard, then try again.",
 };
