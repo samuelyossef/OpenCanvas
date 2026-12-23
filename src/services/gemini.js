@@ -570,6 +570,24 @@ async function callGeminiTextAPIImpl({
   // Gmail (Composio): leituras rodam aqui e voltam ao modelo; um envio ou rascunho para e espera a confirmação da pessoa.
   let pendingAction = null;
   const appTrace = [];
+  // Chamadas idênticas na mesma mensagem rodam uma vez só; o resultado é reaproveitado.
+  const appCache = new Map();
+  const runAppCalls = (calls) =>
+    Promise.all(
+      calls.map((call) => {
+        const key = `${call.name}:${JSON.stringify(call.args ?? {})}`;
+        if (!appCache.has(key)) appCache.set(key, runGmailRead(call, { signal }));
+        return appCache.get(key);
+      })
+    );
+  const pushAppTurn = (modelParts, calls, results) => {
+    appTrace.push(...calls.map((call) => ({ type: "route", title: `Gmail (Composio): ${call.name}` })));
+    contents.push({ role: "model", parts: modelParts });
+    contents.push({
+      role: "user",
+      parts: calls.map((call, i) => ({ functionResponse: { name: call.name, response: results[i] } })),
+    });
+  };
   for (let step = 0; useAppTools && step < MAX_APP_TOOL_STEPS; step += 1) {
     const modelParts = data?.candidates?.[0]?.content?.parts || [];
     const next = nextGmailStep(modelParts, `app-${Date.now()}-${step}`);
@@ -578,17 +596,33 @@ async function callGeminiTextAPIImpl({
       pendingAction = next.pendingAction;
       break;
     }
-    const results = await Promise.all(next.calls.map((call) => runGmailRead(call, { signal })));
-    appTrace.push(...next.calls.map((call) => ({ type: "route", title: `Gmail (Composio): ${call.name}` })));
-    contents.push({ role: "model", parts: modelParts });
-    contents.push({
-      role: "user",
-      parts: next.calls.map((call, i) => ({ functionResponse: { name: call.name, response: results[i] } })),
-    });
+    pushAppTurn(modelParts, next.calls, await runAppCalls(next.calls));
     response = await sendWithRetry(payload, activeEndpointModel);
     if (!response.ok) throw await textCallFailure(response, useOpenRouter);
     data = await response.json();
     applyEffectiveModel(data);
+  }
+  // Limite de rodadas atingido e o modelo ainda pede ferramentas: roda essas chamadas e pede a resposta em texto,
+  // sem ferramentas. Sem isso a resposta chega vazia e a pessoa vê "Não foi possível gerar uma resposta".
+  if (useAppTools && !pendingAction) {
+    const lastParts = data?.candidates?.[0]?.content?.parts || [];
+    const last = nextGmailStep(lastParts, `app-${Date.now()}-final`);
+    if (last.kind === "confirm") {
+      pendingAction = last.pendingAction;
+    } else if (last.kind === "answer") {
+      pushAppTurn(lastParts, last.calls, await runAppCalls(last.calls));
+      contents.push({
+        role: "user",
+        parts: [{ text: "Você já tem os resultados das ferramentas acima. Responda agora em texto, sem chamar mais ferramentas." }],
+      });
+      response = await sendWithRetry(
+        { ...payload, toolConfig: { functionCallingConfig: { mode: "NONE" } } },
+        activeEndpointModel
+      );
+      if (!response.ok) throw await textCallFailure(response, useOpenRouter);
+      data = await response.json();
+      applyEffectiveModel(data);
+    }
   }
   const usage = data?.usageMetadata;
   const modeloResposta = data?.model || activeEndpointModel;
