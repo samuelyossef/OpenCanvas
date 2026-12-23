@@ -15,6 +15,19 @@ export const ACTIONS = ["toolkits", "authorize", "search", "execute"];
 
 const json = (status, body) => ({ status, body });
 
+const AUTH_CONFIG_PATTERN = /^ac_[A-Za-z0-9_-]{1,80}$/;
+
+/** `{ toolkit: "ac_..." }` from the app, or undefined when the shape is not right. */
+export function validAuthConfigs(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value);
+  if (entries.length === 0 || entries.length > 10) return undefined;
+  for (const [toolkit, id] of entries) {
+    if (!TOOLKIT_PATTERN.test(toolkit) || !AUTH_CONFIG_PATTERN.test(String(id))) return undefined;
+  }
+  return Object.fromEntries(entries.map(([toolkit, id]) => [toolkit, String(id)]));
+}
+
 /** Replaces every occurrence of the key and any sk-/ak-/ck- looking token in text. */
 export function sanitizeMessage(text, apiKey) {
   let out = String(text ?? "");
@@ -107,10 +120,17 @@ export async function handleComposio({ method, headers, body }, { createClient }
   if (!ACTIONS.includes(action)) return json(400, { error: "unknown_action" });
   if (!USER_ID_PATTERN.test(String(userId || ""))) return json(400, { error: "invalid_user_id" });
 
+  // Only the login step uses the user's own auth config (the id "ac_..." from their Composio dashboard).
+  let authConfigs;
+  if (action === "authorize" && payload.authConfigs !== undefined) {
+    authConfigs = validAuthConfigs(payload.authConfigs);
+    if (!authConfigs) return json(400, { error: "invalid_auth_config" });
+  }
+
   let step = "create_session";
   try {
     const composio = createClient(apiKey);
-    const session = await composio.create(userId);
+    const session = await composio.create(userId, authConfigs ? { authConfigs } : undefined);
     step = action;
 
     if (action === "toolkits") {
