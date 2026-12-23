@@ -13,6 +13,15 @@ export class ComposioError extends Error {
   }
 }
 
+/** Composio refuses the login step for toolkits it cannot sign in to by itself (e.g. Twitter). */
+export function isNoManagedAuth(data) {
+  return (
+    data?.apiSlug === "ToolRouterV2_NoManagedAuth" ||
+    data?.apiErrorCode === "ToolRouterV2_NoManagedAuth" ||
+    /does not manage auth/i.test(String(data?.message ?? ""))
+  );
+}
+
 /** One line with what Composio reported (never the key), so a rejection can be diagnosed. */
 export function describeComposioDetail(data) {
   if (!data || typeof data !== "object") return "";
@@ -71,7 +80,7 @@ async function call(action, params = {}, { fetchImpl = fetch, signal } = {}) {
     const base =
       code === "no_proxy"
         ? t("composio.err.noProxy")
-        : data?.apiErrorCode === "ToolRouterV2_NoManagedAuth"
+        : isNoManagedAuth(data)
           ? t("composio.err.noManagedAuth")
           : messageFor(code, data?.message);
     const detail = describeComposioDetail(data);

@@ -50,10 +50,17 @@ function upstreamDetail(error, apiKey) {
   const fixes = Array.isArray(error?.possibleFixes)
     ? error.possibleFixes.slice(0, 3).map((fix) => shorten(fix, apiKey)).filter(Boolean)
     : undefined;
+  // The SDK sets apiErrorCode to the API's numeric code (4308), and the API's string slug
+  // (ToolRouterV2_NoManagedAuth) sits in the error details or in the JSON text of the message.
+  const apiSlug =
+    error?.details?.slug ??
+    error?.cause?.details?.slug ??
+    /"slug"\s*:\s*"([A-Za-z0-9_]{1,128})"/.exec(String(error?.message ?? ""))?.[1];
   const detail = {
     upstreamStatus: Number.isFinite(status) && status > 0 ? status : undefined,
     code: shorten(error?.code, apiKey, 80),
     apiErrorCode: shorten(error?.apiErrorCode, apiKey, 80),
+    apiSlug: shorten(apiSlug, apiKey, 80),
     requestId: shorten(error?.requestId, apiKey, 80),
     cause: shorten(error?.cause?.message, apiKey),
     possibleFixes: fixes?.length ? fixes : undefined,
