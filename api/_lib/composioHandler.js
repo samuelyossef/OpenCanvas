@@ -194,6 +194,7 @@ export async function handleComposio({ method, headers, body }, { createClient }
     return json(200, {
       data: result?.data ?? null,
       error: result?.error ? sanitizeMessage(result.error, apiKey) : null,
+      successful: typeof result?.successful === "boolean" ? result.successful : null,
       logId: result?.logId ?? null,
       resultType: result?.resultType ?? "completed",
     });

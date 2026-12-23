@@ -684,7 +684,7 @@ async function callGeminiTextAPIImpl({
   const text = addCitationMarkers(rawText, supports).trim();
 
   return {
-    text: text || NO_RESPONSE_TEXT,
+    text: text || (pendingAction ? t("gmail.pendingLead") : NO_RESPONSE_TEXT),
     resolvedLabel: [
       resolvedLabel,
       activeEndpointModel !== apiModel ? `reserva ${activeEndpointModel}` : "",

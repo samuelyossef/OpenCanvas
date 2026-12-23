@@ -136,3 +136,13 @@ test("a confirmed write runs its Composio action and surfaces errors", async () 
     /quota/,
   );
 });
+
+test("a confirmed write Composio reports as not successful is an error, not a silent success", async () => {
+  const action = { slug: "GMAIL_CREATE_EMAIL_DRAFT", args: { recipient_email: "a@b.co", subject: "s", body: "b" } };
+  await assert.rejects(
+    gmail.runConfirmedGmailAction(action, { execute: async () => ({ data: null, error: null, successful: false }) }),
+    /did not succeed/,
+  );
+  const ok = await gmail.runConfirmedGmailAction(action, { execute: async () => ({ data: {}, successful: true }) });
+  assert.equal(ok.successful, true);
+});
