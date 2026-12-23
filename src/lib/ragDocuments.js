@@ -14,8 +14,8 @@ export const DOC_PASSAGES_PER_SUBQUESTION = 4;
  * Builds the index from OCR pages: [{ source: { fileName, page? }, origin, lines: [{ text, score? }] }].
  * Returns { index, chunks } or null when there is no text to search.
  */
-export function buildDocumentIndex(pages) {
-  const chunks = chunkPages(pages);
+export async function buildDocumentIndex(pages) {
+  const chunks = await chunkPages(pages);
   if (chunks.length === 0) return null;
   return { index: buildBm25Index(chunks), chunks };
 }

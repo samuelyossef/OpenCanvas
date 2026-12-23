@@ -17,8 +17,8 @@ CI runs `npm ci`, `npm audit --audit-level=high`, `npm run lint`, test and build
 ## Where things are
 
 - `src/App.jsx`: root component, send and edit flows (~2,900 lines; search it, do not read it whole). Put new logic in `src/lib` or `src/services`.
-- `src/services/`: Gemini and OpenRouter clients, routing, Deep Research, Composio
-- `src/lib/`: helpers (parsers, citations, RAG chunks, Canvas workbook and versions)
+- `src/services/`: Gemini and OpenRouter clients, routing, Deep Research (LangGraph.js, import from `@langchain/langgraph/web`), Composio
+- `src/lib/`: helpers (parsers, citations, RAG chunks split with LangChain.js, Canvas workbook and versions)
 - `src/config/`: key storage, user preferences, AGENTS.md and skills
 
 ## Rules
