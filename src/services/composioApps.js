@@ -25,7 +25,7 @@ export const APP_TOOLS = [
   {
     name: "app_search_tools",
     description:
-      "Procura, entre os apps conectados da pessoa, a ferramenta certa para uma tarefa (ex.: 'buscar e-mails', 'listar issues', 'criar evento'). Devolve os slugs das ferramentas e os argumentos aceitos. Use antes de app_run_tool quando não souber o slug.",
+      "Procura, entre os apps conectados da pessoa, a ferramenta certa para uma tarefa (ex.: 'buscar e-mails', 'listar issues', 'criar evento'). Devolve os slugs das ferramentas e os nomes exatos dos argumentos aceitos. Use antes de app_run_tool quando não souber o slug ou os argumentos.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -103,6 +103,28 @@ function parseArguments(raw) {
   return parsed;
 }
 
+// The model sometimes names an e-mail argument "to" or "recipient", and Composio ignores a name it does not know.
+// These apps need a real recipient, so the names are mapped here and a missing recipient stops the call.
+const EMAIL_SLUGS = new Set(["GMAIL_SEND_EMAIL", "GMAIL_CREATE_EMAIL_DRAFT"]);
+const RECIPIENT_ALIASES = ["to", "recipient", "recipients", "email", "to_email", "recipient_address"];
+const EMAIL_PATTERN = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
+/** Maps the recipient argument to recipient_email for the e-mail actions. Throws if no valid address is given. */
+export function normalizeArgs(slug, args) {
+  if (!EMAIL_SLUGS.has(String(slug).toUpperCase())) return args;
+  const out = { ...args };
+  if (out.recipient_email === undefined) {
+    const alias = RECIPIENT_ALIASES.find((key) => out[key] !== undefined);
+    if (alias) out.recipient_email = out[alias];
+  }
+  for (const key of RECIPIENT_ALIASES) delete out[key];
+  const address = String(out.recipient_email ?? "").trim();
+  if (!address) throw new Error("recipient_email is required for an e-mail action");
+  if (!EMAIL_PATTERN.test(address)) throw new Error("recipient_email is not an e-mail address");
+  out.recipient_email = address;
+  return out;
+}
+
 /** Validates the model's call. Returns what to run: a search, or a tool with its arguments. Throws with a short reason. */
 export function prepareAppCall(name, rawArgs) {
   const input = rawArgs && typeof rawArgs === "object" ? rawArgs : {};
@@ -117,7 +139,7 @@ export function prepareAppCall(name, rawArgs) {
   if (name === "app_run_tool") {
     const slug = requiredText(input.tool_slug, 100, "tool_slug");
     if (!TOOL_SLUG_PATTERN.test(slug)) throw new Error("tool_slug is invalid");
-    const args = parseArguments(input.arguments_json);
+    const args = normalizeArgs(slug, parseArguments(input.arguments_json));
     if (classifyTool(slug) === "read") return { kind: "read", name, action: "execute", slug, args };
     const details = JSON.stringify(args);
     const summary = t("apps.summaryRun", {
