@@ -6,7 +6,7 @@ import { getComposioApiKey, setComposioApiKey } from "../config/apiKey";
 import { authorizeComposioToolkit, isComposioAuthConfigId, listComposioToolkits } from "../services/composio";
 import { getComposioAuthConfigId, setComposioAuthConfigId } from "../config/composioAuthConfigs";
 import { cn } from "../lib/utils";
-import { getGmailChatEnabled, setGmailChatEnabled } from "../config/composioPrefs";
+import { getAppsChatEnabled, setAppsChatEnabled } from "../config/composioPrefs";
 
 const SEARCH_DELAY_MS = 300;
 const SECONDARY =
@@ -52,19 +52,19 @@ function AppCard({ app, busy, onConnect }) {
   );
 }
 
-/** Opt-in: lets the chat read and, after confirmation, send Gmail through Composio. Off by default. */
-function GmailChatSwitch() {
-  const [enabled, setEnabled] = useState(getGmailChatEnabled());
+/** Opt-in: lets the chat use the apps connected through Composio. Reads run alone; changes wait for confirmation. Off by default. */
+function AppsChatSwitch() {
+  const [enabled, setEnabled] = useState(getAppsChatEnabled());
   const toggle = (event) => {
-    setGmailChatEnabled(event.target.checked);
-    setEnabled(getGmailChatEnabled());
+    setAppsChatEnabled(event.target.checked);
+    setEnabled(getAppsChatEnabled());
   };
   return (
     <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-neutral-200/90 bg-white p-3">
       <input type="checkbox" checked={enabled} onChange={toggle} className="mt-0.5 size-4 accent-neutral-900" />
       <span className="text-xs leading-relaxed text-neutral-600">
-        <span className="block text-sm font-medium text-neutral-900">{t("composio.gmailChat")}</span>
-        {t("composio.gmailChatDesc")}
+        <span className="block text-sm font-medium text-neutral-900">{t("composio.appsChat")}</span>
+        {t("composio.appsChatDesc")}
       </span>
     </label>
   );
@@ -346,7 +346,7 @@ export function ComposioPanel() {
       {savedKey ? (
         // A new key is another Composio project: start the catalog over.
         <>
-          <GmailChatSwitch />
+          <AppsChatSwitch />
           <AppCatalog key={savedKey} onStatus={setStatus} />
         </>
       ) : (

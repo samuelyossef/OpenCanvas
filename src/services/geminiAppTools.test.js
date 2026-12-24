@@ -11,9 +11,9 @@ globalThis.window = {
 };
 
 const { setComposioApiKey } = await import("../config/apiKey.js");
-const { setGmailChatEnabled } = await import("../config/composioPrefs.js");
+const { setAppsChatEnabled } = await import("../config/composioPrefs.js");
 const { callGeminiTextAPI } = await import("./gemini.js");
-const { gmailToolDeclarations } = await import("./composioGmail.js");
+const { appToolDeclarations, appChatTools } = await import("./composioApps.js");
 
 const realFetch = globalThis.fetch;
 let geminiReplies = [];
@@ -24,7 +24,7 @@ beforeEach(() => {
   store.clear();
   window.localStorage.setItem("espaco-branco:gemini-api-key", "AIza-test-key-1234567890");
   setComposioApiKey("ak_test_key_1234567890");
-  setGmailChatEnabled(true);
+  setAppsChatEnabled(true);
   geminiReplies = [];
   geminiBodies = [];
   composioCalls = [];
@@ -35,8 +35,16 @@ beforeEach(() => {
       return { ok: true, status: 200, json: async () => reply };
     }
     if (String(url).includes("/api/composio")) {
-      composioCalls.push(JSON.parse(init.body));
-      return { ok: true, status: 200, json: async () => ({ data: { messages: [{ id: "m1", subject: "Oi" }] }, error: null }) };
+      const body = JSON.parse(init.body);
+      composioCalls.push(body);
+      if (body.action === "search") {
+        return { ok: true, status: 200, json: async () => ({ results: [{ tool_slug: "GMAIL_FETCH_EMAILS" }], error: null }) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { messages: [{ id: "m1", subject: "Oi" }] }, error: null, successful: true }),
+      };
     }
     throw new Error(`unexpected fetch ${url}`);
   };
@@ -50,40 +58,37 @@ const callPart = (name, args) => ({ functionCall: { name, args } });
 const textReply = (text) => ({ candidates: [{ content: { parts: [{ text }] } }] });
 const callReply = (...parts) => ({ candidates: [{ content: { role: "model", parts } }] });
 
-test("a read runs by itself and the model answers with what it found", async () => {
+test("a read runs by itself: search, then run, then the model answers with what it found", async () => {
   geminiReplies = [
-    callReply(callPart("gmail_search_emails", { query: "is:unread", max_results: 3 })),
-    textReply("Você tem 1 e-mail não lido: Oi."),
+    callReply(callPart("app_search_tools", { query: "list unread emails" })),
+    callReply(callPart("app_run_tool", { tool_slug: "GMAIL_FETCH_EMAILS", arguments_json: '{"query":"is:unread","max_results":3}' })),
+    textReply("Você tem 1 e-mail não lido, de Oi."),
   ];
-  const result = await callGeminiTextAPI({
-    prompt: "Tem e-mail novo?",
-    modelChoice: "Auto",
-    appTools: gmailToolDeclarations(),
-  });
+  const result = await callGeminiTextAPI({ prompt: "tenho e-mails não lidos?", modelChoice: "Auto", appTools: appToolDeclarations() });
 
-  assert.equal(result.text, "Você tem 1 e-mail não lido: Oi.");
+  assert.equal(result.text, "Você tem 1 e-mail não lido, de Oi.");
   assert.equal(result.pendingAction, null);
-  assert.equal(composioCalls.length, 1);
-  assert.equal(composioCalls[0].action, "execute");
-  assert.equal(composioCalls[0].toolSlug, "GMAIL_FETCH_EMAILS");
-  assert.deepEqual(composioCalls[0].arguments, { query: "is:unread", max_results: 3 });
-
-  // The second request carries the Gmail result back to the model under the same function name.
-  const second = geminiBodies[1].contents.at(-1);
-  assert.equal(second.role, "user");
-  assert.equal(second.parts[0].functionResponse.name, "gmail_search_emails");
-  assert.equal(second.parts[0].functionResponse.response.result.messages[0].subject, "Oi");
-  assert.ok(result.agentTrace.some((step) => step.title === "Gmail (Composio): gmail_search_emails"));
+  assert.deepEqual(composioCalls.map((c) => c.action), ["search", "execute"]);
+  assert.equal(composioCalls[1].toolSlug, "GMAIL_FETCH_EMAILS");
+  assert.deepEqual(composioCalls[1].arguments, { query: "is:unread", max_results: 3 });
+  // The result goes back under the same function name.
+  assert.equal(geminiBodies[2].contents.at(-1).parts[0].functionResponse.name, "app_run_tool");
+  assert.ok(result.agentTrace.some((step) => step.title === "Apps conectados (Composio): app_run_tool"));
 });
 
-test("a send stops for confirmation: nothing runs until the person approves", async () => {
+test("a change stops for confirmation: nothing runs until the person approves", async () => {
   geminiReplies = [
-    callReply(callPart("gmail_send_email", { to: "ana@example.com", subject: "Reunião", body: "Terça?" })),
+    callReply(
+      callPart("app_run_tool", {
+        tool_slug: "GMAIL_SEND_EMAIL",
+        arguments_json: JSON.stringify({ recipient_email: "ana@example.com", subject: "Reunião", body: "Terça?" }),
+      })
+    ),
   ];
   const result = await callGeminiTextAPI({
     prompt: "Manda um e-mail pra Ana perguntando sobre terça",
     modelChoice: "Auto",
-    appTools: gmailToolDeclarations(),
+    appTools: appToolDeclarations(),
   });
 
   assert.equal(geminiBodies.length, 1, "no follow-up request is made");
@@ -91,36 +96,34 @@ test("a send stops for confirmation: nothing runs until the person approves", as
   assert.equal(result.pendingAction.status, "pending");
   assert.equal(result.pendingAction.slug, "GMAIL_SEND_EMAIL");
   assert.equal(result.pendingAction.args.recipient_email, "ana@example.com");
-  assert.match(result.pendingAction.summary, /ana@example\.com/);
+  assert.match(result.pendingAction.summary, /GMAIL_SEND_EMAIL/);
 });
 
-test("without the Gmail switch the request carries no function declarations", async () => {
-  setGmailChatEnabled(false);
-  geminiReplies = [textReply("Oi")];
-  await callGeminiTextAPI({ prompt: "oi", modelChoice: "Auto", appTools: null });
-  assert.equal(geminiBodies[0].tools, undefined);
+test("without the chat switch the request carries no function declarations", () => {
+  setAppsChatEnabled(false);
+  assert.equal(appChatTools(), null);
 });
 
-test("OpenRouter gets the Gmail functions as JSON Schema and the results as tool messages", async () => {
+test("OpenRouter gets the app functions as JSON Schema and the results as tool messages", async () => {
   const { toOpenRouterBody } = await import("./openrouter.js");
   const raw = {
     role: "assistant",
     content: null,
-    tool_calls: [{ id: "call_1", type: "function", function: { name: "gmail_read_email", arguments: "{\"message_id\":\"m1\"}" } }],
+    tool_calls: [{ id: "call_1", type: "function", function: { name: "app_run_tool", arguments: '{"tool_slug":"GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID"}' } }],
   };
   const payload = {
     systemInstruction: { parts: [{ text: "sistema" }] },
     contents: [
       { role: "user", parts: [{ text: "Abre o e-mail m1" }] },
-      { role: "model", parts: [{ functionCall: { name: "gmail_read_email", args: { message_id: "m1" } }, openrouterMessage: raw }] },
-      { role: "user", parts: [{ functionResponse: { name: "gmail_read_email", response: { result: { subject: "Oi" } } } }] },
+      { role: "model", parts: [{ functionCall: { name: "app_run_tool", args: { tool_slug: "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID" } }, openrouterMessage: raw }] },
+      { role: "user", parts: [{ functionResponse: { name: "app_run_tool", response: { result: { subject: "Oi" } } } }] },
     ],
-    tools: [{ functionDeclarations: gmailToolDeclarations() }],
+    tools: [{ functionDeclarations: appToolDeclarations() }],
   };
   const body = toOpenRouterBody(payload, "openrouter/auto", {});
-  const fn = body.tools.find((t) => t.function.name === "gmail_send_email").function;
+  const fn = body.tools.find((t) => t.function.name === "app_run_tool").function;
   assert.equal(fn.parameters.type, "object");
-  assert.deepEqual(fn.parameters.required, ["to", "subject", "body"]);
+  assert.deepEqual(fn.parameters.required, ["tool_slug"]);
 
   const tool = body.messages.find((m) => m.role === "tool");
   assert.equal(tool.tool_call_id, "call_1");
@@ -128,35 +131,35 @@ test("OpenRouter gets the Gmail functions as JSON Schema and the results as tool
   assert.ok(body.messages.some((m) => m.role === "assistant" && m.tool_calls?.[0]?.id === "call_1"));
 });
 
-test("an e-mail request with Gmail on keeps the Gmail functions even when web search would be automatic", async () => {
+test("an app request with the switch on keeps the app functions even when web search would be automatic", async () => {
   geminiReplies = [textReply("Pronto.")];
   await callGeminiTextAPI({
     prompt: "Quais são os e-mails de hoje sobre o preço do dólar?",
     modelChoice: "Auto",
-    appTools: gmailToolDeclarations(),
+    appTools: appToolDeclarations(),
     decisionInsights: { needsLiveWeb: true },
   });
   const tools = geminiBodies[0].tools;
   assert.equal(tools.length, 1);
-  assert.ok(tools[0].functionDeclarations.some((f) => f.name === "gmail_search_emails"));
+  assert.ok(tools[0].functionDeclarations.some((f) => f.name === "app_search_tools"));
   assert.equal(tools.some((t) => t.google_search), false);
 });
 
-test("an explicit search toggle still wins over Gmail", async () => {
+test("an explicit search toggle still wins over the apps", async () => {
   geminiReplies = [textReply("ok")];
-  await callGeminiTextAPI({ prompt: "cotação do dólar", modelChoice: "Auto", search: true, appTools: gmailToolDeclarations() });
+  await callGeminiTextAPI({ prompt: "cotação do dólar", modelChoice: "Auto", search: true, appTools: appToolDeclarations() });
   const tools = geminiBodies[0].tools;
   assert.ok(tools.some((t) => t.google_search));
   assert.equal(tools.some((t) => t.functionDeclarations), false);
 });
 
-test("a model that keeps asking for Gmail gets one text-only answer, not an empty reply", async () => {
-  const again = callReply(callPart("gmail_search_emails", { query: "reunião", max_results: 10 }));
+test("a model that keeps asking for tools gets one text-only answer, not an empty reply", async () => {
+  const again = callReply(callPart("app_search_tools", { query: "emails about meeting" }));
   geminiReplies = [again, again, again, again, again, textReply("Achei 2 e-mails sobre reunião: ...")];
   const result = await callGeminiTextAPI({
     prompt: "Mostra os assuntos dos e-mails sobre reunião",
     modelChoice: "Auto",
-    appTools: gmailToolDeclarations(),
+    appTools: appToolDeclarations(),
   });
   assert.equal(result.text, "Achei 2 e-mails sobre reunião: ...");
   assert.equal(composioCalls.length, 1, "identical calls run once and the result is reused");
@@ -164,10 +167,10 @@ test("a model that keeps asking for Gmail gets one text-only answer, not an empt
   assert.equal(geminiBodies[5].toolConfig.functionCallingConfig.mode, "NONE");
 });
 
-test("with Gmail on, the request tells the model it can read the mailbox", async () => {
+test("with apps on, the request tells the model which tools reach the apps", async () => {
   geminiReplies = [textReply("ok")];
-  await callGeminiTextAPI({ prompt: "minha caixa de entrada tem algo?", modelChoice: "Auto", appTools: gmailToolDeclarations() });
+  await callGeminiTextAPI({ prompt: "minha caixa de entrada tem algo?", modelChoice: "Auto", appTools: appToolDeclarations() });
   const system = geminiBodies[0].systemInstruction.parts.map((p) => p.text).join("\n");
-  assert.match(system, /gmail_search_emails/);
+  assert.match(system, /app_search_tools/);
   assert.match(system, /Nunca diga que não tem acesso/);
 });
