@@ -10,6 +10,12 @@ const MAX_RESULT_CHARS = 8000;
 const EMAIL_PATTERN = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 const MESSAGE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** Tells the model it can reach the mailbox; without it the model may answer that it has no access. */
+export const GMAIL_SYSTEM_NOTE =
+  "A pessoa conectou o Gmail dela ao chat. Você tem acesso à caixa de e-mail dela pelas ferramentas gmail_search_emails e gmail_read_email. " +
+  "Quando ela pedir os e-mails, a caixa de entrada, os não lidos, um assunto, um remetente ou um e-mail específico, use essas ferramentas antes de responder. " +
+  "Nunca diga que não tem acesso ao e-mail dela. Se a ferramenta devolver erro, explique o erro em português.";
+
 const MESSAGE_PARAMETERS = {
   type: "OBJECT",
   properties: {
@@ -27,7 +33,7 @@ export const GMAIL_TOOLS = [
     slug: "GMAIL_FETCH_EMAILS",
     writes: false,
     description:
-      "Procura e-mails na caixa de entrada da pessoa usando a sintaxe de busca do Gmail (ex.: from:ana newer_than:7d). Use quando ela pedir para ver, achar ou resumir e-mails.",
+      "Procura e-mails na caixa de entrada e nas demais pastas da pessoa, usando a sintaxe de busca do Gmail (ex.: from:ana newer_than:7d, is:unread, subject:reunião). Use sempre que ela falar de e-mails, minha caixa, meus e-mails, não lidos, mensagens de alguém ou pedir para ver, achar, listar ou resumir e-mails.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -131,11 +137,45 @@ export function pendingGmailAction(call, id) {
   return { id, name: prepared.name, slug: prepared.slug, args: prepared.args, summary: prepared.summary, status: "pending" };
 }
 
-/** Keeps what goes back to the model small. */
-export function limitResult(value) {
+const SNIPPET_MAX = 200;
+
+/** Keeps the fields a person needs from one e-mail: id, subject, sender, date and a short snippet. */
+function compactMessage(message) {
+  if (!message || typeof message !== "object") return message;
+  const pick = (...keys) => {
+    for (const key of keys) {
+      const value = message[key];
+      if (value !== undefined && value !== null && value !== "") return value;
+    }
+    return undefined;
+  };
+  const snippet = pick("snippet", "preview");
+  const compact = {
+    id: pick("messageId", "id"),
+    threadId: pick("threadId"),
+    subject: pick("subject"),
+    from: pick("sender", "from"),
+    date: pick("messageTimestamp", "date", "internalDate"),
+    snippet: typeof snippet === "string" ? snippet.slice(0, SNIPPET_MAX) : undefined,
+  };
+  return Object.fromEntries(Object.entries(compact).filter(([, v]) => v !== undefined));
+}
+
+function limitJson(value) {
   const json = JSON.stringify(value ?? null) ?? "null";
   if (json.length <= MAX_RESULT_CHARS) return value ?? null;
   return { truncated: true, text: json.slice(0, MAX_RESULT_CHARS) };
+}
+
+/**
+ * Keeps what goes back to the model small. A mailbox search returns a count and a compact list,
+ * so the model can count and list e-mails without the full bodies cutting the JSON.
+ */
+export function limitResult(value) {
+  if (value && typeof value === "object" && Array.isArray(value.messages)) {
+    return limitJson({ ...value, count: value.messages.length, messages: value.messages.map(compactMessage) });
+  }
+  return limitJson(value);
 }
 
 /**

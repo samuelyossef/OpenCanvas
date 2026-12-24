@@ -163,3 +163,11 @@ test("a model that keeps asking for Gmail gets one text-only answer, not an empt
   assert.equal(geminiBodies.length, 6);
   assert.equal(geminiBodies[5].toolConfig.functionCallingConfig.mode, "NONE");
 });
+
+test("with Gmail on, the request tells the model it can read the mailbox", async () => {
+  geminiReplies = [textReply("ok")];
+  await callGeminiTextAPI({ prompt: "minha caixa de entrada tem algo?", modelChoice: "Auto", appTools: gmailToolDeclarations() });
+  const system = geminiBodies[0].systemInstruction.parts.map((p) => p.text).join("\n");
+  assert.match(system, /gmail_search_emails/);
+  assert.match(system, /Nunca diga que não tem acesso/);
+});
