@@ -10,18 +10,18 @@ globalThis.window = {
   },
 };
 
-const { getGmailChatEnabled, setGmailChatEnabled } = await import("./composioPrefs.js");
+const { getAppsChatEnabled, setAppsChatEnabled } = await import("./composioPrefs.js");
 
 beforeEach(() => store.clear());
 
 test("Gmail in chat is off by default (opt-in)", () => {
-  assert.equal(getGmailChatEnabled(), false);
+  assert.equal(getAppsChatEnabled(), false);
 });
 
 test("turning it on and off is remembered in this browser", () => {
-  setGmailChatEnabled(true);
-  assert.equal(getGmailChatEnabled(), true);
-  setGmailChatEnabled(false);
-  assert.equal(getGmailChatEnabled(), false);
+  setAppsChatEnabled(true);
+  assert.equal(getAppsChatEnabled(), true);
+  setAppsChatEnabled(false);
+  assert.equal(getAppsChatEnabled(), false);
   assert.equal(store.size, 0);
 });

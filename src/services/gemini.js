@@ -28,7 +28,7 @@ import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
-import { GMAIL_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextGmailStep, runGmailRead } from "./composioGmail.js";
+import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -441,13 +441,13 @@ async function callGeminiTextAPIImpl({
     });
   }
 
-  // Gmail (Composio) tem prioridade sobre as ferramentas implícitas (busca automática, URL, Python).
+  // Apps conectados (Composio) tem prioridade sobre as ferramentas implícitas (busca automática, URL, Python).
   // A busca só fica ativa se a pessoa a ligou de propósito (search ou research).
-  const gmailWanted = Array.isArray(appTools) && appTools.length > 0 && !search && !research;
+  const appsWanted = Array.isArray(appTools) && appTools.length > 0 && !search && !research;
 
   // Stable tool order to maximize implicit context caching
-  const autoWebSearch = !gmailWanted && Boolean(decisionInsights?.needsLiveWeb);
-  const implicitUrls = gmailWanted ? [] : detectedUrls;
+  const autoWebSearch = !appsWanted && Boolean(decisionInsights?.needsLiveWeb);
+  const implicitUrls = appsWanted ? [] : detectedUrls;
   if (search || research || implicitUrls.length > 0 || autoWebSearch) {
     activeTools.push({ google_search: {} });
     if (autoWebSearch && !search && !research) {
@@ -459,16 +459,16 @@ async function callGeminiTextAPIImpl({
     activeTools.push({ url_context: {} });
     activeBadges.push("URL Context");
   }
-  if (hasTabularOrStructuredData && !useOpenRouter && !gmailWanted) {
+  if (hasTabularOrStructuredData && !useOpenRouter && !appsWanted) {
     activeTools.push({ code_execution: {} });
     activeBadges.push("Python Sandbox");
   }
 
-  // Gmail (Composio) entra só quando nenhuma outra ferramenta está ativa: Gemini não recebe busca e funções juntas.
-  const useAppTools = gmailWanted && activeTools.length === 0;
+  // Apps conectados (Composio) entra só quando nenhuma outra ferramenta está ativa: Gemini não recebe busca e funções juntas.
+  const useAppTools = appsWanted && activeTools.length === 0;
   if (useAppTools) {
     activeTools.push({ functionDeclarations: appTools });
-    activeBadges.push("Gmail (Composio)");
+    activeBadges.push("Apps conectados (Composio)");
   }
 
   // Static prefix in parts[0] (editorial rules + AGENTS.md) for cache hits of up to 95%
@@ -482,7 +482,7 @@ async function callGeminiTextAPIImpl({
     : basePrompt;
 
   const systemParts = [{ text: staticSystemPrompt }];
-  if (useAppTools) systemParts.push({ text: GMAIL_SYSTEM_NOTE });
+  if (useAppTools) systemParts.push({ text: APP_SYSTEM_NOTE });
   if (activeSkill) {
     systemParts.push({
       text: `Habilidade especializada ativa (${activeSkill.slug}/SKILL.md):\n${activeSkill.skillMd}`,
@@ -543,7 +543,7 @@ async function callGeminiTextAPIImpl({
   let payload = basePayload;
   let response = await sendWithRetry(payload, activeEndpointModel);
   let urlContextUsed = implicitUrls.length > 0 && !useOpenRouter;
-  let codeExecutionUsed = hasTabularOrStructuredData && !useOpenRouter && !gmailWanted;
+  let codeExecutionUsed = hasTabularOrStructuredData && !useOpenRouter && !appsWanted;
 
   // 400 fallback: first remove only thinkingConfig; if it persists, also remove
   // URL Context e Code Execution. 
@@ -568,7 +568,7 @@ async function callGeminiTextAPIImpl({
   let data = await response.json();
   applyEffectiveModel(data);
 
-  // Gmail (Composio): leituras rodam aqui e voltam ao modelo; um envio ou rascunho para e espera a confirmação da pessoa.
+  // Apps conectados (Composio): leituras rodam aqui e voltam ao modelo; um envio ou rascunho para e espera a confirmação da pessoa.
   let pendingAction = null;
   const appTrace = [];
   // Chamadas idênticas na mesma mensagem rodam uma vez só; o resultado é reaproveitado.
@@ -577,12 +577,12 @@ async function callGeminiTextAPIImpl({
     Promise.all(
       calls.map((call) => {
         const key = `${call.name}:${JSON.stringify(call.args ?? {})}`;
-        if (!appCache.has(key)) appCache.set(key, runGmailRead(call, { signal }));
+        if (!appCache.has(key)) appCache.set(key, runAppRead(call, { signal }));
         return appCache.get(key);
       })
     );
   const pushAppTurn = (modelParts, calls, results) => {
-    appTrace.push(...calls.map((call) => ({ type: "route", title: `Gmail (Composio): ${call.name}` })));
+    appTrace.push(...calls.map((call) => ({ type: "route", title: `Apps conectados (Composio): ${call.name}` })));
     contents.push({ role: "model", parts: modelParts });
     contents.push({
       role: "user",
@@ -591,7 +591,7 @@ async function callGeminiTextAPIImpl({
   };
   for (let step = 0; useAppTools && step < MAX_APP_TOOL_STEPS; step += 1) {
     const modelParts = data?.candidates?.[0]?.content?.parts || [];
-    const next = nextGmailStep(modelParts, `app-${Date.now()}-${step}`);
+    const next = nextAppStep(modelParts, `app-${Date.now()}-${step}`);
     if (next.kind === "done") break;
     if (next.kind === "confirm") {
       pendingAction = next.pendingAction;
@@ -607,7 +607,7 @@ async function callGeminiTextAPIImpl({
   // sem ferramentas. Sem isso a resposta chega vazia e a pessoa vê "Não foi possível gerar uma resposta".
   if (useAppTools && !pendingAction) {
     const lastParts = data?.candidates?.[0]?.content?.parts || [];
-    const last = nextGmailStep(lastParts, `app-${Date.now()}-final`);
+    const last = nextAppStep(lastParts, `app-${Date.now()}-final`);
     if (last.kind === "confirm") {
       pendingAction = last.pendingAction;
     } else if (last.kind === "answer") {
@@ -685,7 +685,7 @@ async function callGeminiTextAPIImpl({
   const text = addCitationMarkers(rawText, supports).trim();
 
   return {
-    text: text || (pendingAction ? t("gmail.pendingLead") : NO_RESPONSE_TEXT),
+    text: text || (pendingAction ? t("apps.pendingLead") : NO_RESPONSE_TEXT),
     resolvedLabel: [
       resolvedLabel,
       activeEndpointModel !== apiModel ? `reserva ${activeEndpointModel}` : "",
