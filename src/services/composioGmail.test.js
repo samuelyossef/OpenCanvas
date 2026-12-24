@@ -109,7 +109,7 @@ test("runGmailRead maps the read, returns data, and reports Composio errors", as
   };
   const ok = await gmail.runGmailRead({ name: "gmail_search_emails", args: { query: "is:unread" } }, { execute });
   assert.deepEqual(seen[0], ["GMAIL_FETCH_EMAILS", { query: "is:unread", max_results: 5 }]);
-  assert.deepEqual(ok.result, { messages: [{ id: "m1" }] });
+  assert.deepEqual(ok.result, { count: 1, messages: [{ id: "m1" }] });
 
   const failed = await gmail.runGmailRead(
     { name: "gmail_read_email", args: { message_id: "m1" } },
@@ -145,4 +145,23 @@ test("a confirmed write Composio reports as not successful is an error, not a si
   );
   const ok = await gmail.runConfirmedGmailAction(action, { execute: async () => ({ data: {}, successful: true }) });
   assert.equal(ok.successful, true);
+});
+
+test("a long mailbox search keeps the count and a compact list the model can read", () => {
+  const messages = Array.from({ length: 10 }, (_, i) => ({
+    messageId: `m${i}`,
+    threadId: `t${i}`,
+    subject: `Reunião ${i}`,
+    sender: "ana@example.com",
+    messageTimestamp: "2026-12-23T10:00:00Z",
+    snippet: "x".repeat(5000),
+    messageText: "y".repeat(20000),
+  }));
+  const limited = gmail.limitResult({ messages, nextPageToken: "p2" });
+  assert.equal(limited.truncated, undefined, "not cut");
+  assert.equal(limited.count, 10);
+  assert.equal(limited.messages[3].subject, "Reunião 3");
+  assert.equal(limited.messages[3].messageText, undefined, "full body is not sent");
+  assert.equal(limited.messages[3].snippet.length, 200);
+  assert.equal(limited.nextPageToken, "p2");
 });

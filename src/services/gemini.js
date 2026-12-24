@@ -28,7 +28,7 @@ import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
-import { MAX_APP_TOOL_STEPS, nextGmailStep, runGmailRead } from "./composioGmail.js";
+import { GMAIL_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextGmailStep, runGmailRead } from "./composioGmail.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -482,6 +482,7 @@ async function callGeminiTextAPIImpl({
     : basePrompt;
 
   const systemParts = [{ text: staticSystemPrompt }];
+  if (useAppTools) systemParts.push({ text: GMAIL_SYSTEM_NOTE });
   if (activeSkill) {
     systemParts.push({
       text: `Habilidade especializada ativa (${activeSkill.slug}/SKILL.md):\n${activeSkill.skillMd}`,
