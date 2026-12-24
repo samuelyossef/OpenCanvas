@@ -22,6 +22,7 @@ const {
   runAppRead,
   runConfirmedAppAction,
   limitResult,
+  normalizeArgs,
 } = await import("./composioApps.js");
 
 beforeEach(() => {
@@ -109,7 +110,7 @@ test("nextAppStep stops for a valid change, answers reads, and is done with no c
   assert.equal(read.calls.length, 1);
 
   const step = nextAppStep(
-    [{ functionCall: { name: "app_run_tool", args: { tool_slug: "GMAIL_CREATE_EMAIL_DRAFT", arguments_json: '{"subject":"Oi"}' } } }],
+    [{ functionCall: { name: "app_run_tool", args: { tool_slug: "GMAIL_CREATE_EMAIL_DRAFT", arguments_json: '{"recipient_email":"bia@example.com","subject":"Oi"}' } } }],
     "id-1"
   );
   assert.equal(step.kind, "confirm");
@@ -127,7 +128,7 @@ test("an invalid change is not confirmed; it goes back to the model as an error"
 test("runAppRead never executes a change", async () => {
   let ran = false;
   const out = await runAppRead(
-    { name: "app_run_tool", args: { tool_slug: "GMAIL_SEND_EMAIL", arguments_json: '{"subject":"Oi"}' } },
+    { name: "app_run_tool", args: { tool_slug: "GMAIL_SEND_EMAIL", arguments_json: '{"recipient_email":"bia@example.com","subject":"Oi"}' } },
     { execute: async () => ((ran = true), { data: {} }) }
   );
   assert.equal(ran, false);
@@ -217,4 +218,23 @@ test("a huge result that is not a list is cut before going back to the model", (
   const out = limitResult({ text: "x".repeat(20000) });
   assert.equal(out.truncated, true);
   assert.ok(out.text.length <= 8000);
+});
+
+test("an e-mail action gets its recipient as recipient_email, whatever name the model used", () => {
+  const sent = normalizeArgs("GMAIL_SEND_EMAIL", { to: "ana@example.com", subject: "Oi", body: "x" });
+  assert.equal(sent.recipient_email, "ana@example.com");
+  assert.equal(sent.to, undefined);
+  assert.equal(normalizeArgs("GMAIL_CREATE_EMAIL_DRAFT", { recipient: "bia@example.com" }).recipient_email, "bia@example.com");
+  assert.equal(normalizeArgs("GMAIL_SEND_EMAIL", { recipient_email: "c@example.com" }).recipient_email, "c@example.com");
+});
+
+test("an e-mail action without a valid recipient is refused before any confirmation", () => {
+  assert.throws(() => normalizeArgs("GMAIL_CREATE_EMAIL_DRAFT", { subject: "Oi" }), /recipient_email is required/);
+  assert.throws(() => normalizeArgs("GMAIL_SEND_EMAIL", { to: "não é email" }), /not an e-mail address/);
+  const step = nextAppStep([{ functionCall: { name: "app_run_tool", args: { tool_slug: "GMAIL_CREATE_EMAIL_DRAFT", arguments_json: '{"subject":"Oi"}' } } }]);
+  assert.equal(step.kind, "answer", "no confirmation card without a recipient");
+});
+
+test("other apps keep their arguments as they are", () => {
+  assert.deepEqual(normalizeArgs("SLACK_SEND_MESSAGE", { to: "C1", text: "oi" }), { to: "C1", text: "oi" });
 });
