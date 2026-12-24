@@ -36,14 +36,14 @@ function AttachmentTablePreview({ attachment }) {
 }
 
 // Shows the Deep Research plan: each subquestion with its status, and a button to resume unfinished ones.
-/** Gmail action waiting for the person: nothing is sent or created until they confirm here. */
+/** App action waiting for the person: nothing is sent, created or changed until they confirm here. */
 export function AppActionCard({ action, onDecide }) {
   const status = action.status || "pending";
   const busy = status === "running";
-  const confirmLabel = action.name === "gmail_send_email" ? t("gmail.confirmSend") : t("gmail.confirmDraft");
+  const confirmLabel = t("apps.confirm");
   return (
     <div className="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-[12px] text-neutral-700">
-      <div className="mb-1 font-medium text-neutral-900">{t("gmail.confirmTitle")}</div>
+      <div className="mb-1 font-medium text-neutral-900">{t("apps.confirmTitle")}</div>
       <p className="whitespace-pre-wrap">{action.summary}</p>
       {status === "pending" && onDecide && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -59,15 +59,15 @@ export function AppActionCard({ action, onDecide }) {
             onClick={() => onDecide(false)}
             className="cursor-pointer rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
           >
-            {t("gmail.cancel")}
+            {t("apps.cancel")}
           </button>
         </div>
       )}
-      {busy && <p className="mt-2 text-neutral-500">{t("gmail.running")}</p>}
-      {status === "done" && <p className="mt-2 text-emerald-800">{t("gmail.done")}</p>}
-      {status === "cancelled" && <p className="mt-2 text-neutral-500">{t("gmail.cancelled")}</p>}
+      {busy && <p className="mt-2 text-neutral-500">{t("apps.running")}</p>}
+      {status === "done" && <p className="mt-2 text-emerald-800">{t("apps.done")}</p>}
+      {status === "cancelled" && <p className="mt-2 text-neutral-500">{t("apps.cancelled")}</p>}
       {status === "failed" && (
-        <p className="mt-2 text-red-700">{t("gmail.failed", { detail: action.error || "" })}</p>
+        <p className="mt-2 text-red-700">{t("apps.failed", { detail: action.error || "" })}</p>
       )}
     </div>
   );

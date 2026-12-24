@@ -49,7 +49,7 @@ import {
 import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./lib/workbookStore";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
-import { gmailChatTools, runConfirmedGmailAction } from "./services/composioGmail";
+import { appChatTools, runConfirmedAppAction } from "./services/composioApps";
 import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
 import { getOpenRouterApiKey } from "./config/apiKey";
 import { getFunctionPrefs } from "./config/openrouterPrefs";
@@ -1044,7 +1044,7 @@ export function App() {
             search: Boolean(options.search),
             research: false,
             decisionInsights,
-            appTools: gmailChatTools(),
+            appTools: appChatTools(),
             agentsMd: curAgentsMd,
             enabledSkills: curSkills,
             onAgentStep: (step) => {
@@ -1099,7 +1099,7 @@ export function App() {
           researchDocKey,
           agentSteps: finishResearchSteps(agentSteps, true),
           researchQuestion: researchPlan ? promptText : "",
-          // Gmail write waiting for the person's confirmation (see AppActionCard).
+          // App action waiting for the person's confirmation (see AppActionCard).
           pendingAction: result.pendingAction || null,
           canvasTitle: docWorthy ? extractDocumentTitle(promptText, result.text) : "",
           timestamp: Date.now(),
@@ -1224,7 +1224,7 @@ export function App() {
     [updateChatById, executeMainTurn]
   );
 
-  // Confirms or cancels a Gmail send/draft the model asked for. Nothing runs until the person presses confirm.
+  // Confirms or cancels an app action the model asked for. Nothing runs until the person presses confirm.
   const decideAppAction = useCallback(
     async (messageId, approve) => {
       const chatId = latestChatRef.current.id;
@@ -1243,7 +1243,7 @@ export function App() {
       }
       setAction({ status: "running" });
       try {
-        await runConfirmedGmailAction(action);
+        await runConfirmedAppAction(action);
         setAction({ status: "done" });
       } catch (err) {
         setAction({ status: "failed", error: err?.message || "" });
