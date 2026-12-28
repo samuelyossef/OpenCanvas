@@ -31,7 +31,7 @@ import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
-import { buildThinkingConfig, isBasicRequest } from "../lib/requestMode.js";
+import { buildThinkingConfig, needsTask } from "../lib/requestMode.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -331,16 +331,18 @@ async function callGeminiTextAPIImpl({
   const useOtherProvider = useNvidia || useOpenRouter;
   // NVIDIA has no web search: refuse an explicit Search or Research request instead of answering without it.
   if (useNvidia && (search || research)) throw new Error(t("nvidia.searchUnsupported"));
-  // Basic questions and greetings: no agent skills and no extra thinking. Specific requests keep the full path.
-  const basic = isBasicRequest({
+  // Thinking and agent skills run only when the message needs a task (any provider and model, Auto included).
+  const taskNeeded = needsTask({
     prompt,
     files,
     search,
     research,
     isIncrementalEdit,
     hasSystemInstruction: Boolean(systemInstruction),
+    decisionComplexity: decisionInsights?.complexityScore ?? 0,
   });
-  const thinkingLevel = basic ? "MINIMAL" : selected.thinkingLevel;
+  const basic = !taskNeeded;
+  const thinkingLevel = taskNeeded ? selected.thinkingLevel : "MINIMAL";
   const chatPrefs = getFunctionPrefs("chat");
   const orRouting = getOpenRouterPrefs().routing;
   const apiModel = useNvidia ? getNvidiaModel() : useOpenRouter ? chatPrefs.model : selected.apiModel;
@@ -368,7 +370,7 @@ async function callGeminiTextAPIImpl({
 
   onAgentStep?.({
     type: "route",
-    label: `Modelo selecionado: ${resolvedLabel} (thinking: ${thinkingLevel})`,
+    label: taskNeeded ? `Modelo selecionado: ${resolvedLabel} (thinking: ${thinkingLevel})` : `Modelo selecionado: ${resolvedLabel}`,
   });
 
   const contents = history
@@ -519,7 +521,7 @@ async function callGeminiTextAPIImpl({
       parts: withLanguage(withUserInstructions(systemParts)),
     },
     generationConfig: {
-      thinkingConfig: buildThinkingConfig({ basic, thinkingLevel: selected.thinkingLevel }),
+      thinkingConfig: buildThinkingConfig({ enabled: taskNeeded, thinkingLevel: selected.thinkingLevel }),
     },
     ...(activeTools.length > 0 ? { tools: activeTools } : {}),
   };
@@ -527,14 +529,7 @@ async function callGeminiTextAPIImpl({
   const routeTrace = [];
   const sendWithRetry = async (payloadToSend, modelName) => {
     if (useNvidia) {
-      // Basic turns ask NVIDIA models that reason by default to skip it. A model that rejects the field gets the normal request.
-      const thinkingMode = basic ? "disabled" : undefined;
-      try {
-        return await nvidiaGenerate(payloadToSend, modelName, signal, { thinkingMode });
-      } catch (err) {
-        if (!thinkingMode || err?.status !== 400) throw err;
-        return nvidiaGenerate(payloadToSend, modelName, signal);
-      }
+      return nvidiaGenerate(payloadToSend, modelName, signal);
     }
     if (useOpenRouter) {
       return openRouterGenerate(payloadToSend, modelName, signal, {

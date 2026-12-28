@@ -1,18 +1,18 @@
-// Decides when a chat message is basic (a short question or greeting that needs no agent and no extra reasoning).
-// Basic messages skip the on-demand skills and the thinking budget. Anything specific keeps the full path.
+// Decides when a chat message needs a task: the agent skills and the extra thinking only run then.
+// Thinking is off by default, in every provider and model (Auto included). Basic messages (greetings, short
+// questions) skip skills and thinking entirely.
 
-const MAX_BASIC_CHARS = 160;
-const MAX_BASIC_WORDS = 25;
+const MAX_BASIC_CHARS = 400;
 
 // Words that signal a task: writing, analysis, code, comparison, research, structured output.
 const TASK_SIGNAL =
   /\b(analis[ea]r?|an[aá]lise|relat[oó]rio|estrat[eé]gia|arquitetura|c[oó]digo|algoritmo|comparativ[oa]|compar[ea]r?|detalhad[oa]|detalhe|profund[oa]|tese|ensaio|jur[ií]dic[oa]|financeir[oa]|plano|planeje|planejar|crie|criar|escreva|escrever|gere|gerar|monte|montar|pesquis[ea]r?|busque|buscar|passo a passo|tabela|gr[aá]fico|script|implement[ea]r?|corrig[ea]r?|debug|resuma|resumir|traduza|traduzir|lista de)\b/i;
 
 /**
- * True when the message is a basic chat turn: no files, no search, research, image or Canvas,
- * no link, short, and without task words.
+ * True when the message needs a task: files, search, research, image, Canvas, a link, a long message,
+ * task words, or a Decisions complexity of 2 or more. Only then do skills and thinking run.
  */
-export function isBasicRequest({
+export function needsTask({
   prompt = "",
   files = [],
   search = false,
@@ -20,21 +20,26 @@ export function isBasicRequest({
   imageMode = false,
   isIncrementalEdit = false,
   hasSystemInstruction = false,
+  decisionComplexity = 0,
 } = {}) {
-  if (files.length > 0 || search || research || imageMode || isIncrementalEdit || hasSystemInstruction) return false;
+  if (files.length > 0 || search || research || imageMode || isIncrementalEdit || hasSystemInstruction) return true;
   const text = String(prompt || "").trim();
-  if (!text) return false;
-  if (text.length > MAX_BASIC_CHARS) return false;
-  if (text.split(/\s+/).length > MAX_BASIC_WORDS) return false;
-  if (/https?:\/\/|```|www\./i.test(text)) return false;
-  return !TASK_SIGNAL.test(text);
+  if (text.length > MAX_BASIC_CHARS) return true;
+  if (/https?:\/\/|```|www\./i.test(text)) return true;
+  if (TASK_SIGNAL.test(text)) return true;
+  return Number(decisionComplexity) >= 2;
+}
+
+/** True for a basic chat turn: no task needed, so no skills and no extra thinking. */
+export function isBasicRequest(args = {}) {
+  return !needsTask(args);
 }
 
 /**
  * Thinking settings sent to the model.
- * Basic turns use the lowest thinking level and do not ask for the thoughts back.
+ * Off by default: the lowest level, with no thoughts returned. On only for a task that needs it.
  */
-export function buildThinkingConfig({ basic = false, thinkingLevel = "LOW" } = {}) {
-  if (basic) return { thinkingLevel: "MINIMAL", includeThoughts: false };
+export function buildThinkingConfig({ enabled = false, thinkingLevel = "LOW" } = {}) {
+  if (!enabled) return { thinkingLevel: "MINIMAL", includeThoughts: false };
   return { thinkingLevel, includeThoughts: true };
 }
