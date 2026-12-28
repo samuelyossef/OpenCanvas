@@ -33,10 +33,16 @@ async function extractPdf(file, title) {
   const ocr = getOcrEnabled() ? await ocrAttachment(file, "pdf") : null;
   const ocrResults = ocr && !ocr.error ? ocr.pages ?? [] : [];
   const byPage = new Map(ocrResults.map((p) => [p.source.page, p.lines.map((l) => l.text).join("\n")]));
+  // A failed OCR must not look like a blank page: the person is told, and the pages say why.
+  const ocrError = ocr?.error || "";
+  if (ocrError) {
+    const { reportOcrError } = await import("./ocr/ocrAttachments.js");
+    await reportOcrError(file, ocrError);
+  }
 
   const pages = texts.map((text, i) => ({
     number: i + 1,
-    text: byPage.has(i + 1) ? byPage.get(i + 1) : text,
+    text: byPage.has(i + 1) ? byPage.get(i + 1) : ocrError && !String(text ?? "").trim() ? `OCR falhou: ${ocrError}` : text,
   }));
   return {
     title,

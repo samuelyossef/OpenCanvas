@@ -14,6 +14,7 @@ import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles } from "./services/canvasExtraction.js";
 import { DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
+import { languageForReply } from "./lib/messageLanguage.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
 import { documentSetKey } from "./lib/ragDocuments.js";
@@ -1421,6 +1422,8 @@ export function App() {
 
   const executeCanvasTurn = useCallback(
     async ({ promptText, files = [], options = {}, baseCanvasMessages = [], targetChatId, userMsgId = null }) => {
+      // The reply language follows the person: this message, else the chat's last message (a file alone has no text).
+      const replyLang = languageForReply(promptText, latestChatRef.current?.messages || []) || undefined;
       soundEngine.play("send");
       canvasAbortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -1489,7 +1492,7 @@ export function App() {
                 {
                   id: `cmsg-a-${Date.now()}`,
                   role: "assistant",
-                  text: t("app.canvasFileExtracted", { name: extractedDoc.names }),
+                  text: t("app.canvasFileExtracted", { name: extractedDoc.names }, replyLang),
                   timestamp: Date.now(),
                 },
               ],
@@ -1654,7 +1657,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
           (nextContent
             ? t("app.docUpdatedCanvas")
             : extractedDoc
-            ? t("app.canvasFileExtracted", { name: extractedDoc.names })
+            ? t("app.canvasFileExtracted", { name: extractedDoc.names }, replyLang)
             : t("app.canvasNoChange"));
 
         if (nextContent) {
