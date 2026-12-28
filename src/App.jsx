@@ -1228,8 +1228,14 @@ export function App() {
 
       const updatedUserMsg = { ...msgs[idx], text: newText, editedAt: Date.now() };
       const keptHistory = [...msgs.slice(0, idx), updatedUserMsg];
+      // Resumo que cobre a mensagem editada (ou o que vem depois dela) não vale mais: sai do chat.
+      const summaryCutoff = msgs.findIndex((m) => m.id === currentChat.contextSummary?.upToMessageId);
+      const summaryStale = currentChat.contextSummary && summaryCutoff >= idx;
 
-      updateChatById(currentChat.id, { messages: keptHistory });
+      updateChatById(currentChat.id, {
+        messages: keptHistory,
+        ...(summaryStale ? { contextSummary: null } : {}),
+      });
       executeMainTurn({
         promptText: newText,
         files: [],

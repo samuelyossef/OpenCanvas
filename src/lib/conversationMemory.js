@@ -15,6 +15,8 @@ export const CONTEXT_MAX_TURNS = 40;
 export const RAW_CONTEXT_CHARS = 16000;
 /** Cada mensagem entra com no máximo esse tamanho; o restante é cortado com aviso. */
 export const MESSAGE_CHAR_CAP = 4000;
+/** Limite do texto enviado de uma vez para resumir. O restante é resumido nos turnos seguintes. */
+export const SUMMARY_INPUT_CHARS = 24000;
 
 const TRUNCATED_MARK = "\n[…trecho cortado para caber no contexto]";
 
@@ -62,14 +64,30 @@ export function planChatContext(messages, summary = null, rawBudget = RAW_CONTEX
     chars += text.length;
   }
 
-  const keptCount = kept.length;
-  const toSummarize = uncovered.slice(0, uncovered.length - keptCount);
+  // O histórico enviado precisa começar com a mensagem do usuário: o Gemini nativo recusa começar com "model".
+  // Mensagens do assistente que sobrarem no começo vão para o resumo, em vez de sumir.
+  while (kept.length > 0 && kept[0].role !== "user") kept.shift();
+
+  const toSummarize = uncovered.slice(0, uncovered.length - kept.length);
 
   return {
     previousSummary,
     toSummarize,
     history: kept,
   };
+}
+
+/** Pega do início do trecho a parte que cabe no limite de envio de resumo (sempre ao menos uma mensagem). */
+export function takeSummaryChunk(messages, maxChars = SUMMARY_INPUT_CHARS) {
+  const chunk = [];
+  let chars = 0;
+  for (const m of messages) {
+    const size = capMessageText(m.text).length;
+    if (chunk.length > 0 && chars + size > maxChars) break;
+    chunk.push(m);
+    chars += size;
+  }
+  return chunk;
 }
 
 /** Texto que o modelo lê antes da conversa, quando há resumo. */
@@ -118,12 +136,13 @@ export async function prepareChatMemory({ messages, summary = null, summarize, r
     return { history: plan.history, summary: fallbackSummary, newSummary: null };
   }
 
+  const chunk = takeSummaryChunk(plan.toSummarize);
   try {
-    const text = (await summarize({ previousSummary: plan.previousSummary, messages: plan.toSummarize }))?.trim();
+    const text = (await summarize({ previousSummary: plan.previousSummary, messages: chunk }))?.trim();
     if (!text) {
       return { history: plan.history, summary: fallbackSummary, newSummary: null };
     }
-    const last = plan.toSummarize[plan.toSummarize.length - 1];
+    const last = chunk[chunk.length - 1];
     // Sem id não há como marcar até onde o resumo vai; melhor não salvar do que resumir a mesma coisa a cada turno.
     if (!last.id) return { history: plan.history, summary: text, newSummary: null };
     const newSummary = { text, upToMessageId: last.id, updatedAt: Date.now() };

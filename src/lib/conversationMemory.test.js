@@ -49,8 +49,9 @@ test("trecho que estoura o orçamento vai para resumo, o mais recente fica na í
 
 test("mais de CONTEXT_MAX_TURNS mensagens: o excedente também vai para resumo", () => {
   const plan = planChatContext(msgs(CONTEXT_MAX_TURNS + 5, 5), null, 1_000_000);
-  assert.equal(plan.history.length, CONTEXT_MAX_TURNS);
-  assert.equal(plan.toSummarize.length, 5);
+  assert.ok(plan.history.length <= CONTEXT_MAX_TURNS);
+  assert.equal(plan.history[0].role, "user");
+  assert.equal(plan.toSummarize.length + plan.history.length, CONTEXT_MAX_TURNS + 5);
 });
 
 test("mensagem gigante é cortada e não estoura o orçamento sozinha", () => {
@@ -84,7 +85,7 @@ test("prepareChatMemory gera resumo só quando há trecho para compactar e devol
     calls.push(input);
     return "  Usuário quer um app de tarefas.  ";
   };
-  const out = await prepareChatMemory({ messages: msgs(6, 5000), summary: null, summarize, rawBudget: 6000 });
+  const out = await prepareChatMemory({ messages: msgs(6, 5000), summary: null, summarize, rawBudget: 11000 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].previousSummary, null);
   assert.equal(calls[0].messages[0].id, "m0");
@@ -116,11 +117,11 @@ test("falha ao resumir não derruba o turno: segue com o resumo antigo e tenta d
     summarize: async () => {
       throw new Error("offline");
     },
-    rawBudget: 6000,
+    rawBudget: 11000,
   });
   assert.equal(out.newSummary, null);
   assert.equal(out.summary, "antigo");
-  assert.ok(out.history.length >= 1);
+  assert.equal(out.history[0].role, "user");
 });
 
 test("resposta vazia do resumo é tratada como falha", async () => {
@@ -128,7 +129,7 @@ test("resposta vazia do resumo é tratada como falha", async () => {
     messages: msgs(6, 5000),
     summary: null,
     summarize: async () => "   ",
-    rawBudget: 6000,
+    rawBudget: 11000,
   });
   assert.equal(out.newSummary, null);
   assert.equal(out.summary, null);
@@ -144,4 +145,43 @@ test("formatSummaryForPrompt deixa claro que o bloco é memória, não pergunta 
   const block = formatSummaryForPrompt("  Decidimos usar Vite.  ");
   assert.match(block, /^\[Resumo da conversa anterior/);
   assert.match(block, /Decidimos usar Vite\.\n\[Fim do resumo\]$/);
+});
+
+test("histórico enviado começa sempre com mensagem do usuário", () => {
+  const history = [
+    { id: "a", role: "user", text: "x".repeat(4000) },
+    { id: "b", role: "assistant", text: "y".repeat(4000) },
+    { id: "c", role: "user", text: "z".repeat(4000) },
+    { id: "d", role: "assistant", text: "w".repeat(4000) },
+  ];
+  // Orçamento cabe só as três últimas: a primeira que sobra é do assistente.
+  const plan = planChatContext(history, null, 12000);
+  assert.equal(plan.history[0].role, "user");
+  assert.equal(plan.history[0].id, "c");
+  assert.deepEqual(plan.toSummarize.map((m) => m.id), ["a", "b"]);
+});
+
+test("takeSummaryChunk limita o texto de cada resumo e sempre leva ao menos uma mensagem", async () => {
+  const { takeSummaryChunk } = await import("./conversationMemory.js");
+  const many = Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, role: "user", text: "a".repeat(4000) }));
+  const chunk = takeSummaryChunk(many, 9000);
+  assert.equal(chunk.length, 2);
+  assert.equal(takeSummaryChunk(many, 10).length, 1);
+});
+
+test("prepareChatMemory resume só um pedaço por vez e o ponto de corte acompanha o pedaço", async () => {
+  const seen = [];
+  const big = Array.from({ length: 12 }, (_, i) => ({ id: `q${i}`, role: i % 2 ? "assistant" : "user", text: "b".repeat(4000) }));
+  const out = await prepareChatMemory({
+    messages: big,
+    summary: null,
+    rawBudget: 8000,
+    summarize: async ({ messages }) => {
+      seen.push(messages.map((m) => m.id));
+      return "resumo";
+    },
+  });
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0].length < 12);
+  assert.equal(out.newSummary.upToMessageId, seen[0].at(-1));
 });
