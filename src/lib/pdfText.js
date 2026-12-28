@@ -4,13 +4,20 @@ import { itemsToLines } from "./pdfLayout.js";
 
 const MAX_PDF_CHARS = 60000;
 
-/** Opens a PDF and returns its text per page, plus the document for rendering pages later. */
-export async function readPdfPages(base64) {
+/** Loads pdf.js on first use and opens the document. */
+async function loadDocument(base64) {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const worker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs?url");
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  const doc = await pdfjs.getDocument({ data: bytes }).promise;
+  // Decoders for scanned pages (see vite.config.js). Absolute, because the worker resolves it.
+  const wasmUrl = new URL(`${import.meta.env.BASE_URL}pdfjs/wasm/`, window.location.href).href;
+  return pdfjs.getDocument({ data: bytes, wasmUrl }).promise;
+}
+
+/** Opens a PDF and returns its text per page, plus the document for rendering pages later. */
+export async function readPdfPages(base64) {
+  const doc = await loadDocument(base64);
   const texts = [];
   for (let i = 1; i <= doc.numPages; i += 1) {
     const page = await doc.getPage(i);
@@ -23,11 +30,7 @@ export async function readPdfPages(base64) {
 
 /** Opens a PDF for rendering its pages, without reading the text. The caller destroys the document. */
 export async function openPdfDocument(base64) {
-  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const worker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs?url");
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  return pdfjs.getDocument({ data: bytes }).promise;
+  return loadDocument(base64);
 }
 
 /** Renders one PDF page to a PNG Blob, for the OCR. Scale 2 keeps small text readable. */
@@ -37,7 +40,7 @@ export async function renderPdfPage(doc, pageNumber, scale = 2) {
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
-  await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+  await page.render({ canvas, viewport }).promise;
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   canvas.width = 0;
   canvas.height = 0;
@@ -46,11 +49,7 @@ export async function renderPdfPage(doc, pageNumber, scale = 2) {
 }
 
 export async function extractPdfText(base64) {
-  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const worker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs?url");
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  const doc = await pdfjs.getDocument({ data: bytes }).promise;
+  const doc = await loadDocument(base64);
   const pages = [];
   for (let i = 1; i <= doc.numPages; i += 1) {
     const page = await doc.getPage(i);
