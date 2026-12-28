@@ -11,7 +11,7 @@ import { extractFileText } from "../lib/fileExtraction";
 import { prefetchOcr } from "../services/ocr/ocrAttachments.js";
 import { getOcrEnabled } from "../config/ocrPrefs";
 import { toastStore } from "../lib/notifications";
-import { getNvidiaApiKey, getNvidiaModel, getOpenRouterApiKey, setNvidiaModel } from "../config/apiKey";
+import { getOpenRouterApiKey } from "../config/apiKey";
 import { getFunctionPrefs } from "../config/openrouterPrefs";
 import { t } from "../i18n";
 import { useLanguage } from "../i18n/useLanguage.js";
@@ -31,8 +31,6 @@ function readComposerDefaults() {
     provider: getActiveProvider(),
     hasOpenRouterKey: Boolean(getOpenRouterApiKey()),
     orChatModel: getFunctionPrefs("chat")?.model || "",
-    hasNvidiaKey: Boolean(getNvidiaApiKey()),
-    nvidiaChatModel: getNvidiaModel(),
     geminiChatModel: getDefaultChatModel(),
     geminiImageModel: getDefaultImageModel(),
   });
@@ -41,7 +39,6 @@ function readComposerDefaults() {
 const PROVIDER_OPTIONS = [
   { id: "gemini", label: "Gemini" },
   { id: "openrouter", label: "OpenRouter" },
-  { id: "nvidia", label: "NVIDIA" },
 ];
 
 export const AIComposer = memo(function AIComposer({
@@ -75,21 +72,14 @@ export const AIComposer = memo(function AIComposer({
   const [provider, setProvider] = useState(() => readComposerDefaults().provider);
   const hasOpenRouterKey = Boolean(getOpenRouterApiKey());
   const openRouterActive = !models && provider === "openrouter" && hasOpenRouterKey;
-  const hasNvidiaKey = Boolean(getNvidiaApiKey());
-  const nvidiaActive = !models && provider === "nvidia" && hasNvidiaKey;
   const orPrimary = openRouterActive ? getFunctionPrefs("chat")?.model || "" : "";
-  const nvidiaPrimary = nvidiaActive ? getNvidiaModel() : "";
   const listModels =
     models ||
-    (nvidiaActive
-      ? nvidiaPrimary
-        ? [{ id: nvidiaPrimary, name: nvidiaPrimary, note: t("composer.nvidiaChatModel") }]
+    (openRouterActive
+      ? orPrimary
+        ? [{ id: orPrimary, name: orPrimary, note: t("composer.orChatModel") }]
         : []
-      : openRouterActive
-        ? orPrimary
-          ? [{ id: orPrimary, name: orPrimary, note: t("composer.orChatModel") }]
-          : []
-        : CHAT_MODELS);
+      : CHAT_MODELS);
   const [model, setModel] = useState(() =>
     models ? models[0]?.id || "Auto" : readComposerDefaults().model
   );
@@ -113,8 +103,7 @@ export const AIComposer = memo(function AIComposer({
       return;
     }
     setModel(id);
-    if (nvidiaActive) setNvidiaModel(id);
-    else if (!openRouterActive) setDefaultChatModel(id);
+    if (!openRouterActive) setDefaultChatModel(id);
   };
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
@@ -540,12 +529,11 @@ export const AIComposer = memo(function AIComposer({
                         <div
                           role="radiogroup"
                           aria-label={t("composer.providerLabel")}
-                          className="grid grid-cols-3 gap-1 rounded-[14px] bg-[#f3f3f1] p-1"
+                          className="grid grid-cols-2 gap-1 rounded-[14px] bg-[#f3f3f1] p-1"
                         >
                           {PROVIDER_OPTIONS.map((p) => {
                             const on = provider === p.id;
-                            const disabled =
-                              (p.id === "openrouter" && !hasOpenRouterKey) || (p.id === "nvidia" && !hasNvidiaKey);
+                            const disabled = p.id === "openrouter" && !hasOpenRouterKey;
                             return (
                               <button
                                 key={p.id}
@@ -553,7 +541,7 @@ export const AIComposer = memo(function AIComposer({
                                 role="radio"
                                 aria-checked={on}
                                 disabled={disabled}
-                                title={disabled ? t(p.id === "nvidia" ? "composer.addNvidiaKeyHint" : "composer.addOrKeyHint") : undefined}
+                                title={disabled ? t("composer.addOrKeyHint") : undefined}
                                 onClick={() => chooseProvider(p.id)}
                                 className={`rounded-[11px] px-2 py-1.5 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                                   on ? "bg-[#111] text-white" : "text-[#555] hover:bg-white"

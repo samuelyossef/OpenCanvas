@@ -58,7 +58,6 @@ export default defineConfig({
     react(),
     tailwindcss(),
     vercelApiDev("/api/composio", "/api/composio.js"),
-    vercelApiDev("/api/nvidia", "/api/nvidia.js"),
   ],
   resolve: {
     alias: {

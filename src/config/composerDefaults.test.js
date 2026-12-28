@@ -38,14 +38,3 @@ test("OpenRouter without a key shows the Gemini model, the same one the send use
   assert.equal(d.model, "Flash");
 });
 
-test("NVIDIA shows its saved model only with a key; otherwise the Gemini list", () => {
-  const withKey = composerDefaults({ ...base, provider: "nvidia", hasNvidiaKey: true, nvidiaChatModel: "nvidia/x" });
-  assert.equal(withKey.provider, "nvidia");
-  assert.equal(withKey.model, "nvidia/x");
-
-  const noKey = composerDefaults({ ...base, provider: "nvidia", hasNvidiaKey: false, nvidiaChatModel: "nvidia/x" });
-  assert.equal(noKey.model, pickChatModel("Auto"));
-
-  const noModel = composerDefaults({ ...base, provider: "nvidia", hasNvidiaKey: true, nvidiaChatModel: "" });
-  assert.equal(noModel.model, "");
-});
