@@ -4,7 +4,7 @@ import { t } from "../i18n/index.js";
 export const DEFAULT_AGENTS_MD = `# AGENTS.md — espaço.branco
 
 ## Identidade e Estilo Editorial
-- Responda sempre em português do Brasil com clareza, elegância e precisão.
+- Responda no idioma da mensagem do usuário (digitada ou falada), com clareza, elegância e precisão.
 - Preserve o minimalismo: nunca adicione seções analíticas ou tabelas a textos literários/poéticos.
 - Ao gerar documentos extensos, códigos estruturados ou relatórios, organize com títulos hierárquicos (\`##\` e \`###\`).
 
@@ -49,7 +49,7 @@ description: Pesquisa aprofundada com fontes verificadas e relatório estruturad
 ---
 # Instruções da Skill
 1. Pergunta direta, de resposta curta, não precisa desta skill: responda sem pesquisa extensa.
-2. Use \`google_search\` para fatos atualizados. Use \`url_context\` apenas para URLs que o usuário citou.
+2. Use a busca na web disponível nesta conversa (\`google_search\`, quando estiver ativa) para fatos atualizados. Use \`url_context\` apenas para URLs que o usuário citou.
 3. Cada afirmação factual leva a fonte no formato [n]. Cite só fontes que vieram da busca ou que você leu.
 4. Estruture o relatório em: Resumo executivo (até 3 frases), Análise (tabela Markdown quando houver comparação), Pontos de atenção (o que é incerto ou contraditório) e Fontes (lista numerada).
 5. Se não achar fonte confiável, diga isso em vez de inventar um dado ou uma fonte.`,

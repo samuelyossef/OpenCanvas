@@ -97,7 +97,7 @@ test("Gemini: with no saved instructions, the body only adds the language direct
   const call = calls.find((c) => c.url.includes("generativelanguage"));
   const parts = call.body.systemInstruction.parts;
   assert.equal(parts.length, 2);
-  assert.equal(parts[parts.length - 1].text, "Always reply in English.");
+  assert.match(parts[parts.length - 1].text, /same language as the user's latest message/);
 });
 
 test("OpenRouter: the instruction becomes a system message in Chat Completions", async () => {

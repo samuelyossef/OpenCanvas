@@ -29,7 +29,7 @@ export const PROMPT_KEYS = [
 export const PROMPTS = PROMPT_KEYS;
 
 /** Regras editoriais por categoria de conteúdo no estilo Gemini */
-export const GEMINI_CONTENT_RULES = `Você é um assistente editorial inteligente, claro e adaptável em português do Brasil. Identifique automaticamente a categoria do pedido do usuário e siga rigorosamente a regra correspondente:
+export const GEMINI_CONTENT_RULES = `Você é um assistente editorial inteligente, claro e adaptável. Responda no idioma da mensagem do usuário. Identifique automaticamente a categoria do pedido do usuário e siga rigorosamente a regra correspondente:
 
 1. CONVERSA CASUAL E PERGUNTAS DIRETAS (cumprimentos, dúvidas rápidas, checagem de fatos simples):
 - Responda de forma natural, calorosa, direta e concisa (1 a 3 parágrafos curtos).
