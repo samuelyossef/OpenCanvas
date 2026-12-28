@@ -325,9 +325,11 @@ async function callGeminiTextAPIImpl({
     decisionInsights
   );
   // NVIDIA and OpenRouter are text-only here: Gemini's URL Context, Code Execution and Search stay off.
-  const useNvidia = isNvidiaActive(getNvidiaApiKey());
+  const useNvidia = isNvidiaActive(getNvidiaApiKey(), getNvidiaModel());
   const useOpenRouter = !useNvidia && isOpenRouterActive(getOpenRouterApiKey());
   const useOtherProvider = useNvidia || useOpenRouter;
+  // NVIDIA has no web search: refuse an explicit Search or Research request instead of answering without it.
+  if (useNvidia && (search || research)) throw new Error(t("nvidia.searchUnsupported"));
   const { thinkingLevel } = selected;
   const chatPrefs = getFunctionPrefs("chat");
   const orRouting = getOpenRouterPrefs().routing;
@@ -768,7 +770,7 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
 
   let response;
   let compatibilityWarning = "";
-  const useNvidia = isNvidiaActive(getNvidiaApiKey());
+  const useNvidia = isNvidiaActive(getNvidiaApiKey(), getNvidiaModel());
   const useOpenRouter = !useNvidia && isOpenRouterActive(getOpenRouterApiKey());
   if (useNvidia) {
     // NVIDIA has no fallback chain here: the chosen model answers, and a failure is shown as is.

@@ -81,6 +81,6 @@ export function isOpenRouterActive(hasKey) {
 }
 
 /** NVIDIA applies only when it is the active provider, a key is saved and a model is chosen. */
-export function isNvidiaActive(hasKey) {
-  return getActiveProvider() === "nvidia" && Boolean(hasKey);
+export function isNvidiaActive(hasKey, model) {
+  return getActiveProvider() === "nvidia" && Boolean(hasKey) && Boolean(model);
 }

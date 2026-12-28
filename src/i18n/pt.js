@@ -514,4 +514,5 @@ export default {
   "nvidia.statusNotSaved": "Sem chave",
   "composer.nvidiaChatModel": "NVIDIA · modelo escolhido",
   "composer.addNvidiaKeyHint": "Adicione sua chave da NVIDIA em Modelos e roteadores",
+  "nvidia.searchUnsupported": "Busca na web e Pesquisa não funcionam com a NVIDIA. Desligue-as ou troque o provedor em Modelos e roteadores.",
 };

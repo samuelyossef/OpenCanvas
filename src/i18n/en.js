@@ -514,4 +514,5 @@ export default {
   "nvidia.statusNotSaved": "No key",
   "composer.nvidiaChatModel": "NVIDIA · chosen model",
   "composer.addNvidiaKeyHint": "Add your NVIDIA key in Models and routers",
+  "nvidia.searchUnsupported": "Web search and Research do not work with NVIDIA. Turn them off or switch the provider in Models and routers.",
 };
