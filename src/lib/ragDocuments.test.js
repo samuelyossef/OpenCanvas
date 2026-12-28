@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings } from "./ragDocuments.js";
+import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, pinpointLine } from "./ragDocuments.js";
 
 const pages = [
   { source: { fileName: "contrato.pdf", page: 2 }, origin: "ocr", lines: [{ text: "Multa por atraso de 10% ao mês", score: 0.9 }] },
@@ -59,4 +59,11 @@ test("when no line matches, the whole chunk is the source", async () => {
   const { chunks } = await buildDocumentIndex([{ source: { fileName: "a.pdf", page: 1 }, origin: "text", lines: [{ text: "texto sem relação" }] }]);
   const { pinpointLine } = await import("./ragDocuments.js");
   assert.equal(pinpointLine(chunks[0], "receita de bolo").kind, "passage");
+});
+
+test("pinpointLine matches words without accents", () => {
+  const chunk = { text: "Nota interna\nDecisão tomada em março: 40 unidades", lineStart: 1, lineNumbers: [4, 5] };
+  const found = pinpointLine(chunk, "qual foi a decisao?");
+  assert.equal(found.kind, "line");
+  assert.equal(found.number, 5);
 });
