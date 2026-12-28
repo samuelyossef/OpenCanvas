@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThinkingConfig, isBasicRequest, isToolUseStep, needsTask } from "./requestMode.js";
+import { buildThinkingConfig, isAppRequest, isBasicRequest, isToolUseStep, needsTask } from "./requestMode.js";
 
 test("greetings and short factual questions are basic", () => {
   assert.equal(isBasicRequest({ prompt: "Oi, tudo bem?" }), true);
@@ -53,4 +53,10 @@ test("only agent skills and connected app calls count as tool use", () => {
   assert.equal(isToolUseStep({ type: "route", label: "Modelo selecionado: OpenRouter · x" }), false);
   assert.equal(isToolUseStep({ type: "thought", label: "Raciocínio do agente atualizado" }), false);
   assert.equal(isToolUseStep({ type: "decision", title: "Decisions API" }), false);
+});
+
+test("recognizes requests about connected apps", () => {
+  assert.equal(isAppRequest("liste as issues abertas do meu repositório"), true);
+  assert.equal(isAppRequest("resuma meus e-mails de hoje"), true);
+  assert.equal(isAppRequest("o que é uma tarefa bem escrita?"), false);
 });

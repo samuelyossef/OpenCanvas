@@ -44,7 +44,7 @@ export function createRunner({ store, checkpointer, makeModel = createModel, mak
         signal: controller.signal,
         recursionLimit: 1000, // above the model call limit, which is the real stop
       };
-      let input = { messages: [{ role: "user", content: task.prompt }] };
+      let input = { messages: [...(task.config.history ?? []), { role: "user", content: task.prompt }] };
       if (decisions) input = new Command({ resume: { decisions } });
       // Continuing after a stop: pick up from the last checkpoint instead of sending the task again.
       else if ((await agent.getState(config)).values?.messages?.length) input = null;

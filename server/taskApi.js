@@ -21,6 +21,14 @@ function publicTask({ config, ...task }) {
   return { ...task, model: config.model, provider: config.provider };
 }
 
+function readHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.text === "string" && m.text)
+    .slice(-10)
+    .map((m) => ({ role: m.role, content: m.text.slice(0, 4000) }));
+}
+
 function readConfig(body) {
   const provider = body.provider === "openrouter" ? "openrouter" : "gemini";
   const model = String(body.model || "");
@@ -29,6 +37,7 @@ function readConfig(body) {
   return {
     provider,
     model,
+    history: readHistory(body.history),
     fallbackModel: MODEL_PATTERN.test(String(body.fallbackModel || "")) ? String(body.fallbackModel) : "",
     userId: USER_ID_PATTERN.test(userId) ? userId : "",
     agentsMd: String(body.agentsMd || "").slice(0, MAX_EXTRA),

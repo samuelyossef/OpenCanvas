@@ -83,7 +83,7 @@ The interface is available in English (default), Portuguese, and Spanish; you ca
 
 ## Background agents (local only)
 
-The **Agents** screen runs tasks that keep going with the tab closed. It needs a small server on your own computer; the published site cannot run them.
+In the chat, a request about your connected apps (Gmail, GitHub, Calendar, Slack…) runs as a background task: it keeps going with the tab closed, and its steps, approval request and result show in the conversation. It needs a Composio key, the apps switch on, and a small server on your own computer; on the published site the chat answers as usual. Messages with attachments, web search, research or images are not affected.
 
 ```bash
 npm ci

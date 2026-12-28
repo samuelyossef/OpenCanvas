@@ -22,6 +22,9 @@ LangSmith Managed Agents (hosted, needs an account) and LangSmith Engine (paid p
 - One task runs at a time. Limit of 40 model calls. LangSmith tracing off. Composio Instant accounts off.
 - Restart: unfinished tasks become `interrupted` until the person clicks Continue.
 
+## In the chat
+There is no separate screen. A message goes to the agent when it names a connected app, has no attachment, search, research or image mode, apps are on, and the local server answers. The answer's card shows steps, approval and controls. The last 10 messages go along as context.
+
 ## Checked before building
 On Windows with Node 24: the SQLite checkpointer installs without a compiler, a paused run resumes in another process, and a subagent's write also pauses.
 
