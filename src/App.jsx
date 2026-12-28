@@ -44,6 +44,7 @@ import {
   WORKBOOK_MIME_TYPE,
   contentFromWorkbookBytes,
   isWorkbookFile,
+  sheetCountOf,
   summarizeWorkbook,
   toXlsxBytes,
   workbookExportName,
@@ -631,6 +632,35 @@ export function App() {
       };
       updateChatById(chatId, (prev) => ({ ...prev, messages: [...(prev.messages || []), message] }));
       soundEngine.play("receive");
+    },
+    [updateChatById]
+  );
+
+  // Spreadsheet attached in the Canvas chat: it opens in the grid, with all sheets, instead of being generated as text.
+  const openWorkbookInCanvas = useCallback(
+    async (file, chatId) => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const workbookId = `wb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const content = contentFromWorkbookBytes(bytes, file.name);
+      await saveWorkbookBytes(workbookId, bytes);
+      updateChatById(chatId, (prev) => ({
+        ...prev,
+        canvasData: {
+          title: workbookTitleFromName(file.name),
+          content,
+          mode: "workbook",
+          workbookId,
+          workbookName: file.name,
+          workbookReadOnly: false,
+          workbookRevision: 0,
+          workbookHasPrevious: false,
+          isResearchArtifact: false,
+          sources: [],
+        },
+      }));
+      setCanvasTab("preview");
+      setCanvasOpen(true);
+      return { workbookId, sheetCount: sheetCountOf(bytes) };
     },
     [updateChatById]
   );
@@ -1382,9 +1412,36 @@ export function App() {
           return;
         }
 
+        // Spreadsheet attached here opens in the Canvas grid. A request sent with it edits that sheet.
+        const newWorkbook = !userMsgId ? files.find(isWorkbookFile) : undefined;
+        let workbookId = currentCanvas.mode === "workbook" && currentCanvas.workbookId ? currentCanvas.workbookId : null;
+        let workbookRevision = currentCanvas.workbookRevision || 0;
+        let turnFiles = files;
+        if (newWorkbook) {
+          const opened = await openWorkbookInCanvas(newWorkbook, targetChatId);
+          workbookId = opened.workbookId;
+          workbookRevision = 0;
+          turnFiles = files.filter((f) => f !== newWorkbook);
+          if (!promptText.trim()) {
+            updateChatById(targetChatId, (prev) => ({
+              ...prev,
+              canvasMessages: [
+                ...(prev.canvasMessages || []),
+                {
+                  id: `cmsg-a-${Date.now()}`,
+                  role: "assistant",
+                  text: t("workbook.openedInCanvas", { name: newWorkbook.name, count: opened.sheetCount }),
+                  timestamp: Date.now(),
+                },
+              ],
+            }));
+            soundEngine.play("receive");
+            return;
+          }
+        }
         // Planilha aberta no Canvas: o pedido altera essa mesma planilha, sem trocar a grade por texto.
-        if (currentCanvas.mode === "workbook" && currentCanvas.workbookId) {
-          const stored = await getWorkbookBytes(currentCanvas.workbookId);
+        if (workbookId) {
+          const stored = await getWorkbookBytes(workbookId);
           if (!stored) throw new Error(t("workbook.originalGone"));
           const editable = workbookToEditableJson(stored);
           const tooLarge = new Set(editable.sheets.filter((s) => s.truncated).map((s) => s.name));
@@ -1392,7 +1449,7 @@ export function App() {
           const result = await callGeminiTextAPI({
             prompt: `Pedido do usuário: ${promptText}\n\nPlanilha atual (JSON):\n${sheetsJson}`,
             history: baseCanvasMessages,
-            files,
+            files: turnFiles,
             modelChoice: options.model || getDefaultChatModel(),
             search: false,
             research: false,
@@ -1409,12 +1466,12 @@ export function App() {
             const { bytes: next, applied, skipped } = applyWorkbookEdit(stored, reply.edit, tooLarge);
             if (applied.length) {
               // The previous version is kept so "undo" can bring it back.
-              await saveWorkbookBytes(currentCanvas.workbookId + PREVIOUS_SUFFIX, stored);
-              await saveWorkbookBytes(currentCanvas.workbookId, next);
+              await saveWorkbookBytes(workbookId + PREVIOUS_SUFFIX, stored);
+              await saveWorkbookBytes(workbookId, next);
               nextState = {
                 // The edited file is always .xlsx, so its text is read as a workbook.
                 content: contentFromWorkbookBytes(next, "planilha.xlsx"),
-                workbookRevision: (currentCanvas.workbookRevision || 0) + 1,
+                workbookRevision: workbookRevision + 1,
                 workbookHasPrevious: true,
               };
             }

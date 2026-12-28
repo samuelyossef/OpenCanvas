@@ -246,6 +246,7 @@ export default {
   "workbook.exportFailed": "No pude exportar la hoja.",
   "workbook.originalGone": "La hoja original ya no está guardada en este navegador. Sube el archivo de nuevo para abrirlo en Canvas.",
   "workbook.exportXlsx": "Exportar .xlsx",
+  "workbook.openedInCanvas": "Abrí la hoja \"{name}\" en Canvas, con {count} hoja(s). Pide un cambio aquí, o haz clic en una celda para editarla en la cuadrícula.",
   "workbook.undoEdit": "Deshacer última edición",
   "workbook.undoFailed": "No pude deshacer la última edición de la hoja.",
   "workbook.tooLargeToEdit": "Estas hojas son demasiado grandes para editarlas desde el chat, así que no cambiaron: {names}. Edítalas directamente en la cuadrícula.",
