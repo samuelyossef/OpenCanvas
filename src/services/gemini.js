@@ -495,12 +495,18 @@ async function callGeminiTextAPIImpl({
   // With its own systemInstruction (Canvas), the output format remains its own.
   const researchPrompt = systemInstruction
     ? "investigue múltiplas perspectivas e sintetize evidências antes de aplicar as alterações."
-    : "investigue múltiplas perspectivas, sintetize evidências e entregue um relatório estruturado, completo e claro em português do Brasil.";
+    : "investigue múltiplas perspectivas, sintetize evidências e entregue um relatório estruturado, completo e claro, no idioma da mensagem do usuário.";
   const staticSystemPrompt = research
     ? `${basePrompt}\n\nModo Deep Research ativo: ${researchPrompt}`
     : basePrompt;
 
   const systemParts = [{ text: staticSystemPrompt }];
+  // Tells the model which search it really has, so it does not invent tools (or say search is off without trying).
+  if (activeTools.some((tool) => tool.google_search)) {
+    systemParts.push({
+      text: "A busca na web está ativa nesta resposta. Use-a antes de afirmar fatos atuais e cite cada fonte usada com [n]. Cite só nomes de ferramentas que estão nesta conversa; não invente serviços de busca nem diga que a busca está indisponível sem tentar.",
+    });
+  }
   if (useAppTools) systemParts.push({ text: APP_SYSTEM_NOTE });
   if (activeSkill) {
     systemParts.push({

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createResearchDeps, modeFromComplexity, runResearchForChat, stripCitationMarkers, toAppSources } from "./deepResearchRunner.js";
+import { createResearchDeps, modeFromComplexity, plannerPrompt, runResearchForChat, stripCitationMarkers, synthesisPrompt, toAppSources, workerPrompt } from "./deepResearchRunner.js";
 
 test("nota de complexidade do Decisions vira modo de pesquisa", () => {
   assert.equal(modeFromComplexity(0), "simple");
@@ -63,4 +63,11 @@ test("a pesquisa do chat devolve texto, fontes e modo, sem o detalhe interno", a
   assert.equal(result.text, "Relatório [1].");
   assert.equal(result.sources[0].uri, "https://a.com");
   assert.equal(seen.filter((s) => s.search).length, 1);
+});
+
+test("pedidos da pesquisa seguem o idioma da pergunta, não um idioma fixo", () => {
+  const question = "What changed in solid-state batteries?";
+  assert.match(workerPrompt({ subquestion: "sub", question }), /mesmo idioma da pergunta original/);
+  assert.doesNotMatch(plannerPrompt({ question, mode: "broad" }), /português/);
+  assert.doesNotMatch(synthesisPrompt({ question, findings: [] }), /em português/);
 });

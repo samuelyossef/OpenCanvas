@@ -29,14 +29,14 @@ export function plannerPrompt({ question, mode }) {
   const limit = RESEARCH_LIMITS[mode].workers;
   return [
     `Pergunta do usuário: ${question}`,
-    `Quebre a pergunta em até ${limit} subperguntas independentes e pesquisáveis na web.`,
+    `Quebre a pergunta em até ${limit} subperguntas independentes e pesquisáveis na web, escritas no mesmo idioma da pergunta.`,
     'Responda somente com JSON neste formato: {"subquestions": ["...", "..."]}',
   ].join("\n\n");
 }
 
-export function workerPrompt({ subquestion }) {
+export function workerPrompt({ subquestion, question = "" }) {
   return [
-    `Pesquise na web e responda em português, em até 200 palavras, a seguinte subpergunta: ${subquestion}`,
+    `Pesquise na web e responda em até 200 palavras, no mesmo idioma da pergunta original${question ? `: "${question}"` : ""}, a seguinte subpergunta: ${subquestion}`,
     "Diga só o que as fontes sustentam. Se não achar uma resposta confiável, diga isso.",
   ].join("\n\n");
 }
@@ -49,7 +49,7 @@ export function synthesisPrompt({ question, findings }) {
     `Pergunta do usuário: ${question}`,
     `Fontes numeradas:\n\n${list}`,
     [
-      "Escreva um relatório em português com estas seções: Resumo executivo (até 3 frases), Análise, Pontos de atenção (o que é incerto ou contraditório) e Fontes.",
+      "Escreva um relatório no mesmo idioma da pergunta do usuário, com estas seções (títulos no mesmo idioma): Resumo executivo (até 3 frases), Análise, Pontos de atenção (o que é incerto ou contraditório) e Fontes.",
       "Cite cada afirmação factual com o número da fonte entre colchetes, como [2]. Use só os números listados acima.",
       "Não invente fontes, números ou datas.",
     ].join("\n"),
@@ -84,8 +84,8 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
       return result.text;
     },
 
-    worker: async ({ subquestion }) => {
-      const result = await callText({ prompt: workerPrompt({ subquestion }), search: true, signal });
+    worker: async ({ subquestion, question }) => {
+      const result = await callText({ prompt: workerPrompt({ subquestion, question }), search: true, signal });
       const summary = stripCitationMarkers(result.text).slice(0, 1200);
       const sources = (result.sources || []).filter((s) => s.uri);
       const webFindings = sources.map((s) => ({

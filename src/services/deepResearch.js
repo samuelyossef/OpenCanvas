@@ -152,7 +152,7 @@ function buildResearchGraph({ question, deps, mode, resume, approve, emit, signa
     throwIfAborted(signal);
     let outcome;
     try {
-      const result = await deps.worker({ subquestion: item.text, signal });
+      const result = await deps.worker({ subquestion: item.text, question, signal });
       outcome = { id: item.id, status: "done", findings: result.findings ?? [] };
     } catch (err) {
       if (err?.name === "AbortError" || signal?.aborted) throw err;
