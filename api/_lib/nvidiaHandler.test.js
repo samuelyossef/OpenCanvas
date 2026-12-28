@@ -64,6 +64,34 @@ test("reports an unreachable upstream as 502 without the key", async () => {
   assert.equal(out.text.includes("secret-key"), false);
 });
 
+test("answers 502 when the upstream body is cut off mid-read", async () => {
+  const broken = new Response(new ReadableStream({ pull(c) { c.error(new TypeError("socket reset")); } }), { status: 200 });
+  const out = await handleNvidia(
+    { method: "POST", headers: { "x-nvidia-api-key": "k" }, body: "{}", query: { path: "chat/completions" } },
+    { fetchImpl: async () => broken },
+  );
+  assert.equal(out.status, 502);
+  assert.equal(out.contentType, "application/json");
+});
+
+test("answers 504 when the upstream never finishes", async () => {
+  const out = await handleNvidia(
+    { method: "GET", headers: { "x-nvidia-api-key": "k" }, query: { path: "models" } },
+    {
+      timeoutMs: 20,
+      // A ref'd timer keeps the test process alive until the abort arrives; the cap fails the test if it never does.
+      fetchImpl: (url, init) => new Promise((_, reject) => {
+        const cap = setTimeout(() => reject(new Error("never aborted")), 2000);
+        init.signal.addEventListener("abort", () => {
+          clearTimeout(cap);
+          reject(init.signal.reason);
+        });
+      }),
+    },
+  );
+  assert.equal(out.status, 504);
+});
+
 test("passes upstream errors through with their status", async () => {
   const out = await handleNvidia(
     { method: "GET", headers: { "x-nvidia-api-key": "k" }, query: { path: "models" } },

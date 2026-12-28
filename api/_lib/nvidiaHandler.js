@@ -7,6 +7,9 @@ export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 export const KEY_HEADER = "x-nvidia-api-key";
 const MAX_KEY_LENGTH = 4096;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
+// Upper bound for one upstream call. Chat with large models can be slow, but a call that never ends
+// should answer with an error instead of holding the function open.
+export const UPSTREAM_TIMEOUT_MS = 120_000;
 
 // Only these routes are forwarded; anything else is refused.
 const ROUTES = {
@@ -20,7 +23,10 @@ const json = (status, body) => ({ status, contentType: "application/json", text:
  * `fetchImpl` is injected so the tests run without network access.
  * Returns `{ status, contentType, text }`; the caller writes it out unchanged.
  */
-export async function handleNvidia({ method = "GET", headers = {}, body = "", query = {} } = {}, { fetchImpl = fetch } = {}) {
+export async function handleNvidia(
+  { method = "GET", headers = {}, body = "", query = {} } = {},
+  { fetchImpl = fetch, timeoutMs = UPSTREAM_TIMEOUT_MS } = {},
+) {
   const path = String(query.path || "");
   const route = ROUTES[`${String(method).toUpperCase()} ${path}`];
   if (!route) return json(404, { error: { message: "Rota não encontrada." } });
@@ -36,9 +42,10 @@ export async function handleNvidia({ method = "GET", headers = {}, body = "", qu
     if (Buffer.byteLength(payload, "utf8") > MAX_BODY_BYTES) return json(413, { error: { message: "Pedido grande demais." } });
   }
 
-  let upstream;
+  // The whole exchange, body included, sits inside the try: a reset while the body is read must
+  // answer with an error, never throw out of the function.
   try {
-    upstream = await fetchImpl(`${NVIDIA_BASE_URL}/${route.upstream}`, {
+    const upstream = await fetchImpl(`${NVIDIA_BASE_URL}/${route.upstream}`, {
       method: route.method,
       headers: {
         Authorization: `Bearer ${key}`,
@@ -46,14 +53,17 @@ export async function handleNvidia({ method = "GET", headers = {}, body = "", qu
         ...(route.method === "POST" ? { "Content-Type": "application/json" } : {}),
       },
       body: route.method === "POST" ? payload : undefined,
+      signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
+    return {
+      status: upstream.status,
+      contentType: upstream.headers.get("content-type") || "application/json",
+      text: await upstream.text(),
+    };
+  } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      return json(504, { error: { message: "A NVIDIA demorou demais para responder. Tente de novo ou escolha outro modelo." } });
+    }
     return json(502, { error: { message: "Não foi possível falar com a API da NVIDIA agora." } });
   }
-
-  return {
-    status: upstream.status,
-    contentType: upstream.headers.get("content-type") || "application/json",
-    text: await upstream.text(),
-  };
 }
