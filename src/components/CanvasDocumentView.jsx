@@ -4,10 +4,12 @@ import React, { lazy, memo, Suspense } from "react";
 
 import "./ui";
 import { SourcesList } from "./SourcesList";
+import { getAttachedPdfFiles } from "../services/canvasExtraction.js";
 
 import CanvasRichDocument from "./CanvasRichDocument";
 const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
 const CanvasWorkbookView = lazy(() => import("./CanvasWorkbookView"));
+const CanvasPdfPages = lazy(() => import("./CanvasPdfPages"));
 
 export const CanvasDocumentView = memo(function CanvasDocumentView({
   canvasChatId,
@@ -108,6 +110,17 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
             <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl">
               {canvasData.title}
             </h1>
+          )}
+
+          {getAttachedPdfFiles(canvasData?.documentKey)[0] && (
+            <details className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-3">
+              <summary className="cursor-pointer text-xs font-medium text-neutral-600">{t("canvas.pdfPagesTitle")}</summary>
+              <div className="mt-3">
+                <Suspense fallback={null}>
+                  <CanvasPdfPages file={getAttachedPdfFiles(canvasData.documentKey)[0]} />
+                </Suspense>
+              </div>
+            </details>
           )}
 
           {canvasData?.content ? (

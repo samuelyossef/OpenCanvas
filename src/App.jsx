@@ -12,7 +12,7 @@ import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
-import { extractDocumentForCanvas, findDocumentPassages, loadAttachedCanvasDocument, prepareAttachedDocument } from "./services/canvasExtraction.js";
+import { extractDocumentForCanvas, findDocumentPassages, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles } from "./services/canvasExtraction.js";
 import { DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
@@ -576,6 +576,7 @@ export function App() {
             canvasData: {
               title: stored.title,
               content: stored.content,
+              documentKey: message.documentKey,
               mode: "text",
               isResearchArtifact: false,
               sources: [],
@@ -1444,6 +1445,7 @@ export function App() {
           const extractedCanvasData = {
             title: extractedDoc.title,
             content: extractedDoc.content,
+            documentKey: rememberAttachedFiles(canvasDocFiles),
             mode: "text",
             workbookId: null,
             workbookName: null,

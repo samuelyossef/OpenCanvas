@@ -50,6 +50,23 @@ async function extractPdf(file, title) {
 
 const canvasKey = (documentKey) => `${documentKey}#canvas`;
 
+// The original PDF files, for the page viewer. Only this session keeps them (a File cannot be saved),
+// so after a reload the Canvas shows the text but not the pages.
+const attachedPdfs = new Map();
+
+/** Remembers the PDFs of an attachment set. Returns the document key of the set. */
+export function rememberAttachedFiles(files) {
+  const documentKey = documentSetKey(files);
+  const pdfs = files.filter((f) => getExtension(f.name) === "pdf");
+  if (pdfs.length) attachedPdfs.set(documentKey, pdfs);
+  return documentKey;
+}
+
+/** The original PDF files of an attachment set, in this session. Empty after a reload. */
+export function getAttachedPdfFiles(documentKey) {
+  return (documentKey && attachedPdfs.get(documentKey)) || [];
+}
+
 /**
  * Documents attached in the normal chat: the text (text layer and OCR) is indexed for follow-up
  * questions, and the paged Canvas version is kept for the "open in Canvas" button.
@@ -57,6 +74,7 @@ const canvasKey = (documentKey) => `${documentKey}#canvas`;
  * @returns {Promise<{ documentKey: string, combined: object }>}
  */
 export async function prepareAttachedDocument(files) {
+  rememberAttachedFiles(files);
   const extractions = [];
   for (const file of files) extractions.push({ file, ...(await extractDocumentForCanvas(file)) });
   const combined = combineExtractedDocuments(extractions);
