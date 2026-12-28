@@ -131,7 +131,7 @@ test("answers 504 when the upstream never finishes", async () => {
   const out = await handleNvidia(
     { method: "GET", headers: { "x-nvidia-api-key": "k" }, query: { path: "models" } },
     {
-      timeoutMs: 20,
+      listTimeoutMs: 20,
       // A ref'd timer keeps the test process alive until the abort arrives; the cap fails the test if it never does.
       fetchImpl: (url, init) => new Promise((_, reject) => {
         const cap = setTimeout(() => reject(new Error("never aborted")), 2000);
@@ -152,4 +152,84 @@ test("passes upstream errors through with their status", async () => {
   );
   assert.equal(out.status, 401);
   assert.equal(out.text, "{\"error\":\"bad key\"}");
+});
+
+test("a streamed reply is passed through unchanged, with no total limit", async () => {
+  const sse = "data: {\"choices\":[{\"delta\":{\"content\":\"oi\"}}]}\n\ndata: [DONE]\n\n";
+  const calls = [];
+  const out = await handleNvidia(
+    { method: "POST", headers: { "x-nvidia-api-key": "k" }, body: "{\"stream\":true}", query: { path: "chat/completions" } },
+    {
+      fetchImpl: async (url, init) => {
+        calls.push(init);
+        return new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } });
+      },
+      log: () => {},
+    },
+  );
+  assert.equal(out.status, 200);
+  assert.equal(out.contentType, "text/event-stream");
+  assert.equal(calls[0].signal.aborted, false);
+  let text = "";
+  for await (const chunk of out.stream) text += new TextDecoder().decode(chunk);
+  assert.equal(text, sse);
+});
+
+test("a stream that goes silent is cut after the idle limit and cancels the upstream", async () => {
+  const logs = [];
+  let upstreamCancelled = false;
+  const silent = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode("data: {}\n\n"));
+    },
+    cancel() {
+      upstreamCancelled = true;
+    },
+  });
+  const out = await handleNvidia(
+    { method: "POST", headers: { "x-nvidia-api-key": "k" }, body: "{\"stream\":true}", query: { path: "chat/completions" } },
+    {
+      idleTimeoutMs: 30,
+      fetchImpl: async () => new Response(silent, { status: 200, headers: { "content-type": "text/event-stream" } }),
+      log: (line) => logs.push(line),
+    },
+  );
+  const reader = out.stream.getReader();
+  await reader.read();
+  await assert.rejects(reader.read(), /idle/);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(upstreamCancelled, true);
+  assert.equal(logs.at(-1)?.stage, "failed:idle");
+});
+
+test("a streamed call that the upstream refuses comes back as a normal error", async () => {
+  const out = await handleNvidia(
+    { method: "POST", headers: { "x-nvidia-api-key": "k" }, body: "{\"stream\":true}", query: { path: "chat/completions" } },
+    {
+      fetchImpl: async () => new Response("{\"error\":{\"message\":\"bad\"}}", { status: 422, headers: { "content-type": "application/json" } }),
+      log: () => {},
+    },
+  );
+  assert.equal(out.status, 422);
+  assert.equal(out.text, "{\"error\":{\"message\":\"bad\"}}");
+});
+
+test("a streamed call whose headers never arrive is answered 504 at the headers limit", async () => {
+  const logs = [];
+  const out = await handleNvidia(
+    { method: "POST", headers: { "x-nvidia-api-key": "k" }, body: "{\"stream\":true}", query: { path: "chat/completions" } },
+    {
+      headersTimeoutMs: 20,
+      log: (line) => logs.push(line),
+      fetchImpl: (url, init) => new Promise((_, reject) => {
+        const cap = setTimeout(() => reject(new Error("never aborted")), 2000);
+        init.signal.addEventListener("abort", () => {
+          clearTimeout(cap);
+          reject(init.signal.reason ?? Object.assign(new Error("aborted"), { name: "AbortError" }));
+        });
+      }),
+    },
+  );
+  assert.equal(out.status, 504);
+  assert.equal(logs.at(-1).stage.startsWith("failed:"), true);
 });
