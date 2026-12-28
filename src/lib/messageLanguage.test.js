@@ -21,3 +21,27 @@ test("a file with no message is answered in the language of the chat", () => {
   assert.equal(languageForReply("", messages), "pt");
   assert.equal(languageForReply("", []), null);
 });
+
+test("placeholder and undetectable messages are skipped, not taken as English", () => {
+  const messages = [
+    { role: "user", text: "Qual é o total?" },
+    { role: "assistant", text: "O total é R$ 15.000." },
+    { role: "user", text: "Atualizar documento" },
+    { role: "user", text: "ok" },
+  ];
+  assert.equal(languageForReply("", messages), "pt");
+});
+
+test("the newest message of the person decides over older ones", () => {
+  const messages = [
+    { role: "user", text: "Qual é o total?" },
+    { role: "user", text: "What is the total?" },
+  ];
+  assert.equal(languageForReply("", messages), "en");
+});
+
+test("messages from two lists are read in order, the Canvas list last", () => {
+  const chat = [{ role: "user", text: "Hola, ¿qué dice la tabla?" }];
+  const canvas = [{ role: "assistant", text: "La tabla muestra el total." }];
+  assert.equal(languageForReply("", chat, canvas), "es");
+});
