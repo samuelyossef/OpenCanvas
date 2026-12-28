@@ -1002,7 +1002,7 @@ export function App() {
         // Follow-up question: the passages of the last attached document that match it go to the model.
         const lastDocumentKey = attachedDoc?.documentKey || [...baseHistory].reverse().find((m) => m.documentKey)?.documentKey || null;
         const documentPassages = !attachedDoc && lastDocumentKey ? await findDocumentPassages(lastDocumentKey, promptText).catch(() => "") : "";
-        const modelPrompt = documentPassages
+        const documentPrompt = documentPassages
           ? `${promptText}\n\nTrechos do documento anexado antes (responda com base neles e cite a fonte entre colchetes):\n${documentPassages}`
           : promptText;
 
@@ -1172,7 +1172,7 @@ export function App() {
 
           // A spreadsheet in the normal chat is answered in brief text: no table or chart. The full sheet is in the Canvas.
           const attachesWorkbook = files.some(isWorkbookFile);
-          const modelPrompt = attachesWorkbook ? `${promptText}\n\n${WORKBOOK_CHAT_ANSWER_RULE}` : promptText;
+          const modelPrompt = attachesWorkbook ? `${documentPrompt}\n\n${WORKBOOK_CHAT_ANSWER_RULE}` : documentPrompt;
           result = await callGeminiTextAPI({
             prompt: modelPrompt,
             history: memory.history,
