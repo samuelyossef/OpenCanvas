@@ -52,6 +52,13 @@ import {
 } from "./lib/canvasWorkbook";
 import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./lib/workbookStore";
 import { PREVIOUS_SUFFIX, applyWorkbookEdit, parseWorkbookReply, workbookSystemPrompt, workbookToEditableJson } from "./lib/workbookEdit";
+import { withFormulaValuesSafe } from "./lib/formulaCache";
+
+// Sent to the model with a spreadsheet question in the normal chat. The chat only shows short text.
+const WORKBOOK_CHAT_ANSWER_RULE =
+  "[Spreadsheet attached in the normal chat] Answer the question using the data of the attached spreadsheet. " +
+  "Reply in brief plain prose with the key figures. Do not write Markdown tables, lists of every row, or ```chart blocks. " +
+  "The user can open the full spreadsheet in the Canvas.";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { appChatTools, runConfirmedAppAction } from "./services/composioApps";
@@ -609,7 +616,7 @@ export function App() {
   // Spreadsheet attached: stores the file, shows the summary and asks whether the user wants to view or edit it.
   const offerWorkbookChoice = useCallback(
     async (file, chatId) => {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = withFormulaValuesSafe(new Uint8Array(await file.arrayBuffer()));
       const workbookId = `wb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       await saveWorkbookBytes(workbookId, bytes);
       let summaryText;
@@ -639,7 +646,7 @@ export function App() {
   // Spreadsheet attached in the Canvas chat: it opens in the grid, with all sheets, instead of being generated as text.
   const openWorkbookInCanvas = useCallback(
     async (file, chatId) => {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = withFormulaValuesSafe(new Uint8Array(await file.arrayBuffer()));
       const workbookId = `wb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const content = contentFromWorkbookBytes(bytes, file.name);
       await saveWorkbookBytes(workbookId, bytes);
@@ -1118,8 +1125,11 @@ export function App() {
           });
           if (memory.newSummary) updateChatById(targetChatId, { contextSummary: memory.newSummary });
 
+          // A spreadsheet in the normal chat is answered in brief text: no table or chart. The full sheet is in the Canvas.
+          const attachesWorkbook = files.some(isWorkbookFile);
+          const modelPrompt = attachesWorkbook ? `${promptText}\n\n${WORKBOOK_CHAT_ANSWER_RULE}` : promptText;
           result = await callGeminiTextAPI({
-            prompt: promptText,
+            prompt: modelPrompt,
             history: memory.history,
             contextSummary: memory.summary,
             files,
@@ -1445,7 +1455,7 @@ export function App() {
           if (!stored) throw new Error(t("workbook.originalGone"));
           const editable = workbookToEditableJson(stored);
           const tooLarge = new Set(editable.sheets.filter((s) => s.truncated).map((s) => s.name));
-          const sheetsJson = JSON.stringify(editable.sheets.map(({ name, rows, truncated }) => ({ nome: name, linhas: rows, truncada: truncated })));
+          const sheetsJson = JSON.stringify(editable.sheets.map(({ name, cells, truncated }) => ({ nome: name, celulas: cells, truncada: truncated })));
           const result = await callGeminiTextAPI({
             prompt: `Pedido do usuário: ${promptText}\n\nPlanilha atual (JSON):\n${sheetsJson}`,
             history: baseCanvasMessages,
@@ -1463,7 +1473,7 @@ export function App() {
           let chatText = reply.chat || t("app.canvasNoChange");
           let nextState = null;
           if (reply.edit) {
-            const { bytes: next, applied, skipped } = applyWorkbookEdit(stored, reply.edit, tooLarge);
+            const { bytes: next, applied, skipped, missing } = applyWorkbookEdit(stored, reply.edit, tooLarge);
             if (applied.length) {
               // The previous version is kept so "undo" can bring it back.
               await saveWorkbookBytes(workbookId + PREVIOUS_SUFFIX, stored);
@@ -1476,6 +1486,7 @@ export function App() {
               };
             }
             if (skipped.length) chatText = `${chatText}\n\n${t("workbook.tooLargeToEdit", { names: skipped.join(", ") })}`;
+            if (missing.length) chatText = `${chatText}\n\n${t("workbook.sheetNotFound", { names: missing.join(", ") })}`;
           }
           updateChatById(targetChatId, (prev) => ({
             ...prev,
@@ -1592,7 +1603,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
         canvasAbortControllerRef.current = null;
       }
     },
-    [staticAgentSystemPrompt, updateChatById, addNotification]
+    [staticAgentSystemPrompt, updateChatById, addNotification, openWorkbookInCanvas]
   );
 
   const handleSendCanvasMessage = useCallback(

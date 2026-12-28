@@ -4,6 +4,7 @@
 // the reply does not mention keep what they had.
 import * as XLSX from "xlsx";
 import { patchXlsxCells } from "./xlsxPatch.js";
+import { withFormulaValuesSafe } from "./formulaCache.js";
 
 /** Edits from the chat only work on sheets up to this size; larger sheets are edited in the grid. */
 export const MAX_EDIT_ROWS = 400;
@@ -112,5 +113,6 @@ export function applyWorkbookEdit(bytes, edit, skipNames = new Set()) {
   const skipped = edit.sheets.filter((s) => skipNames.has(s.name)).map((s) => s.name);
   const edits = edit.sheets.filter((s) => !skipNames.has(s.name));
   const patched = patchXlsxCells(bytes, edits);
-  return { bytes: patched.bytes, applied: patched.applied, skipped, missing: patched.skipped };
+  // Formulas written by the model have no stored result yet; store them so every viewer shows numbers.
+  return { bytes: withFormulaValuesSafe(patched.bytes), applied: patched.applied, skipped, missing: patched.skipped };
 }

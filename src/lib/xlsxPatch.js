@@ -20,13 +20,13 @@ export function patchXlsxCells(bytes, edits) {
   const sheetPaths = sheetPathsByName(workbookXml, relsXml);
   const applied = [];
   const skipped = [];
-  for (const { name, cells = {}, clear = [] } of edits) {
+  for (const { name, cells = {}, clear = [], cached = {} } of edits) {
     const path = sheetPaths.get(name);
     if (!path || !files[path]) {
       skipped.push(name);
       continue;
     }
-    files[path] = strToU8(patchSheetXml(strFromU8(files[path]), cells, clear));
+    files[path] = strToU8(patchSheetXml(strFromU8(files[path]), cells, clear, cached));
     applied.push(name);
   }
   if (applied.length) dropCalcChain(files);
@@ -72,7 +72,7 @@ function dropCalcChain(files) {
 }
 
 /** Rewrites the sheetData of one worksheet. Cells not touched keep their original XML. */
-export function patchSheetXml(xml, cells, clear = []) {
+export function patchSheetXml(xml, cells, clear = [], cached = {}) {
   const sheetDataOpen = /<sheetData\b[^>]*\/>|<sheetData\b[^>]*>/.exec(xml);
   if (!sheetDataOpen) throw new Error("planilha sem sheetData");
   let body;
@@ -94,7 +94,7 @@ export function patchSheetXml(xml, cells, clear = []) {
     const entry = rows.get(row) || { attrs: ` r="${row}"`, cells: new Map() };
     const old = entry.cells.get(col);
     const style = old ? styleAttr(old) : "";
-    entry.cells.set(col, { ref, xml: cellXml(ref, style, value) });
+    entry.cells.set(col, { ref, xml: cellXml(ref, style, value, cached[ref]) });
     rows.set(row, entry);
   }
   for (const ref of clear) {
@@ -141,12 +141,16 @@ function styleAttr(cell) {
   return match ? match[0] : "";
 }
 
-function cellXml(ref, style, value) {
+function cellXml(ref, style, value, cachedValue) {
   if (value === null || value === undefined || value === "") return `<c r="${ref}"${style}/>`;
   if (typeof value === "boolean") return `<c r="${ref}"${style} t="b"><v>${value ? 1 : 0}</v></c>`;
   if (typeof value === "number" && Number.isFinite(value)) return `<c r="${ref}"${style}><v>${value}</v></c>`;
   const text = String(value);
-  if (text.length > 1 && text.startsWith("=")) return `<c r="${ref}"${style}><f>${escapeXml(text.slice(1))}</f></c>`;
+  if (text.length > 1 && text.startsWith("=")) {
+    // A cached value lets every viewer show the result without recalculating.
+    const v = typeof cachedValue === "number" && Number.isFinite(cachedValue) ? `<v>${cachedValue}</v>` : "";
+    return `<c r="${ref}"${style}><f>${escapeXml(text.slice(1))}</f>${v}</c>`;
+  }
   return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${escapeXml(text)}</t></is></c>`;
 }
 
