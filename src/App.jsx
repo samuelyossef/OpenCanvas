@@ -13,7 +13,7 @@ import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { extractDocumentForCanvas, findDocumentPassages, loadAttachedCanvasDocument, prepareAttachedDocument } from "./services/canvasExtraction.js";
-import { combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
+import { DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
 import { documentSetKey } from "./lib/ragDocuments.js";
@@ -38,7 +38,7 @@ import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from ".
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { buildTabularPreview } from "./lib/dataParsers.js";
 import { shouldGenerateImage } from "./lib/intentRouting.js";
-import { isToolUseStep } from "./lib/requestMode.js";
+import { isToolUseStep, needsTask } from "./lib/requestMode.js";
 import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { parseCanvasReply } from "./lib/canvasTurn";
 import "./lib/fileExtraction";
@@ -1002,7 +1002,10 @@ export function App() {
         // Follow-up question: the passages of the last attached document that match it go to the model.
         const lastDocumentKey = attachedDoc?.documentKey || [...baseHistory].reverse().find((m) => m.documentKey)?.documentKey || null;
         const documentPassages = !attachedDoc && lastDocumentKey ? await findDocumentPassages(lastDocumentKey, promptText).catch(() => "") : "";
-        const documentPrompt = documentPassages
+        // A file with no question gets a short summary; the full text is one button away in the Canvas.
+        const documentPrompt = attachedDoc && !promptText.trim()
+          ? DOCUMENT_SUMMARY_REQUEST
+          : documentPassages
           ? `${promptText}\n\nTrechos do documento anexado antes (responda com base neles e cite a fonte entre colchetes):\n${documentPassages}`
           : promptText;
 
@@ -1218,7 +1221,8 @@ export function App() {
             ? `${result.resolvedLabel} · ${decisionInsights.summaryBadge}`
             : result.resolvedLabel,
           sources: result.sources || [],
-          thoughts: result.thoughts || "",
+          // The reasoning block shows only for a request that is a task on its own, not for a file alone.
+          thoughts: needsTask({ prompt: promptText, search: Boolean(options.search), research: Boolean(options.research) }) ? result.thoughts || "" : "",
           agentTrace: [
             ...(decisionInsights
               ? [
