@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import { t } from "../i18n/index.js";
 // Pure parsers (no React) for tables and charts in the chat.
 // Used by DataElements.jsx and the message renderer. They do not change
@@ -440,41 +439,14 @@ const TABULAR_PREVIEW_MAX_CELL = 100;
  * ({ headers, rows, totalRows }) to show in the chat. Returns null when the
  * file is not tabular, is too large, or cannot be parsed.
  */
-// Primeira aba da planilha como tabela: cabeçalho na primeira linha, valores como texto.
-function parseFirstSheetToTable(bytes) {
-  const workbook = XLSX.read(bytes, { type: "array" });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  if (!sheet) return null;
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false, defval: "" });
-  if (rows.length < 2) return null;
-  return {
-    headers: rows[0].map((v) => String(v)),
-    rows: rows.slice(1).map((row) => row.map((v) => String(v))),
-  };
-}
-
-function parseTextTable(kind, text) {
-  return kind === "csv" ? parseCsvToTable(text) : kind === "json" ? parseJsonToTable(text) : parseXmlToTable(text);
-}
-
 export async function buildTabularPreview(file) {
   try {
     const name = String(file?.name || "").toLowerCase();
-    const kind = /\.(csv|tsv)$/.test(name)
-      ? "csv"
-      : /\.json$/.test(name)
-      ? "json"
-      : /\.xml$/.test(name)
-      ? "xml"
-      : /\.(xlsx|ods)$/.test(name)
-      ? "sheet"
-      : null;
+    const kind = /\.(csv|tsv)$/.test(name) ? "csv" : /\.json$/.test(name) ? "json" : /\.xml$/.test(name) ? "xml" : null;
     if (!kind || !file || file.size > TABULAR_PREVIEW_MAX_BYTES) return null;
 
-    const table =
-      kind === "sheet"
-        ? parseFirstSheetToTable(new Uint8Array(await file.arrayBuffer()))
-        : await parseTextTable(kind, await file.text());
+    const text = await file.text();
+    const table = kind === "csv" ? parseCsvToTable(text) : kind === "json" ? parseJsonToTable(text) : parseXmlToTable(text);
     if (!table || table.headers.length === 0 || table.rows.length === 0) return null;
 
     const clip = (v) => String(v ?? "").slice(0, TABULAR_PREVIEW_MAX_CELL);
