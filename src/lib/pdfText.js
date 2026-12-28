@@ -21,6 +21,15 @@ export async function readPdfPages(base64) {
   return { numPages: doc.numPages, texts, doc };
 }
 
+/** Opens a PDF for rendering its pages, without reading the text. The caller destroys the document. */
+export async function openPdfDocument(base64) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const worker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs?url");
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return pdfjs.getDocument({ data: bytes }).promise;
+}
+
 /** Renders one PDF page to a PNG Blob, for the OCR. Scale 2 keeps small text readable. */
 export async function renderPdfPage(doc, pageNumber, scale = 2) {
   const page = await doc.getPage(pageNumber);

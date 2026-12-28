@@ -338,6 +338,9 @@ export function sanitizeChatsForStorage(chats) {
           sources: chat.canvasData.sources || [],
           ocrSources: chat.canvasData.ocrSources || [],
           ocrPages: chat.canvasData.ocrPages || [],
+          // Key of the attached documents, for the page viewer and the "open in Canvas" button.
+          documentKey: chat.canvasData.documentKey || null,
+          pdfPages: Boolean(chat.canvasData.pdfPages),
           workbookId: chat.canvasData.workbookId || null,
           workbookName: chat.canvasData.workbookName || "",
           workbookReadOnly: Boolean(chat.canvasData.workbookReadOnly),

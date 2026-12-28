@@ -7,7 +7,7 @@ import { buildPagedDocument, documentTitleFromName, limitDocumentText } from "..
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
 import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, documentSetKey, pinpointLine } from "../lib/ragDocuments.js";
-import { loadChunks, loadDocumentIndexByKey, saveChunks } from "./ragIndexStore.js";
+import { deleteStoredDocument, loadChunks, loadDocumentIndexByKey, loadPdfFiles, saveChunks, savePdfFiles } from "./ragIndexStore.js";
 
 /** How many passages of an attached document a follow-up question gets. */
 const FOLLOW_UP_PASSAGES = 4;
@@ -50,6 +50,44 @@ async function extractPdf(file, title) {
 
 const canvasKey = (documentKey) => `${documentKey}#canvas`;
 
+// The original PDF files, for the page viewer. Only this session keeps them (a File cannot be saved),
+// so after a reload the Canvas shows the text but not the pages.
+const attachedPdfs = new Map();
+
+/**
+ * Remembers the PDFs of an attachment set, here and in this browser (IndexedDB), so the pages
+ * are still there after a reload. Returns the document key of the set.
+ */
+export function rememberAttachedFiles(files) {
+  const documentKey = documentSetKey(files);
+  const pdfs = files.filter((f) => getExtension(f.name) === "pdf");
+  if (pdfs.length) {
+    attachedPdfs.set(documentKey, pdfs);
+    savePdfFiles(documentKey, pdfs).catch(() => {});
+  }
+  return documentKey;
+}
+
+/** True when the attachment set has at least one PDF (its pages can be shown). */
+export function hasPdfFiles(files = []) {
+  return files.some((f) => getExtension(f.name) === "pdf");
+}
+
+/** The original PDF files of an attachment set: from this session, or from this browser after a reload. */
+export async function loadAttachedPdfFiles(documentKey) {
+  if (!documentKey) return [];
+  if (attachedPdfs.has(documentKey)) return attachedPdfs.get(documentKey);
+  const stored = await loadPdfFiles(documentKey);
+  if (stored.length) attachedPdfs.set(documentKey, stored);
+  return stored;
+}
+
+/** Forgets the PDFs and the stored text of a document, when its chat is gone. */
+export async function forgetAttachedDocument(documentKey) {
+  attachedPdfs.delete(documentKey);
+  await deleteStoredDocument(documentKey);
+}
+
 /**
  * Documents attached in the normal chat: the text (text layer and OCR) is indexed for follow-up
  * questions, and the paged Canvas version is kept for the "open in Canvas" button.
@@ -57,6 +95,7 @@ const canvasKey = (documentKey) => `${documentKey}#canvas`;
  * @returns {Promise<{ documentKey: string, combined: object }>}
  */
 export async function prepareAttachedDocument(files) {
+  rememberAttachedFiles(files);
   const extractions = [];
   for (const file of files) extractions.push({ file, ...(await extractDocumentForCanvas(file)) });
   const combined = combineExtractedDocuments(extractions);
@@ -75,7 +114,7 @@ export async function prepareAttachedDocument(files) {
   } catch {
     // Not stored: the answer still uses the files of this send.
   }
-  return { documentKey, combined };
+  return { documentKey, combined, pdfPages: hasPdfFiles(files) };
 }
 
 /** The paged Canvas version stored by prepareAttachedDocument. Null when there is none. */
