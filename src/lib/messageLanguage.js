@@ -21,12 +21,13 @@ const PLACEHOLDER_TEXTS = new Set(["Atualizar documento"]);
 /**
  * The language to answer in: this message, else the newest message of the person that says a language
  * (skipping placeholders and messages with no clear language), else the newest assistant message.
- * `lists` are chat message lists, newest last.
+ * `lists` are chat message lists; messages carry a timestamp, which orders them across lists.
  */
 export function languageForReply(text, ...lists) {
   const fromText = detectMessageLanguage(text);
   if (fromText) return fromText;
-  const all = lists.flatMap((list) => list || []);
+  // Both lists are merged by time, so a newer message in either list decides.
+  const all = lists.flatMap((list) => list || []).sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
   for (const role of ["user", "assistant"]) {
     for (const m of [...all].reverse()) {
       if (m.role !== role || !m.text || PLACEHOLDER_TEXTS.has(m.text)) continue;

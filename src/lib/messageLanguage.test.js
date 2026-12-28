@@ -41,7 +41,14 @@ test("the newest message of the person decides over older ones", () => {
 });
 
 test("messages from two lists are read in order, the Canvas list last", () => {
-  const chat = [{ role: "user", text: "Hola, ¿qué dice la tabla?" }];
+  const chat = [{ role: "user", text: "¿Puedes decirme qué dice la tabla?" }];
   const canvas = [{ role: "assistant", text: "La tabla muestra el total." }];
   assert.equal(languageForReply("", chat, canvas), "es");
+});
+
+test("a newer message in the other list decides, by timestamp", () => {
+  const chat = [{ role: "user", text: "¿Puedes decirme qué dice la tabla?", timestamp: 200 }];
+  const canvas = [{ role: "user", text: "What is the total?", timestamp: 100 }];
+  assert.equal(languageForReply("", chat, canvas), "es");
+  assert.equal(languageForReply("", canvas, chat), "es");
 });
