@@ -33,7 +33,7 @@ export function patchXlsxCells(bytes, edits) {
   return { bytes: new Uint8Array(zipSync(files)), applied, skipped };
 }
 
-function sheetPathsByName(workbookXml, relsXml) {
+export function sheetPathsByName(workbookXml, relsXml) {
   const targets = new Map();
   for (const [, tag] of relsXml.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
     const id = attr(tag, "Id");

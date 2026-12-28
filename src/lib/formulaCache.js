@@ -3,19 +3,16 @@
 // Formulas outside that set are left as they are (no value is written for them).
 import * as XLSX from "xlsx";
 import { strFromU8, unzipSync } from "fflate";
-import { patchXlsxCells } from "./xlsxPatch.js";
+import { patchXlsxCells, sheetPathsByName } from "./xlsxPatch.js";
 
 /** Values of the formula cells in the workbook, by sheet name and address. Unknown formulas are omitted. */
 export function computeFormulaValues(bytes) {
-  const workbook = XLSX.read(bytes, { type: "array", cellFormula: true });
   const result = {};
-  for (const name of workbook.SheetNames) {
-    const sheet = workbook.Sheets[name];
+  for (const [name, sheet] of formulaSheets(bytes)) {
     const memo = new Map();
     const values = {};
-    for (const address of Object.keys(sheet)) {
-      if (address.startsWith("!") || !sheet[address].f) continue;
-      const value = evaluateCell(sheet, name, address, memo, new Set());
+    for (const address of Object.keys(sheet.formulas)) {
+      const value = evaluateCell(sheet.cells, address, memo, new Set());
       if (value !== null) values[address] = value;
     }
     result[name] = values;
@@ -24,7 +21,7 @@ export function computeFormulaValues(bytes) {
 }
 
 /**
- * Returns the bytes with a computed value stored in each formula cell whose value is missing or different.
+ * Returns the bytes with a computed value stored in each formula cell.
  * Files with shared formulas are returned unchanged: rewriting the master cell of a shared formula would
  * break the cells that refer to it.
  */
@@ -36,15 +33,11 @@ export function withFormulaValues(bytes) {
   if (hasSharedFormulas) return bytes;
   const values = computeFormulaValues(bytes);
   const edits = [];
-  const workbook = XLSX.read(bytes, { type: "array", cellFormula: true });
-  for (const name of workbook.SheetNames) {
-    const sheet = workbook.Sheets[name];
-    const cached = {};
+  for (const [name, sheet] of formulaSheets(bytes)) {
     const cells = {};
+    const cached = {};
     for (const [address, value] of Object.entries(values[name] || {})) {
-      const current = sheet[address];
-      if (current && typeof current.v === "number" && current.v === value) continue;
-      cells[address] = `=${current.f}`;
+      cells[address] = `=${sheet.formulas[address]}`;
       cached[address] = value;
     }
     if (Object.keys(cells).length) edits.push({ name, cells, clear: [], cached });
@@ -53,15 +46,47 @@ export function withFormulaValues(bytes) {
   return patchXlsxCells(bytes, edits).bytes;
 }
 
-function evaluateCell(sheet, sheetName, address, memo, stack) {
+// SheetJS drops formula cells whose stored result is empty (as in planilha-teste.xlsx), so the formulas
+// are read from the sheet XML. The other values come from SheetJS.
+function formulaSheets(bytes) {
+  const files = unzipSync(bytes);
+  const workbook = XLSX.read(bytes, { type: "array", cellFormula: true });
+  const paths = sheetPathsByName(strFromU8(files["xl/workbook.xml"]), strFromU8(files["xl/_rels/workbook.xml.rels"]));
+  const sheets = new Map();
+  for (const name of workbook.SheetNames) {
+    const cells = { ...workbook.Sheets[name] };
+    const formulas = {};
+    const path = paths.get(name);
+    const xml = path && files[path] ? strFromU8(files[path]) : "";
+    for (const [, address, text] of xml.matchAll(/<c r="([A-Z]+\d+)"[^>]*>\s*<f>([^<]*)<\/f>/g)) {
+      formulas[address] = unescapeXml(text);
+      cells[address] = { f: formulas[address] };
+    }
+    sheets.set(name, { cells, formulas });
+  }
+  return sheets;
+}
+
+function unescapeXml(text) {
+  return text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+function evaluateCell(cells, address, memo, stack) {
   if (memo.has(address)) return memo.get(address);
   if (stack.has(address)) return null; // circular reference
-  const cell = sheet[address];
+  const cell = cells[address];
   if (!cell) return 0;
   if (!cell.f) return numericValue(cell);
   stack.add(address);
-  const value = evaluateFormula(cell.f, (ref) => evaluateCell(sheet, sheetName, ref, memo, stack), (range) =>
-    rangeCells(range).map((ref) => evaluateCell(sheet, sheetName, ref, memo, stack))
+  const value = evaluateFormula(
+    cell.f,
+    (ref) => evaluateCell(cells, ref, memo, stack),
+    (range) => rangeCells(range).map((ref) => evaluateCell(cells, ref, memo, stack))
   );
   stack.delete(address);
   memo.set(address, value);
