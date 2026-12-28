@@ -1,4 +1,5 @@
 import { t } from "../i18n/index.js";
+import { notifyModelPrefsChanged } from "./modelPrefs.js";
 // Gemini API key entered by the user (BYOK).
 // Stored only in the user's browser localStorage. Never goes into the code or the build.
 const API_KEY_STORAGE = "espaco-branco:gemini-api-key";
@@ -63,9 +64,17 @@ export const setOpenRouterModel = (value) => write(OR_MODEL_STORAGE, value);
 const NV_KEY_STORAGE = "espaco-branco:nvidia-api-key";
 const NV_MODEL_STORAGE = "espaco-branco:nvidia-model";
 export const getNvidiaApiKey = () => read(NV_KEY_STORAGE);
-export const setNvidiaApiKey = (value) => write(NV_KEY_STORAGE, value);
+// Saving the key or the model tells open composers (chat and Canvas) so they show the new choice
+// without a reload. Without this, a model picked in Settings stayed stale in the composer.
+export const setNvidiaApiKey = (value) => {
+  write(NV_KEY_STORAGE, value);
+  notifyModelPrefsChanged();
+};
 export const getNvidiaModel = () => read(NV_MODEL_STORAGE);
-export const setNvidiaModel = (value) => write(NV_MODEL_STORAGE, value);
+export const setNvidiaModel = (value) => {
+  write(NV_MODEL_STORAGE, value);
+  notifyModelPrefsChanged();
+};
 
 // Composio: the user's own project key, kept only in this browser and sent to /api/composio
 // (a thin proxy on this deployment) in a header on each request. Never in the code or the build.
