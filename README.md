@@ -11,6 +11,18 @@ Editorial and conversational workspace built with React and Gemini models. Clean
 - Table extraction and display in Markdown.
 - Image generation and editing (Nano Banana family) and text-to-speech (TTS).
 - Optional connected apps (Notion, Slack, GitHub and others) through Composio, with your own key.
+- Deep Research: a multi-step research run with a source list and citation checks.
+- Spreadsheets: open, edit and extract tables in the chat and in Canvas.
+- Interface in English, Portuguese and Spanish. The reply follows the language of your message.
+
+## Documentation
+
+- [CHANGELOG.md](./CHANGELOG.md): what changed in each version.
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md): how the app and the local server are organized.
+- [docs/RELEASING.md](./docs/RELEASING.md): how versions, tags and releases work.
+- [CONTRIBUTING.md](./CONTRIBUTING.md): how to send a change.
+
+The current version is in `package.json` (`0.2.0`).
 
 ## How to get your key
 

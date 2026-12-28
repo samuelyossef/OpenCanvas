@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to espaço.branco are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/) as described in [docs/RELEASING.md](./docs/RELEASING.md).
+
+While the version is `0.x`, a minor release (`0.2.0`, `0.3.0`…) may change behavior that users rely on. Patch releases only fix bugs.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-28
+
+First tagged release. It collects what reached `main` after the initial `0.1.0` version, grouped by area. Pull request numbers refer to this repository.
+
+### Added
+
+- **Deep Research:** multi-step research run as a LangGraph graph, with a source list and citation checks (#101). A dev-only evaluation page was added in #113.
+- **Background agents (local only):** the optional local server (`server/`) runs agent tasks for connected apps, with approval for any change; tasks run inside the chat (#123).
+- **Connected apps through Composio:** a thin Vercel function (`api/composio.js`) with the user's own key (#92), a full catalog with search (#97), Gmail in the chat (#103 to #107), and all connected apps, not only Gmail (#111).
+- **OpenRouter** as an optional provider for chat, Canvas, images, voice and Decisions, with per-function fallbacks (earlier PRs, documented in the README).
+- **Spreadsheets in the chat and in Canvas:** the chat can edit an open spreadsheet and shows only a summary of attached ones (#126, #127). Formatting bar for editable spreadsheets (#93).
+- **Canvas versions:** explicit version saving and copy (#89), and replaced text is kept as a version (#90).
+- **Language of the reply:** the model answers in the language of the user's message (#125).
+- **Reasoning and agents on demand:** reasoning and tools are turned on only when the task needs them (#117, #121, #122).
+- **Conversation memory:** long conversations are remembered and the context sent to the model is compacted (#114).
+
+### Changed
+
+- Keys in the browser are sent only in headers, never in URLs. The Composio function uses the key for one request and refuses requests from other origins.
+- Connected Gemini Docs and Google Workspace MCP servers were removed; Composio apps replace them (#96).
+- MCP servers are turned on only when a request needs them (#88).
+- Attachments sent to Decisions are text only, to avoid 400 errors (#87).
+- Chat and research fields keep their content after a reload (#124).
+
+### Removed
+
+- The NVIDIA provider was added (#115, #116, #118, #119) and removed again (#120). Browsers that saved NVIDIA settings lose them on the next load, and the app falls back to Gemini.
+
+### Fixed
+
+- Composio errors show the reason for the refusal, and 403 is shown as forbidden (#94).
+- Composio apps without managed sign-in are explained in the interface (#98, #100, #102).
+
+### Development
+
+- ESLint now ignores local folders, and the repository has a `CLAUDE.md` for coding agents (#95).
+- Tests that check the Portuguese and Spanish strings match English keys and placeholders (#99).
+- Dependency updates (#108, #110).
+- Versioning and documentation: `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/RELEASING.md`.
+
+## [0.1.0]
+
+Initial version of the workspace: chat with Gemini and automatic model routing through the Decisions API, a Canvas for documents, Markdown and CSV export, table display, image generation and text-to-speech.
