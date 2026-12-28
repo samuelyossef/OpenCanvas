@@ -666,7 +666,9 @@ async function callGeminiTextAPIImpl({
     });
   }
 
+  // The reasoning text is shown only for a task that needs thinking; a basic turn keeps it out of the chat.
   const extractThoughtsFromParts = (partList) => {
+    if (!taskNeeded) return;
     for (const p of partList) {
       if (p.thought && typeof p.text === "string" && p.text.trim()) {
         collectedThoughts.push(p.text.trim());
@@ -707,6 +709,8 @@ async function callGeminiTextAPIImpl({
       activeEndpointModel !== apiModel ? `reserva ${activeEndpointModel}` : "",
       activeBadges
         .filter((b) => (urlContextUsed || b !== "URL Context") && (codeExecutionUsed || b !== "Python Sandbox"))
+        // The connected-apps badge shows only when an app call actually ran.
+        .filter((b) => appTrace.length > 0 || b !== "Apps conectados (Composio)")
         .join(" + "),
     ]
       .filter(Boolean)
