@@ -1,5 +1,7 @@
 // Text of a PDF, read in the browser with pdf.js. Loaded only when a PDF has to be turned into text,
 // so the worker setup (a Vite asset) never runs in the Node test suite.
+import { itemsToLines } from "./pdfLayout.js";
+
 const MAX_PDF_CHARS = 60000;
 
 /** Opens a PDF and returns its text per page, plus the document for rendering pages later. */
@@ -13,7 +15,8 @@ export async function readPdfPages(base64) {
   for (let i = 1; i <= doc.numPages; i += 1) {
     const page = await doc.getPage(i);
     const content = await page.getTextContent();
-    texts.push(content.items.map((item) => item.str).join(" "));
+    // Lines and table columns of the page, as they are laid out (not one long run of words).
+    texts.push(itemsToLines(content.items));
   }
   return { numPages: doc.numPages, texts, doc };
 }
