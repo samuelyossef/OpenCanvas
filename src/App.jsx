@@ -2532,10 +2532,6 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
               />
             </div>
 
-            {canvasChatOpen && (
-              <div onClick={() => setCanvasChatOpen(false)} className="fixed inset-0 z-30" />
-            )}
-
             <div
               style={
                 canvasWidgetPos

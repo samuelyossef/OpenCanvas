@@ -127,7 +127,7 @@ export default function CanvasWorkbookView({
         >
           {t("workbook.exportXlsx")}
         </button>
-        {hasPrevious && !readOnly && (
+        {hasPrevious && (
           <button
             type="button"
             onClick={handleUndo}
