@@ -107,7 +107,8 @@ test("applyWorkbookEdit writes the new column by address and keeps the other cel
   assert.equal(cells.A3.v, "Açúcar");
   assert.equal(cells.B3.v, 2);
   assert.equal(cells.C3.v, 5);
-  assert.match(strOf(next), /<c r="D3"><f>B3\*C3<\/f><\/c>/);
+  // The formula keeps its text and stores its result, so viewers show 10 without recalculating.
+  assert.match(strOf(next), /<c r="D3"><f>B3\*C3<\/f><v>10<\/v><\/c>/);
   assert.equal(cells.D1.v, "Total");
   assert.equal(cellsOf(next, "Resumo").A1.v, "Mês");
 });
