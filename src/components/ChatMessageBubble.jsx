@@ -6,6 +6,7 @@ import { Bot, ChevronDown, Copy, Download, Edit3, Eye, Loader2, PenLine, RotateC
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
 import { ToolCallsSection } from "./ToolCallsSection";
+import { isToolUseStep } from "../lib/requestMode.js";
 import { cn } from "../lib/utils";
 import { DataChartBlockView, DataTableBlockView } from "./DataElements.jsx";
 import { splitChatContent } from "../lib/dataParsers.js";
@@ -138,7 +139,9 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   const [showThoughts, setShowThoughts] = useState(false);
   const isSpeakingThis = speakingId === message.id;
   const isLoadingTtsThis = loadingTtsId === message.id;
-  const hasAgentTelemetry = Boolean(message.thoughts || message.agentTrace?.length > 0);
+  // Only real tool or agent use is listed here; model routing and the Decisions analysis are hidden.
+  const toolUseTrace = (message.agentTrace || []).filter(isToolUseStep);
+  const hasAgentTelemetry = Boolean(message.thoughts || toolUseTrace.length > 0);
   const richSegments = useMemo(() => {
     if (isUser || message.generatedImageUrl) return null;
     const segments = splitChatContent(message.text || "");
@@ -292,7 +295,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 <Bot className="size-3.5 text-neutral-700" />
                 <span>
                   Raciocínio e etapas do agente
-                  {message.agentTrace?.length ? ` (${message.agentTrace.length})` : ""}
+                  {toolUseTrace.length ? ` (${toolUseTrace.length})` : ""}
                 </span>
               </span>
               <ChevronDown
@@ -305,12 +308,12 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
 
             {showThoughts && (
               <div className="space-y-2.5 border-t border-neutral-200/70 px-3.5 py-3 text-xs text-neutral-600">
-                {message.agentTrace?.length > 0 && (
+                {toolUseTrace.length > 0 && (
                   <ToolCallsSection
-                    toolCalls={message.agentTrace.map((step, sIdx) => ({
+                    toolCalls={toolUseTrace.map((step, sIdx) => ({
                       tool_call_id: `trace-${sIdx}`,
                       tool_name: step.type || "step",
-                      tool_category: step.type === "decision" ? "decisions" : "agent",
+                      tool_category: "agent",
                       message: step.title,
                       output: step.detail,
                       status: "done",

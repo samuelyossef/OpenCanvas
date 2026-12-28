@@ -43,3 +43,13 @@ export function buildThinkingConfig({ enabled = false, thinkingLevel = "LOW" } =
   if (!enabled) return { thinkingLevel: "MINIMAL", includeThoughts: false };
   return { thinkingLevel, includeThoughts: true };
 }
+
+/**
+ * A step that shows a tool or agent actually used: an agent skill, or a call to a connected app (Composio).
+ * Model routing, the reasoning text and the Decisions analysis are not tool use.
+ */
+export function isToolUseStep(step = {}) {
+  if (step?.type === "skill") return true;
+  const text = String(step?.title ?? step?.label ?? "");
+  return text.startsWith("Apps conectados (Composio):");
+}

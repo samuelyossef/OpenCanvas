@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThinkingConfig, isBasicRequest, needsTask } from "./requestMode.js";
+import { buildThinkingConfig, isBasicRequest, isToolUseStep, needsTask } from "./requestMode.js";
 
 test("greetings and short factual questions are basic", () => {
   assert.equal(isBasicRequest({ prompt: "Oi, tudo bem?" }), true);
@@ -45,4 +45,12 @@ test("thinking keeps the chosen level and returns thoughts only for a task", () 
     thinkingLevel: "HIGH",
     includeThoughts: true,
   });
+});
+
+test("only agent skills and connected app calls count as tool use", () => {
+  assert.equal(isToolUseStep({ type: "skill", label: "Skill carregada" }), true);
+  assert.equal(isToolUseStep({ type: "route", title: "Apps conectados (Composio): GMAIL_FETCH" }), true);
+  assert.equal(isToolUseStep({ type: "route", label: "Modelo selecionado: OpenRouter · x" }), false);
+  assert.equal(isToolUseStep({ type: "thought", label: "Raciocínio do agente atualizado" }), false);
+  assert.equal(isToolUseStep({ type: "decision", title: "Decisions API" }), false);
 });
