@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_CANVAS_DOCUMENT_CHARS,
   buildPagedDocument,
   combineExtractedDocuments,
+  limitDocumentText,
   documentTitleFromName,
   isCanvasDocumentFile,
 } from "./canvasDocumentText.js";
@@ -46,4 +48,14 @@ test("one file keeps its own title and content", () => {
   const combined = combineExtractedDocuments([{ title: "a", content: "A" }]);
   assert.equal(combined.title, "a");
   assert.equal(combined.content, "A");
+});
+
+test("a document longer than the Canvas limit is cut and says so", () => {
+  const long = "a".repeat(MAX_CANVAS_DOCUMENT_CHARS + 10);
+  const cut = limitDocumentText(long);
+  assert.ok(cut.startsWith("a".repeat(MAX_CANVAS_DOCUMENT_CHARS)));
+  assert.match(cut, /Texto cortado/);
+  assert.equal(limitDocumentText("curto"), "curto");
+  const pagesDoc = buildPagedDocument([{ number: 1, text: long }]);
+  assert.match(pagesDoc, /Texto cortado/);
 });

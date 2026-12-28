@@ -3,7 +3,7 @@
 import { extractFileText } from "../lib/fileExtraction.js";
 import { getExtension } from "../lib/fileFormats.js";
 import { fileToBase64 } from "../lib/utils.js";
-import { buildPagedDocument, documentTitleFromName } from "../lib/canvasDocumentText.js";
+import { buildPagedDocument, documentTitleFromName, limitDocumentText } from "../lib/canvasDocumentText.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
 import { buildDocumentIndex, documentFindings, documentSetKey } from "../lib/ragDocuments.js";
@@ -20,7 +20,7 @@ export async function extractDocumentForCanvas(file) {
   const title = documentTitleFromName(file.name);
   if (getExtension(file.name) === "pdf") return extractPdf(file, title);
   const { text } = await extractFileText(file);
-  return { title, content: text, ocrSources: [], ocrPages: [], pageCount: null, pages: [{ number: 1, text }] };
+  return { title, content: limitDocumentText(text), ocrSources: [], ocrPages: [], pageCount: null, pages: [{ number: 1, text }] };
 }
 
 async function extractPdf(file, title) {

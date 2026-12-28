@@ -4,6 +4,18 @@ import { getExtension } from "./fileFormats.js";
 
 const CANVAS_DOCUMENT_EXTENSIONS = ["pdf", "docx", "doc", "pptx"];
 
+/**
+ * Largest text the Canvas keeps. The chat is saved in localStorage, which has a small quota, so a
+ * longer extraction would be dropped silently after a reload. The full text still goes to the search index.
+ */
+export const MAX_CANVAS_DOCUMENT_CHARS = 150000;
+
+/** Cuts the text at the limit and says so, so the person knows part of the file is not in the Canvas. */
+export function limitDocumentText(text = "") {
+  if (text.length <= MAX_CANVAS_DOCUMENT_CHARS) return text;
+  return `${text.slice(0, MAX_CANVAS_DOCUMENT_CHARS)}\n\n[Texto cortado: o documento passa do limite de ${MAX_CANVAS_DOCUMENT_CHARS} caracteres do Canvas. O restante fica de fora do Canvas.]`;
+}
+
 /** True for the files whose text goes straight to the Canvas. Spreadsheets are handled as workbooks. */
 export function isCanvasDocumentFile(file) {
   return CANVAS_DOCUMENT_EXTENSIONS.includes(getExtension(file?.name));
@@ -16,12 +28,14 @@ export function documentTitleFromName(name = "") {
 
 /** pages: [{ number, text }]. Each page is a section, so the pagination of the file stays visible. */
 export function buildPagedDocument(pages = []) {
-  return pages
-    .map(({ number, text }) => {
-      const body = String(text ?? "").trim() || "(sem texto nesta página)";
-      return `## Página ${number}\n\n${body}`;
-    })
-    .join("\n\n");
+  return limitDocumentText(
+    pages
+      .map(({ number, text }) => {
+        const body = String(text ?? "").trim() || "(sem texto nesta página)";
+        return `## Página ${number}\n\n${body}`;
+      })
+      .join("\n\n")
+  );
 }
 
 /**
@@ -32,9 +46,9 @@ export function combineExtractedDocuments(extractions = []) {
   const single = extractions.length === 1;
   return {
     title: single ? extractions[0].title : extractions.map((e) => e.title).join(" + "),
-    content: single
-      ? extractions[0].content
-      : extractions.map((e) => `# ${e.title}\n\n${e.content}`).join("\n\n"),
+    content: limitDocumentText(
+      single ? extractions[0].content : extractions.map((e) => `# ${e.title}\n\n${e.content}`).join("\n\n")
+    ),
     ocrSources: extractions.flatMap((e) => e.ocrSources || []),
     ocrPages: extractions.flatMap((e) => e.ocrPages || []),
     names: extractions.map((e) => e.title).join(", "),
