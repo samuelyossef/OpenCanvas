@@ -3,7 +3,7 @@ import { t } from "./i18n";
 import { useLanguage } from "./i18n/useLanguage.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Archive, ArchiveRestore, Copy, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, GitCompare, Bell, CheckCheck } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, GitCompare, Bell, CheckCheck, Bot } from "lucide-react";
 
 import { AIComposer } from "./components/AIComposer";
 import { CanvasDocumentView } from "./components/CanvasDocumentView";
@@ -11,6 +11,8 @@ import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
+import { AgentTasksPanel } from "./components/AgentTasksPanel";
+import { useAgentNotices } from "./components/useAgentNotices";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
@@ -322,6 +324,9 @@ export function App() {
     },
     [toast, notificationPrefs]
   );
+
+  const agentsOpen = settingsPageOpen && settingsSection === "background-agents";
+  useAgentNotices(addNotification, agentsOpen);
 
   const toggleNotificationPref = useCallback((group, id) => {
     setNotificationPrefs((prev) => ({ ...prev, [group]: { ...prev[group], [id]: !prev[group][id] } }));
@@ -1640,13 +1645,34 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
               type="button"
               onClick={() => {
                 soundEngine.play("tap");
+                setSettingsSection("background-agents");
+                setSettingsPageOpen(!agentsOpen);
+              }}
+              title={t("agents.title")}
+              aria-label={t("agents.title")}
+              aria-pressed={agentsOpen}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                agentsOpen
+                  ? "bg-neutral-900 text-white"
+                  : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+              )}
+            >
+              <Bot className="size-3.5" />
+              <span className="hidden sm:inline">{t("agents.title")}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.play("tap");
                 setSettingsSection("agents-skills");
-                setSettingsPageOpen((v) => !v);
+                setSettingsPageOpen((v) => agentsOpen || !v);
               }}
               title={t("app.settingsTooltip")}
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-                settingsPageOpen
+                settingsPageOpen && !agentsOpen
                   ? "bg-neutral-900 text-white"
                   : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
               )}
@@ -1929,7 +1955,8 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
         </header>
 
         {/* PÁGINA DE CONFIGURAÇÕES */}
-        {settingsPageOpen && (
+        {agentsOpen && <AgentTasksPanel agentsMd={agentsMd} />}
+        {settingsPageOpen && !agentsOpen && (
           <SettingsView
             settingsSection={settingsSection}
             onChangeSection={setSettingsSection}
