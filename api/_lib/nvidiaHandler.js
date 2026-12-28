@@ -119,18 +119,25 @@ export async function handleNvidia(
       body: route.method === "POST" ? payload : undefined,
       signal: controller.signal,
     });
-    clearTimeout(limit);
     report("upstream-headers", upstream.status);
     const contentType = upstream.headers.get("content-type") || "application/json";
 
     if (streamed && upstream.ok && upstream.body) {
+      // The headers limit ends here: from now on the idle guard watches the body.
+      clearTimeout(limit);
       const stream = idleGuard(upstream.body, idleTimeoutMs, {
         onIdle: () => report("failed:idle", upstream.status),
       });
       return { status: upstream.status, contentType: "text/event-stream", stream };
     }
 
-    const text = await upstream.text();
+    // A listing keeps its total limit while the body is read, so a stalled body is cut too.
+    // The race also cuts a body that ignores the signal; a real body read stops on its own.
+    const aborted = new Promise((_, reject) => {
+      controller.signal.addEventListener("abort", () => reject(Object.assign(new Error("limit"), { name: "TimeoutError" })), { once: true });
+    });
+    const text = await Promise.race([upstream.text(), aborted]);
+    clearTimeout(limit);
     report("upstream-body", upstream.status);
     return { status: upstream.status, contentType, text };
   } catch (error) {

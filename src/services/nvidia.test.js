@@ -175,3 +175,15 @@ test("thinking mode is sent only when asked for", () => {
   assert.deepEqual(on.chat_template_kwargs, { thinking_mode: "disabled" });
   assert.equal(toNvidiaBody(geminiPayload, "m").chat_template_kwargs, undefined);
 });
+
+test("an already cancelled signal sends nothing to the proxy", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response("{}", { status: 200 });
+  };
+  await assert.rejects(nvidiaGenerate(geminiPayload, "nvidia/m", controller.signal), { name: "AbortError" });
+  assert.equal(called, false);
+});

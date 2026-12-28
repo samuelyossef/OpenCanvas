@@ -233,3 +233,16 @@ test("a streamed call whose headers never arrive is answered 504 at the headers 
   assert.equal(out.status, 504);
   assert.equal(logs.at(-1).stage.startsWith("failed:"), true);
 });
+
+test("a listing whose body stalls is cut at the listing limit", async () => {
+  const stalled = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("{\"data\":")); } });
+  const out = await handleNvidia(
+    { method: "GET", headers: { "x-nvidia-api-key": "k" }, query: { path: "models" } },
+    {
+      listTimeoutMs: 30,
+      log: () => {},
+      fetchImpl: async () => new Response(stalled, { status: 200, headers: { "content-type": "application/json" } }),
+    },
+  );
+  assert.equal(out.status, 504);
+});

@@ -112,6 +112,8 @@ export async function nvidiaGenerate(payload, model, signal, { idleMs = CLIENT_I
   const body = { ...toNvidiaBody(prepared, model, { thinkingMode }), stream: true };
 
   const controller = new AbortController();
+  // A signal that is already aborted does not fire its listener again, so it is checked here.
+  if (signal?.aborted) controller.abort();
   let idle = false;
   let timer;
   let reader = null;
@@ -129,6 +131,7 @@ export async function nvidiaGenerate(payload, model, signal, { idleMs = CLIENT_I
   arm();
 
   try {
+    if (controller.signal.aborted) throw new Error("cancelled before sending");
     const res = await fetch(`${NVIDIA_PROXY_PATH}?path=chat/completions`, {
       method: "POST",
       headers: nvidiaHeaders(getNvidiaApiKey()),
