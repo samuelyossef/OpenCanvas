@@ -50,6 +50,7 @@ import {
   workbookTitleFromName,
 } from "./lib/canvasWorkbook";
 import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./lib/workbookStore";
+import { PREVIOUS_SUFFIX, applyWorkbookEdit, parseWorkbookReply, workbookSystemPrompt, workbookToEditableJson } from "./lib/workbookEdit";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { appChatTools, runConfirmedAppAction } from "./services/composioApps";
@@ -914,8 +915,9 @@ export function App() {
         soundEngine.play("receive");
       };
       try {
-        // Spreadsheet attached: shows the summary and waits for the choice. Only on a new send, not on a retry.
-        if (!userMsgId) {
+        // Spreadsheet attached with no text: shows the summary and waits for the choice. With a question,
+        // the model gets the extracted sheets instead. Only on a new send, not on a retry.
+        if (!userMsgId && !promptText.trim()) {
           const workbookFile = files.find(isWorkbookFile);
           if (workbookFile) {
             await offerWorkbookChoice(workbookFile, targetChatId);
@@ -1374,6 +1376,56 @@ export function App() {
                 text: t("app.imageUpdatedCanvas"),
                 timestamp: Date.now(),
               },
+            ],
+          }));
+          soundEngine.play("receive");
+          return;
+        }
+
+        // Planilha aberta no Canvas: o pedido altera essa mesma planilha, sem trocar a grade por texto.
+        if (currentCanvas.mode === "workbook" && currentCanvas.workbookId) {
+          const stored = await getWorkbookBytes(currentCanvas.workbookId);
+          if (!stored) throw new Error(t("workbook.originalGone"));
+          const editable = workbookToEditableJson(stored);
+          const tooLarge = new Set(editable.sheets.filter((s) => s.truncated).map((s) => s.name));
+          const sheetsJson = JSON.stringify(editable.sheets.map(({ name, rows, truncated }) => ({ nome: name, linhas: rows, truncada: truncated })));
+          const result = await callGeminiTextAPI({
+            prompt: `Pedido do usuário: ${promptText}\n\nPlanilha atual (JSON):\n${sheetsJson}`,
+            history: baseCanvasMessages,
+            files,
+            modelChoice: options.model || getDefaultChatModel(),
+            search: false,
+            research: false,
+            isIncrementalEdit: true,
+            agentsMd: curAgentsMd,
+            enabledSkills: curSkills,
+            systemInstruction: workbookSystemPrompt(),
+            signal: controller.signal,
+          });
+          const reply = parseWorkbookReply(result.text);
+          let chatText = reply.chat || t("app.canvasNoChange");
+          let nextState = null;
+          if (reply.edit) {
+            const { bytes: next, applied, skipped } = applyWorkbookEdit(stored, reply.edit, tooLarge);
+            if (applied.length) {
+              // The previous version is kept so "undo" can bring it back.
+              await saveWorkbookBytes(currentCanvas.workbookId + PREVIOUS_SUFFIX, stored);
+              await saveWorkbookBytes(currentCanvas.workbookId, next);
+              nextState = {
+                // The edited file is always .xlsx, so its text is read as a workbook.
+                content: contentFromWorkbookBytes(next, "planilha.xlsx"),
+                workbookRevision: (currentCanvas.workbookRevision || 0) + 1,
+                workbookHasPrevious: true,
+              };
+            }
+            if (skipped.length) chatText = `${chatText}\n\n${t("workbook.tooLargeToEdit", { names: skipped.join(", ") })}`;
+          }
+          updateChatById(targetChatId, (prev) => ({
+            ...prev,
+            ...(nextState ? { canvasData: { ...(prev.canvasData || {}), ...nextState } } : {}),
+            canvasMessages: [
+              ...(prev.canvasMessages || []),
+              { id: `cmsg-a-${Date.now()}`, role: "assistant", text: chatText, timestamp: Date.now() },
             ],
           }));
           soundEngine.play("receive");
