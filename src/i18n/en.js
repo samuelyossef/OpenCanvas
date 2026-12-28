@@ -56,6 +56,7 @@ export default {
   "app.canvasNoChange": "The model returned no document, so the Canvas was not changed.",
   "app.canvasTurnFailed": "The document was not changed: {message}",
   "canvas.pdfPagesTitle": "Original pages",
+  "canvas.pdfPagesMissing": "The original PDF is not stored in this browser. Attach the file again to see its pages.",
   "canvas.pdfPagesUnavailable": "The original pages are not available here.",
   "canvas.prevPage": "Previous",
   "canvas.nextPage": "Next",

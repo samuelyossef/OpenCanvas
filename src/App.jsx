@@ -12,7 +12,7 @@ import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
-import { extractDocumentForCanvas, findDocumentPassages, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles } from "./services/canvasExtraction.js";
+import { extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles } from "./services/canvasExtraction.js";
 import { DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
@@ -73,6 +73,11 @@ import { getFunctionPrefs } from "./config/openrouterPrefs";
 // ============================================================================
 // 7. COMPONENTE RAIZ DA APLICAÇÃO (App)
 // ============================================================================
+
+/** Keys of the stored documents a chat refers to (its Canvas and its attached files). */
+function chatDocumentKeys(chat) {
+  return [chat?.canvasData?.documentKey, ...(chat?.messages || []).map((m) => m.documentKey)].filter(Boolean);
+}
 
 export function App() {
   useLanguage();
@@ -500,6 +505,11 @@ export function App() {
       if (idx === -1) return;
       const backupChat = chats[idx];
       const remaining = chats.filter((c) => c.id !== chatId);
+      // The stored PDFs and Canvas text of this chat go with it, unless another chat still uses them.
+      const stillUsed = new Set(remaining.flatMap(chatDocumentKeys));
+      for (const key of new Set(chatDocumentKeys(backupChat))) {
+        if (!stillUsed.has(key)) forgetAttachedDocument(key).catch(() => {});
+      }
 
       if (remaining.length === 0) {
         const fresh = createEmptyChat(`chat-${Date.now()}`, "Nova conversa");
@@ -577,6 +587,7 @@ export function App() {
               title: stored.title,
               content: stored.content,
               documentKey: message.documentKey,
+              pdfPages: Boolean(message.pdfPages),
               mode: "text",
               isResearchArtifact: false,
               sources: [],
@@ -1238,6 +1249,7 @@ export function App() {
           ],
           isDocument: docWorthy || Boolean(attachedDoc),
           documentKey: attachedDoc?.documentKey || null,
+          pdfPages: Boolean(attachedDoc?.pdfPages),
           isResearchArtifact: Boolean(options.research),
           // Keeps the plan and question so the research card can show progress and resume unfinished subquestions.
           researchPlan,
@@ -1446,6 +1458,7 @@ export function App() {
             title: extractedDoc.title,
             content: extractedDoc.content,
             documentKey: rememberAttachedFiles(canvasDocFiles),
+            pdfPages: hasPdfFiles(canvasDocFiles),
             mode: "text",
             workbookId: null,
             workbookName: null,

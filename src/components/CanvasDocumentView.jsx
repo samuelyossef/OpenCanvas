@@ -1,15 +1,20 @@
 import { t } from "../i18n";
 
-import React, { lazy, memo, Suspense } from "react";
+import React, { lazy, memo, Suspense, useState } from "react";
 
 import "./ui";
 import { SourcesList } from "./SourcesList";
-import { getAttachedPdfFiles } from "../services/canvasExtraction.js";
 
 import CanvasRichDocument from "./CanvasRichDocument";
 const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
 const CanvasWorkbookView = lazy(() => import("./CanvasWorkbookView"));
 const CanvasPdfPages = lazy(() => import("./CanvasPdfPages"));
+
+// "página 4" in a source label: the page the source cites.
+function pageFromLabel(label) {
+  const match = String(label || "").match(/p[áa]gina\s+(\d+)/i);
+  return match ? Number(match[1]) : null;
+}
 
 export const CanvasDocumentView = memo(function CanvasDocumentView({
   canvasChatId,
@@ -20,6 +25,9 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
   spreadsheetEditable,
   onUpdateCanvasData,
 }) {
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfPage, setPdfPage] = useState(1);
+
   if (canvasData?.mode === "image" && canvasData?.imageUrl) {
     return (
       <div className="mx-auto flex max-w-4xl flex-col items-center">
@@ -112,13 +120,23 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
             </h1>
           )}
 
-          {getAttachedPdfFiles(canvasData?.documentKey)[0] && (
-            <details className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-3">
+          {canvasData?.pdfPages && canvasData?.documentKey && (
+            <details
+              open={pdfOpen}
+              onToggle={(e) => setPdfOpen(e.currentTarget.open)}
+              className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-3"
+            >
               <summary className="cursor-pointer text-xs font-medium text-neutral-600">{t("canvas.pdfPagesTitle")}</summary>
               <div className="mt-3">
-                <Suspense fallback={null}>
-                  <CanvasPdfPages file={getAttachedPdfFiles(canvasData.documentKey)[0]} />
-                </Suspense>
+                {pdfOpen && (
+                  <Suspense fallback={null}>
+                    <CanvasPdfPages
+                      documentKey={canvasData.documentKey}
+                      page={pdfPage}
+                      onPageChange={setPdfPage}
+                    />
+                  </Suspense>
+                )}
               </div>
             </details>
           )}
@@ -146,14 +164,31 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
             <div className="border-t border-neutral-100 pt-4">
               <p className="mb-1.5 text-[11px] font-medium text-neutral-500">{t("ocr.sourcesTitle")}</p>
               <ol className="space-y-1 text-[12px] leading-snug text-neutral-600">
-                {canvasData.ocrSources.map((src, i) => (
-                  <li key={`${src.label}-${i}`}>
-                    <span className="text-neutral-400">[{i + 1}]</span> {src.label}
-                    {src.confidence != null && (
-                      <span className="text-neutral-400"> · confiança {Math.round(src.confidence * 100)}%</span>
-                    )}
-                  </li>
-                ))}
+                {canvasData.ocrSources.map((src, i) => {
+                  const page = pageFromLabel(src.label);
+                  return (
+                    <li key={`${src.label}-${i}`}>
+                      <span className="text-neutral-400">[{i + 1}]</span>{" "}
+                      {page && canvasData.pdfPages ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPdfPage(page);
+                            setPdfOpen(true);
+                          }}
+                          className="cursor-pointer text-left underline decoration-neutral-300 underline-offset-2 hover:text-neutral-900"
+                        >
+                          {src.label}
+                        </button>
+                      ) : (
+                        src.label
+                      )}
+                      {src.confidence != null && (
+                        <span className="text-neutral-400"> · confiança {Math.round(src.confidence * 100)}%</span>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             </div>
           )}

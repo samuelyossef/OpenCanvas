@@ -56,6 +56,7 @@ export default {
   "app.canvasNoChange": "El modelo no devolvió el documento, así que el Canvas no cambió.",
   "app.canvasTurnFailed": "El documento no cambió: {message}",
   "canvas.pdfPagesTitle": "Páginas originales",
+  "canvas.pdfPagesMissing": "El PDF original no está guardado en este navegador. Adjunta el archivo de nuevo para ver sus páginas.",
   "canvas.pdfPagesUnavailable": "Las páginas originales no están disponibles aquí.",
   "canvas.prevPage": "Anterior",
   "canvas.nextPage": "Siguiente",
