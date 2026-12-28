@@ -23,3 +23,18 @@ test("subpergunta sem relação com o documento não gera achado", async () => {
   assert.deepEqual(documentFindings(await buildDocumentIndex(pages), "receita de bolo"), []);
   assert.deepEqual(documentFindings(null, "multa"), []);
 });
+
+test("pinpointLine points to the line that matches the question, with its page line number", async () => {
+  const pages = [
+    {
+      source: { fileName: "relatorio.pdf", page: 2 },
+      origin: "text",
+      lines: [{ text: "Região | Unidades | Receita" }, { text: "Sul | 540 | 6.750" }, { text: "Total | 1.200 | 15.000" }],
+    },
+  ];
+  const { chunks } = await buildDocumentIndex(pages);
+  const { pinpointLine } = await import("./ragDocuments.js");
+  const { number, excerpt } = pinpointLine(chunks[0], "quantas unidades o Sul vendeu?");
+  assert.equal(number, 2);
+  assert.match(excerpt, /Sul \| 540/);
+});

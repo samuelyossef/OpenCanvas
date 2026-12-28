@@ -35,6 +35,29 @@ export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PE
   });
 }
 
+/**
+ * The line of a chunk that best matches the question, with its neighbours as the excerpt.
+ * Returns { number, excerpt } where number is the line number in the page (1-based).
+ */
+export function pinpointLine(chunk, question = "") {
+  const lines = String(chunk?.text ?? "").split("\n");
+  const words = [...new Set(String(question).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])];
+  let best = 0;
+  let bestScore = -1;
+  lines.forEach((line, i) => {
+    const lower = line.toLowerCase();
+    // Words matched first; on a tie, a line with numbers (a value or a table row) beats a header.
+    const score = words.filter((w) => lower.includes(w)).length * 2 + (/\d/.test(line) ? 1 : 0);
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  });
+  const known = Array.isArray(chunk?.lineNumbers) ? chunk.lineNumbers[best] : undefined;
+  const number = Number.isFinite(known) ? known : (chunk?.lineStart ?? 1) + best;
+  return { number, excerpt: lines.slice(Math.max(0, best - 1), best + 2).join("\n") };
+}
+
 /** Bump when the chunk format changes, so old cached chunks are ignored. */
 export const RAG_CACHE_VERSION = 1;
 

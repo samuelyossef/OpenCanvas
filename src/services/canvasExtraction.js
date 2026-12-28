@@ -6,7 +6,7 @@ import { fileToBase64 } from "../lib/utils.js";
 import { buildPagedDocument, documentTitleFromName, limitDocumentText } from "../lib/canvasDocumentText.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
-import { buildDocumentIndex, documentFindings, documentSetKey } from "../lib/ragDocuments.js";
+import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, documentSetKey, pinpointLine } from "../lib/ragDocuments.js";
 import { loadChunks, loadDocumentIndexByKey, saveChunks } from "./ragIndexStore.js";
 
 /** How many passages of an attached document a follow-up question gets. */
@@ -88,9 +88,18 @@ export async function loadAttachedCanvasDocument(documentKey) {
   }
 }
 
-/** Passages of an earlier attached document that match a follow-up question, for the prompt. "" when none. */
+/**
+ * Passages of an earlier attached document that match a follow-up question, for the prompt.
+ * Each one names the page and the line that matches best. "" when none.
+ */
 export async function findDocumentPassages(documentKey, question) {
   const index = await loadDocumentIndexByKey(documentKey);
-  const found = documentFindings(index, question, FOLLOW_UP_PASSAGES);
-  return found.map((f) => `[${f.label}]\n${f.text}`).join("\n\n");
+  const passages = documentFindings(index, question, FOLLOW_UP_PASSAGES).map((found) => {
+    const chunk = index.chunks.find((c) => `${DOC_KEY_PREFIX}${c.id}` === found.key);
+    if (!chunk) return null;
+    const { number, excerpt } = pinpointLine(chunk, question);
+    const where = chunk.page ? `página ${chunk.page}, linha ${number}` : `linha ${number}`;
+    return `["${chunk.fileName}", ${where}]\n${excerpt}`;
+  });
+  return passages.filter(Boolean).join("\n\n");
 }
