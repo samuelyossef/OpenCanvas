@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
+import { readdirSync, readFileSync } from "node:fs";
 
 // Serves the Vercel functions under `npm run dev`, so the proxies work locally.
 function vercelApiDev(route, file) {
@@ -53,10 +54,34 @@ function vercelApiDev(route, file) {
   };
 }
 
+// pdf.js loads its image decoders (JBIG2/CCITT scans, JPEG 2000) at run time, by file name.
+// Without them those pages render blank, so they are served in dev and copied into the build.
+function pdfjsWasm() {
+  const dir = fileURLToPath(new URL("./node_modules/pdfjs-dist/wasm/", import.meta.url));
+  const files = readdirSync(dir);
+  return {
+    name: "pdfjs-wasm",
+    configureServer(server) {
+      server.middlewares.use("/pdfjs/wasm", (req, res, next) => {
+        const name = files.find((file) => `/${file}` === (req.url || "").split("?")[0]);
+        if (!name) return next();
+        res.setHeader("Content-Type", name.endsWith(".wasm") ? "application/wasm" : "text/javascript");
+        res.end(readFileSync(dir + name));
+      });
+    },
+    generateBundle() {
+      for (const name of files) {
+        this.emitFile({ type: "asset", fileName: `pdfjs/wasm/${name}`, source: readFileSync(dir + name) });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    pdfjsWasm(),
     vercelApiDev("/api/composio", "/api/composio.js"),
   ],
   // The agent API lives in the local server (`node server/index.js`).
