@@ -1422,8 +1422,8 @@ export function App() {
 
   const executeCanvasTurn = useCallback(
     async ({ promptText, files = [], options = {}, baseCanvasMessages = [], targetChatId, userMsgId = null }) => {
-      // The reply language follows the person: this message, else the chat's last message (a file alone has no text).
-      const replyLang = languageForReply(promptText, latestChatRef.current?.messages || []) || undefined;
+      // The reply language follows the person: this message, else the last message of the person in this Canvas chat.
+      const replyLang = languageForReply(promptText, latestChatRef.current?.canvasMessages || []) || undefined;
       soundEngine.play("send");
       canvasAbortControllerRef.current?.abort();
       const controller = new AbortController();
