@@ -55,6 +55,7 @@ export default {
   "app.docUpdatedCanvas": "Document updated in the Canvas.",
   "app.canvasNoChange": "The model returned no document, so the Canvas was not changed.",
   "app.canvasTurnFailed": "The document was not changed: {message}",
+  "app.documentReadFailed": "Could not read {name}: {message}",
   "app.canvasFileExtracted": "The content of {name} is in the Canvas, page by page. Read it there.",
   "app.welcomeTitle": "Blank simplicity.",
   "app.welcomeBody": "A blank space for your ideas, texts or projects. Write something or ask the assistant to start.",

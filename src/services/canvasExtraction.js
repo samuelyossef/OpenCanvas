@@ -5,6 +5,12 @@ import { getExtension } from "../lib/fileFormats.js";
 import { fileToBase64 } from "../lib/utils.js";
 import { buildPagedDocument, documentTitleFromName } from "../lib/canvasDocumentText.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
+import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
+import { buildDocumentIndex, documentFindings, documentSetKey } from "../lib/ragDocuments.js";
+import { loadChunks, loadDocumentIndexByKey, saveChunks } from "./ragIndexStore.js";
+
+/** How many passages of an attached document a follow-up question gets. */
+const FOLLOW_UP_PASSAGES = 4;
 
 /**
  * @returns {Promise<{ title, content, ocrSources, ocrPages, pageCount }>}
@@ -14,7 +20,7 @@ export async function extractDocumentForCanvas(file) {
   const title = documentTitleFromName(file.name);
   if (getExtension(file.name) === "pdf") return extractPdf(file, title);
   const { text } = await extractFileText(file);
-  return { title, content: text, ocrSources: [], ocrPages: [], pageCount: null };
+  return { title, content: text, ocrSources: [], ocrPages: [], pageCount: null, pages: [{ number: 1, text }] };
 }
 
 async function extractPdf(file, title) {
@@ -38,5 +44,53 @@ async function extractPdf(file, title) {
     ocrSources: ocr && !ocr.error ? ocr.sources ?? [] : [],
     ocrPages: ocrResults.map((p) => p.source),
     pageCount: numPages,
+    pages,
   };
+}
+
+const canvasKey = (documentKey) => `${documentKey}#canvas`;
+
+/**
+ * Documents attached in the normal chat: the text (text layer and OCR) is indexed for follow-up
+ * questions, and the paged Canvas version is kept for the "open in Canvas" button.
+ * Stored in this browser under the document set key, so a later message finds them.
+ * @returns {Promise<{ documentKey: string, combined: object }>}
+ */
+export async function prepareAttachedDocument(files) {
+  const extractions = [];
+  for (const file of files) extractions.push({ file, ...(await extractDocumentForCanvas(file)) });
+  const combined = combineExtractedDocuments(extractions);
+  const documentKey = documentSetKey(files);
+  const pages = extractions.flatMap(({ file, pages: filePages }) =>
+    filePages.map((p) => ({
+      source: { fileName: file.name, page: p.number },
+      origin: "text",
+      lines: p.text.split("\n").map((text) => ({ text })),
+    }))
+  );
+  const built = await buildDocumentIndex(pages);
+  try {
+    if (built) await saveChunks(documentKey, built.chunks);
+    await saveChunks(canvasKey(documentKey), { title: combined.title, content: combined.content, ocrSources: combined.ocrSources, ocrPages: combined.ocrPages });
+  } catch {
+    // Not stored: the answer still uses the files of this send.
+  }
+  return { documentKey, combined };
+}
+
+/** The paged Canvas version stored by prepareAttachedDocument. Null when there is none. */
+export async function loadAttachedCanvasDocument(documentKey) {
+  if (!documentKey) return null;
+  try {
+    return (await loadChunks(canvasKey(documentKey))) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Passages of an earlier attached document that match a follow-up question, for the prompt. "" when none. */
+export async function findDocumentPassages(documentKey, question) {
+  const index = await loadDocumentIndexByKey(documentKey);
+  const found = documentFindings(index, question, FOLLOW_UP_PASSAGES);
+  return found.map((f) => `[${f.label}]\n${f.text}`).join("\n\n");
 }

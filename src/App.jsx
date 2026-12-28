@@ -12,7 +12,7 @@ import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
-import { extractDocumentForCanvas } from "./services/canvasExtraction.js";
+import { extractDocumentForCanvas, findDocumentPassages, loadAttachedCanvasDocument, prepareAttachedDocument } from "./services/canvasExtraction.js";
 import { combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
@@ -555,10 +555,31 @@ export function App() {
   );
 
   const handleOpenMessageInCanvas = useCallback(
-    (message) => {
+    async (message) => {
       soundEngine.play("canvas");
       const currentChat = latestChatRef.current;
       setSettingsPageOpen(false);
+
+      // Document attached in this chat: the paged text (with tables and OCR sources), not the summary.
+      if (message.documentKey) {
+        const stored = await loadAttachedCanvasDocument(message.documentKey);
+        if (stored) {
+          updateChatById(currentChat.id, {
+            canvasData: {
+              title: stored.title,
+              content: stored.content,
+              mode: "text",
+              isResearchArtifact: false,
+              sources: [],
+              ocrSources: stored.ocrSources || [],
+              ocrPages: stored.ocrPages || [],
+            },
+          });
+          setCanvasTab("preview");
+          setCanvasOpen(true);
+          return;
+        }
+      }
 
       if (message.generatedImageUrl) {
         updateChatById(currentChat.id, {
@@ -926,6 +947,28 @@ export function App() {
             return;
           }
         }
+        // Documents attached in this chat (PDF, Word, PowerPoint): the text is indexed for follow-up questions
+        // and kept for the "open in Canvas" button. A read error is shown, and the send goes on with the files.
+        const attachedDocFiles = files.filter(isCanvasDocumentFile);
+        let attachedDoc = null;
+        if (attachedDocFiles.length) {
+          try {
+            attachedDoc = await prepareAttachedDocument(attachedDocFiles);
+          } catch (err) {
+            toastStore.add({
+              text: t("app.documentReadFailed", { name: attachedDocFiles.map((f) => f.name).join(", "), message: err.message }),
+              tone: "error",
+              duration: 7000,
+            });
+          }
+        }
+        // Follow-up question: the passages of the last attached document that match it go to the model.
+        const lastDocumentKey = attachedDoc?.documentKey || [...baseHistory].reverse().find((m) => m.documentKey)?.documentKey || null;
+        const documentPassages = !attachedDoc && lastDocumentKey ? await findDocumentPassages(lastDocumentKey, promptText).catch(() => "") : "";
+        const modelPrompt = documentPassages
+          ? `${promptText}\n\nTrechos do documento anexado antes (responda com base neles e cite a fonte entre colchetes):\n${documentPassages}`
+          : promptText;
+
         // The Decisions API only runs for tasks. Simple conversation skips this extra call.
         const decisionInsights = isDecisionsEnabled() && isTaskRequest(promptText, files)
           ? await callGeminiDecisionsAPI({
@@ -1091,7 +1134,7 @@ export function App() {
           if (memory.newSummary) updateChatById(targetChatId, { contextSummary: memory.newSummary });
 
           result = await callGeminiTextAPI({
-            prompt: promptText,
+            prompt: modelPrompt,
             history: memory.history,
             contextSummary: memory.summary,
             files,
@@ -1148,7 +1191,8 @@ export function App() {
               : []),
             ...(result.agentTrace || []),
           ],
-          isDocument: docWorthy,
+          isDocument: docWorthy || Boolean(attachedDoc),
+          documentKey: attachedDoc?.documentKey || null,
           isResearchArtifact: Boolean(options.research),
           // Keeps the plan and question so the research card can show progress and resume unfinished subquestions.
           researchPlan,
@@ -1157,7 +1201,7 @@ export function App() {
           researchQuestion: researchPlan ? promptText : "",
           // App action waiting for the person's confirmation (see AppActionCard).
           pendingAction: result.pendingAction || null,
-          canvasTitle: docWorthy ? extractDocumentTitle(promptText, result.text) : "",
+          canvasTitle: attachedDoc ? attachedDoc.combined.title : docWorthy ? extractDocumentTitle(promptText, result.text) : "",
           timestamp: Date.now(),
         };
 
