@@ -61,6 +61,17 @@ test("when no line matches, the whole chunk is the source", async () => {
   assert.equal(pinpointLine(chunks[0], "receita de bolo").kind, "passage");
 });
 
+test("pinpointLine cites the whole table when a table row matches", () => {
+  const chunk = {
+    text: "| Região | Unidades | Receita |\n| Sul | 540 | 6.750 |\n| Sudeste | 620 | 4.750 |",
+    lineStart: 1,
+    lineNumbers: [2, 3, 4],
+  };
+  const found = pinpointLine(chunk, "receita do sudeste");
+  assert.equal(found.kind, "table");
+  assert.match(found.excerpt, /Região[\s\S]*Sudeste/);
+});
+
 test("pinpointLine matches words without accents", () => {
   const chunk = { text: "Nota interna\nDecisão tomada em março: 40 unidades", lineStart: 1, lineNumbers: [4, 5] };
   const found = pinpointLine(chunk, "qual foi a decisao?");
