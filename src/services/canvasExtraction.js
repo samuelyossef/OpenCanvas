@@ -94,12 +94,13 @@ export async function loadAttachedCanvasDocument(documentKey) {
  */
 export async function findDocumentPassages(documentKey, question) {
   const index = await loadDocumentIndexByKey(documentKey);
-  const passages = documentFindings(index, question, FOLLOW_UP_PASSAGES).map((found) => {
-    const chunk = index.chunks.find((c) => `${DOC_KEY_PREFIX}${c.id}` === found.key);
+  const passages = documentFindings(index, question, FOLLOW_UP_PASSAGES).map((hit) => {
+    const chunk = index.chunks.find((c) => `${DOC_KEY_PREFIX}${c.id}` === hit.key);
     if (!chunk) return null;
-    const { number, excerpt } = pinpointLine(chunk, question);
-    const where = chunk.page ? `página ${chunk.page}, linha ${number}` : `linha ${number}`;
-    return `["${chunk.fileName}", ${where}]\n${excerpt}`;
+    const found = pinpointLine(chunk, question);
+    const page = chunk.page ? `página ${chunk.page}, ` : "";
+    const where = found.kind === "line" ? `${page}linha ${found.number}` : found.kind === "table" ? `${page}tabela` : `${page}trecho`;
+    return `["${chunk.fileName}", ${where}]\n${found.excerpt}`;
   });
   return passages.filter(Boolean).join("\n\n");
 }

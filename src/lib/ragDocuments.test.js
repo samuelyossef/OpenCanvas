@@ -34,7 +34,29 @@ test("pinpointLine points to the line that matches the question, with its page l
   ];
   const { chunks } = await buildDocumentIndex(pages);
   const { pinpointLine } = await import("./ragDocuments.js");
-  const { number, excerpt } = pinpointLine(chunks[0], "quantas unidades o Sul vendeu?");
-  assert.equal(number, 2);
-  assert.match(excerpt, /Sul \| 540/);
+  const found = pinpointLine(chunks[0], "quantas unidades o Sul vendeu?");
+  assert.equal(found.kind, "line");
+  assert.equal(found.number, 2);
+  assert.match(found.excerpt, /Sul \| 540/);
+});
+
+test("when the best match is a table header, the whole table is the source", async () => {
+  const pages = [
+    {
+      source: { fileName: "relatorio.pdf", page: 2 },
+      origin: "text",
+      lines: [{ text: "| Região | Margem |" }, { text: "| --- | --- |" }, { text: "| Sul | 34% |" }],
+    },
+  ];
+  const { chunks } = await buildDocumentIndex(pages);
+  const { pinpointLine } = await import("./ragDocuments.js");
+  const found = pinpointLine(chunks[0], "qual a margem?");
+  assert.equal(found.kind, "table");
+  assert.match(found.excerpt, /Sul \| 34%/);
+});
+
+test("when no line matches, the whole chunk is the source", async () => {
+  const { chunks } = await buildDocumentIndex([{ source: { fileName: "a.pdf", page: 1 }, origin: "text", lines: [{ text: "texto sem relação" }] }]);
+  const { pinpointLine } = await import("./ragDocuments.js");
+  assert.equal(pinpointLine(chunks[0], "receita de bolo").kind, "passage");
 });

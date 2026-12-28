@@ -36,8 +36,10 @@ export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PE
 }
 
 /**
- * The line of a chunk that best matches the question, with its neighbours as the excerpt.
- * Returns { number, excerpt } where number is the line number in the page (1-based).
+ * Where in a chunk the answer is. Returns one of:
+ * - { kind: "line", number, excerpt }: a line is clearly the best match (number = line in the page, 1-based);
+ * - { kind: "table", excerpt }: the best match is a table header, so the whole table is the source;
+ * - { kind: "passage", excerpt }: no line is clearly the match, so the whole chunk is the source.
  */
 export function pinpointLine(chunk, question = "") {
   const lines = String(chunk?.text ?? "").split("\n");
@@ -53,9 +55,19 @@ export function pinpointLine(chunk, question = "") {
       bestScore = score;
     }
   });
+  const passage = { kind: "passage", excerpt: lines.join("\n") };
+  // Nothing in the chunk matches: the whole chunk is the source.
+  if (bestScore <= 0) return passage;
+  // A table header matches the question's column names, not the value: cite the whole table.
+  const isHeader = lines[best]?.trimStart().startsWith("|") && lines[best + 1]?.trimStart().startsWith("| ---");
+  if (isHeader) {
+    const table = [];
+    for (let i = best; i < lines.length && lines[i].trimStart().startsWith("|"); i += 1) table.push(lines[i]);
+    return { kind: "table", excerpt: table.join("\n") };
+  }
   const known = Array.isArray(chunk?.lineNumbers) ? chunk.lineNumbers[best] : undefined;
   const number = Number.isFinite(known) ? known : (chunk?.lineStart ?? 1) + best;
-  return { number, excerpt: lines.slice(Math.max(0, best - 1), best + 2).join("\n") };
+  return { kind: "line", number, excerpt: lines.slice(Math.max(0, best - 1), best + 2).join("\n") };
 }
 
 /** Bump when the chunk format changes, so old cached chunks are ignored. */
