@@ -36,6 +36,7 @@ import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from ".
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { buildTabularPreview } from "./lib/dataParsers.js";
 import { shouldGenerateImage } from "./lib/intentRouting.js";
+import { isToolUseStep } from "./lib/requestMode.js";
 import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { parseCanvasReply } from "./lib/canvasTurn";
 import "./lib/fileExtraction";
@@ -1067,7 +1068,8 @@ export function App() {
             enabledSkills: curSkills,
             onAgentStep: (step) => {
               if (step?.label) setAgentLiveStatus(step.label);
-              if (step?.label || step?.type) {
+              // Only real tool or agent use is listed; model routing and reasoning text are not tools.
+              if ((step?.label || step?.type) && isToolUseStep(step)) {
                 agentSteps = [...agentSteps, agentStepToEntry(step, agentSteps.length)];
                 setLiveResearchSteps(agentSteps);
               }
