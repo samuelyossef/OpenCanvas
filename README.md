@@ -81,6 +81,21 @@ npm test
 
 The interface is available in English (default), Portuguese, and Spanish; you can switch the language in the header.
 
+## Background agents (local only)
+
+In the chat, a request about your connected apps (Gmail, GitHub, Calendar, Slack…) runs as a background task: it keeps going with the tab closed, and its steps, approval request and result show in the conversation. It needs a Composio key, the apps switch on, and a small server on your own computer; on the published site the chat answers as usual. Messages with attachments, web search, research or images are not affected.
+
+```bash
+npm ci
+npm ci --prefix server
+npm run local    # builds the app and serves it on http://localhost:4317
+```
+
+- Open http://localhost:4317 and save your keys there again: the browser keeps them per address.
+- With a Composio key, the agent can read your connected apps. Anything that creates, sends, changes or deletes waits for your approval.
+- The server keeps keys in memory only. After a restart, an unfinished task waits for you to click **Continue**.
+- Tasks are stored in `~/.espaco-branco` (change it with `ESPACO_DATA_DIR`). Each task stops after 40 model calls.
+
 ## Deploy on Vercel
 
 1. Import the repository on Vercel.

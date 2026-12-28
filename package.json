@@ -19,7 +19,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test \"src/**/*.test.js\" \"api/**/*.test.js\"",
+    "local": "vite build && node server/index.js",
+    "test": "node --test \"src/**/*.test.js\" \"api/**/*.test.js\" \"server/*.test.js\"",
     "lint": "eslint ."
   },
   "dependencies": {

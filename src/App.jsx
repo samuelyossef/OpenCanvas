@@ -53,6 +53,8 @@ import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./li
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { appChatTools, runConfirmedAppAction } from "./services/composioApps";
+import { createTask, serverAvailable, shouldUseAgent, taskState } from "./services/agentTasks.js";
+import { useChatAgent } from "./components/useChatAgent";
 import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
 import { getOpenRouterApiKey } from "./config/apiKey";
 import { getFunctionPrefs } from "./config/openrouterPrefs";
@@ -442,6 +444,8 @@ export function App() {
       })
     );
   }, []);
+
+  const handleAgentAction = useChatAgent(chats, updateChatById, addNotification);
 
   const createNewChat = useCallback(() => {
     soundEngine.play("tap");
@@ -975,6 +979,34 @@ export function App() {
           }));
           soundEngine.play("receive");
           return;
+        }
+
+        // A request about connected apps goes to the background agent when the local server answers here.
+        // On the published site, or if the task cannot be created, the chat answers as usual.
+        if (shouldUseAgent({ prompt: promptText, files, options }) && (await serverAvailable())) {
+          const task = await createTask(promptText, {
+            agentsMd: curAgentsMd,
+            history: baseHistory,
+            modelChoice: options.model || getDefaultChatModel(),
+          }).catch(() => null);
+          if (task) {
+            updateChatById(targetChatId, (prev) => ({
+              ...prev,
+              messages: [
+                ...(prev.messages || []),
+                {
+                  id: `msg-a-${Date.now()}`,
+                  role: "assistant",
+                  text: t("agents.working"),
+                  modelUsed: task.model,
+                  agentTask: taskState({ task }),
+                  timestamp: Date.now(),
+                },
+              ],
+            }));
+            soundEngine.play("receive");
+            return;
+          }
         }
 
         let result;
@@ -2004,6 +2036,7 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
                         onChooseWorkbookMode={handleChooseWorkbookMode}
                         onResumeResearch={handleResumeResearch}
                         onAppAction={decideAppAction}
+                        onAgentAction={handleAgentAction}
                         onCopy={handleCopyText}
                         onSpeak={handleSpeakText}
                         speakingId={speakingId}
