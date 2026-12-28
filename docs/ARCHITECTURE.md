@@ -49,7 +49,7 @@ The published site contains only the web app and the Composio proxy. The local s
 
 ## Local agent server (`server/`)
 
-- `index.js` starts the server on `127.0.0.1` and disables LangSmith tracing, so task content does not leave the machine.
+- `index.js` starts the server on `127.0.0.1` and disables LangSmith tracing. This only stops LangSmith from receiving task content. Each task is still sent to the model provider the user chose (Gemini or OpenRouter), as in the rest of the app.
 - `app.js` serves the built app and the task API. It accepts only same-origin requests from the local app.
 - `taskApi.js` and `taskStore.js` manage tasks in SQLite.
 - `runner.js` runs each task as a LangGraph graph with `deepagents`, and stops a task after 40 model calls.
