@@ -39,7 +39,7 @@ export function ocrAttachment(file, category) {
 /** Starts the OCR of a newly attached file in the background, and tells the person of a failure. */
 export function prefetchOcr(file, category) {
   ocrAttachment(file, category).then((result) => {
-    if (result.error) reportError(file, result.error);
+    if (result.error) reportOcrError(file, result.error);
   });
 }
 
@@ -111,7 +111,8 @@ async function announce(result) {
   return result;
 }
 
-async function reportError(file, message) {
+/** Shows the person that the OCR of a file failed (the text of its scanned pages is missing). */
+export async function reportOcrError(file, message) {
   const { toastStore } = await import("../../lib/notifications.jsx");
   toastStore.add({ text: t("ocr.failed", { name: file.name, error: message }), tone: "error", duration: 7000 });
 }

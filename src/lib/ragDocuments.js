@@ -61,11 +61,13 @@ export function pinpointLine(chunk, question = "") {
   const passage = { kind: "passage", excerpt: lines.join("\n") };
   // Nothing in the chunk matches: the whole chunk is the source.
   if (bestScore <= 0) return passage;
-  // A table header matches the question's column names, not the value: cite the whole table.
-  const isHeader = lines[best]?.trimStart().startsWith("|") && lines[best + 1]?.trimStart().startsWith("| ---");
-  if (isHeader) {
+  // A table row (header or value) is cited as its whole table: the header alone is not the answer.
+  const isRow = (i) => lines[i]?.trimStart().startsWith("|");
+  if (isRow(best)) {
+    let start = best;
+    while (start > 0 && isRow(start - 1)) start -= 1;
     const table = [];
-    for (let i = best; i < lines.length && lines[i].trimStart().startsWith("|"); i += 1) table.push(lines[i]);
+    for (let i = start; i < lines.length && isRow(i); i += 1) table.push(lines[i]);
     return { kind: "table", excerpt: table.join("\n") };
   }
   const known = Array.isArray(chunk?.lineNumbers) ? chunk.lineNumbers[best] : undefined;
