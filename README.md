@@ -22,7 +22,7 @@ Editorial and conversational workspace built with React and Gemini models. Clean
 - [docs/RELEASING.md](./docs/RELEASING.md): how versions, tags and releases work.
 - [CONTRIBUTING.md](./CONTRIBUTING.md): how to send a change.
 
-The current version is in `package.json` (`0.2.0`).
+The current version is in `package.json` (`1.0.0`).
 
 ## How to get your key
 
