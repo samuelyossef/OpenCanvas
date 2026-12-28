@@ -15,6 +15,9 @@ export default function CanvasPdfPages({ documentKey, page, onPageChange }) {
   // Opens the first PDF of the set once, and releases it when the viewer goes away.
   useEffect(() => {
     let cancelled = false;
+    setSrc("");
+    setTotal(0);
+    setStatus("loading");
     (async () => {
       try {
         const files = await loadAttachedPdfFiles(documentKey);
@@ -63,7 +66,7 @@ export default function CanvasPdfPages({ documentKey, page, onPageChange }) {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [page, status]);
+  }, [page, status, documentKey]);
 
   if (status === "missing") {
     return <p className="text-sm text-neutral-400">{t("canvas.pdfPagesMissing")}</p>;
