@@ -29,6 +29,7 @@ import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
+import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -299,6 +300,7 @@ export async function callGeminiTextAPI(args) {
 async function callGeminiTextAPIImpl({
   prompt,
   history = [],
+  contextSummary = null,
   files = [],
   modelChoice = "Auto",
   search = false,
@@ -350,7 +352,7 @@ async function callGeminiTextAPIImpl({
   });
 
   const contents = history
-    .slice(-10)
+    .slice(-CONTEXT_MAX_TURNS)
     .filter((item) => item.text)
     .map((item) => ({
       role: item.role === "assistant" ? "model" : "user",
@@ -359,6 +361,8 @@ async function callGeminiTextAPIImpl({
 
   let hasTabularOrStructuredData = false;
   const userParts = [];
+  // Resumo do que saiu do histórico: vai junto da mensagem atual, para não quebrar a alternância de papéis.
+  if (contextSummary?.trim()) userParts.push({ text: formatSummaryForPrompt(contextSummary) });
 
   for (const f of files) {
     const desc = getFileDescriptor(f);
