@@ -29,6 +29,15 @@ export function workbookExportName(title = "") {
   return `${base || "planilha"}.xlsx`;
 }
 
+/** Number of sheets in a workbook; 0 when the bytes cannot be read. */
+export function sheetCountOf(bytes) {
+  try {
+    return XLSX.read(bytes, { type: "array" }).SheetNames.length;
+  } catch {
+    return 0;
+  }
+}
+
 /** Names of the first row (up to 8 columns), used to say what the sheet holds. */
 function headerNames(sheet, range) {
   if (!range) return [];
