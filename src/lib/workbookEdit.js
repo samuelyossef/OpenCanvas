@@ -1,7 +1,10 @@
-// Edits an open spreadsheet from the Canvas chat. The sheets become JSON for the model (A1 origin,
-// formulas as "=..."), and the model's reply is written back into the same file: sheets it does not
-// mention keep everything they had. No dependencies beyond SheetJS, so the tests can import it.
+// Edits an open spreadsheet from the Canvas chat. The model sees each sheet as a map of cell addresses
+// ("A1" -> value, formulas as "=..."), and answers with the cells to change. Cells are addressed by
+// reference, not by row position, so a value cannot shift into a neighbouring column. Cells and sheets
+// the reply does not mention keep what they had.
 import * as XLSX from "xlsx";
+import { patchXlsxCells } from "./xlsxPatch.js";
+import { withFormulaValuesSafe } from "./formulaCache.js";
 
 /** Edits from the chat only work on sheets up to this size; larger sheets are edited in the grid. */
 export const MAX_EDIT_ROWS = 400;
@@ -10,27 +13,31 @@ export const MAX_EDIT_COLS = 26;
 /** Suffix of the stored copy kept before each chat edit, used by "undo". */
 export const PREVIOUS_SUFFIX = "#anterior";
 
+const REF = /^[A-Z]{1,3}[1-9]\d*$/;
+
 /**
- * Reads the workbook as JSON: one entry per sheet, rows from A1 to the last used cell.
+ * Reads the workbook for the model: per sheet, the non-empty cells keyed by address.
  * Sheets larger than the limit are marked `truncated` and are not edited from the chat.
  */
 export function workbookToEditableJson(bytes) {
-  const workbook = XLSX.read(bytes, { type: "array", cellFormula: true, cellDates: false });
+  const workbook = XLSX.read(bytes, { type: "array", cellFormula: true });
   const sheets = workbook.SheetNames.map((name) => {
     const sheet = workbook.Sheets[name];
-    const range = sheet["!ref"] ? XLSX.utils.decode_range(sheet["!ref"]) : { s: { r: 0, c: 0 }, e: { r: -1, c: -1 } };
-    const lastRow = Math.min(range.e.r, MAX_EDIT_ROWS - 1);
-    const lastCol = Math.min(range.e.c, MAX_EDIT_COLS - 1);
-    const rows = [];
-    for (let r = 0; r <= lastRow; r += 1) {
-      const row = [];
-      for (let c = 0; c <= lastCol; c += 1) {
-        row.push(cellToJson(sheet[XLSX.utils.encode_cell({ r, c })]));
+    const range = sheet["!ref"] ? XLSX.utils.decode_range(sheet["!ref"]) : null;
+    const cells = {};
+    if (range) {
+      const lastRow = Math.min(range.e.r, MAX_EDIT_ROWS - 1);
+      const lastCol = Math.min(range.e.c, MAX_EDIT_COLS - 1);
+      for (let r = 0; r <= lastRow; r += 1) {
+        for (let c = 0; c <= lastCol; c += 1) {
+          const address = XLSX.utils.encode_cell({ r, c });
+          const value = cellToJson(sheet[address]);
+          if (value !== "") cells[address] = value;
+        }
       }
-      rows.push(row);
     }
-    const truncated = range.e.r >= MAX_EDIT_ROWS || range.e.c >= MAX_EDIT_COLS;
-    return { name, rows: trimRows(rows), truncated };
+    const truncated = Boolean(range) && (range.e.r >= MAX_EDIT_ROWS || range.e.c >= MAX_EDIT_COLS);
+    return { name, cells, truncated };
   });
   return { sheets };
 }
@@ -43,32 +50,23 @@ function cellToJson(cell) {
   return cell.v;
 }
 
-// Drops trailing empty rows and columns so the JSON stays short.
-function trimRows(rows) {
-  const trimmed = rows.map((row) => {
-    const copy = [...row];
-    while (copy.length && copy[copy.length - 1] === "") copy.pop();
-    return copy;
-  });
-  while (trimmed.length && trimmed[trimmed.length - 1].length === 0) trimmed.pop();
-  return trimmed;
-}
-
 /** System instruction for the workbook editing turn in the Canvas chat. */
 export function workbookSystemPrompt() {
-  return `Você está editando uma PLANILHA aberta no Canvas. A planilha atual vem como JSON: cada aba tem "nome" e "linhas" (matriz a partir de A1; texto que começa com "=" é fórmula).
+  return `Você está editando uma PLANILHA aberta no Canvas. Cada aba vem como "celulas": um objeto em que a chave é o endereço (A1, B2, ...) e o valor é o conteúdo; texto que começa com "=" é fórmula.
 Responda SEMPRE com um JSON válido, sem texto fora dele, no formato:
-{"resposta":"mensagem curta para o chat do Canvas","planilha":{"abas":[{"nome":"nome exato da aba","linhas":[[...],[...]]}]} ou null}
+{"resposta":"mensagem curta para o chat do Canvas","planilha":{"abas":[{"nome":"nome exato da aba","celulas":{"D1":"Total","D2":"=B2*C2"},"apagar":["E1"]}]} ou null}
 Regras:
 - Use "planilha" só quando o usuário pedir uma alteração real. Para perguntas ou explicações, use "planilha": null.
-- Envie apenas as abas que mudaram, sempre com a matriz COMPLETA da aba (todas as linhas, a partir de A1).
-- Mantenha as abas, fórmulas e valores que o pedido não mencionar. Não invente dados.
-- Para criar uma aba nova, use um nome que não exista na planilha.
-- Para colunas novas, acrescente valores à direita das existentes; para linhas novas, abaixo.`;
+- Em "celulas", envie só as células que devem ser escritas ou alteradas, sempre pelo endereço exato. Não reescreva células que não mudam.
+- Para apagar uma célula, coloque o endereço em "apagar".
+- Não crie abas novas: use somente as abas que já existem.
+- Para colunas novas, use as letras seguintes às existentes na mesma linha. Não mova valores de coluna.
+- Mantenha as abas, fórmulas e valores que o pedido não mencionar. Não invente dados.`;
 }
 
 /**
- * Reads the model's reply. Returns { chat, edit } where edit is { sheets: [{ name, rows }] } or null.
+ * Reads the model's reply. Returns { chat, edit } where edit is
+ * { sheets: [{ name, cells: {ref: value}, clear: [ref] }] } or null.
  * A reply that is not valid JSON is shown as chat text and changes nothing.
  */
 export function parseWorkbookReply(text = "") {
@@ -77,9 +75,20 @@ export function parseWorkbookReply(text = "") {
   const chat = typeof json.resposta === "string" && json.resposta.trim() ? json.resposta.trim() : null;
   const abas = Array.isArray(json.planilha?.abas) ? json.planilha.abas : [];
   const sheets = abas
-    .filter((a) => a && typeof a.nome === "string" && Array.isArray(a.linhas) && a.linhas.every(Array.isArray))
-    .map((a) => ({ name: a.nome, rows: a.linhas }));
+    .filter((a) => a && typeof a.nome === "string" && a.celulas && typeof a.celulas === "object" && !Array.isArray(a.celulas))
+    .map((a) => ({
+      name: a.nome,
+      cells: Object.fromEntries(
+        Object.entries(a.celulas).filter(([ref, value]) => REF.test(ref) && isCellValue(value))
+      ),
+      clear: (Array.isArray(a.apagar) ? a.apagar : []).filter((ref) => typeof ref === "string" && REF.test(ref)),
+    }))
+    .filter((s) => Object.keys(s.cells).length || s.clear.length);
   return { chat, edit: sheets.length ? { sheets } : null };
+}
+
+function isCellValue(value) {
+  return value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean";
 }
 
 function extractJson(text) {
@@ -95,58 +104,15 @@ function extractJson(text) {
 }
 
 /**
- * Writes the edit into the workbook bytes. Sheets not in the edit are copied as they were.
- * Sheets in `skipNames` (too large to edit from the chat) are left untouched and reported.
- * Returns { bytes, applied, skipped }.
+ * Writes the edit into the workbook bytes, cell by cell, keeping styles and every other sheet.
+ * Sheets in `skipNames` (too large to edit from the chat) are left untouched and listed in `skipped`.
+ * Sheets that do not exist in the file are listed in `missing`; they are not created.
+ * Returns { bytes, applied, skipped, missing }.
  */
 export function applyWorkbookEdit(bytes, edit, skipNames = new Set()) {
-  const workbook = XLSX.read(bytes, { type: "array", cellFormula: true });
-  const applied = [];
-  const skipped = [];
-  for (const { name, rows } of edit.sheets) {
-    if (skipNames.has(name)) {
-      skipped.push(name);
-      continue;
-    }
-    const sheet = buildSheet(rows);
-    if (workbook.Sheets[name]) {
-      // Keeps merges, column widths and row heights of the existing sheet.
-      const old = workbook.Sheets[name];
-      for (const key of Object.keys(old)) {
-        if (!key.startsWith("!")) delete old[key];
-      }
-      Object.assign(old, sheet.cells);
-      old["!ref"] = sheet["!ref"];
-    } else {
-      workbook.SheetNames.push(name);
-      workbook.Sheets[name] = sheet.sheet;
-    }
-    applied.push(name);
-  }
-  const out = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
-  return { bytes: new Uint8Array(out), applied, skipped };
-}
-
-function buildSheet(rows) {
-  const cells = {};
-  let width = 0;
-  rows.forEach((row, r) => {
-    width = Math.max(width, row.length);
-    row.forEach((value, c) => {
-      const cell = toCell(value);
-      if (cell) cells[XLSX.utils.encode_cell({ r, c })] = cell;
-    });
-  });
-  const ref = rows.length && width ? XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: width - 1 } }) : "A1";
-  const sheet = { ...cells, "!ref": ref };
-  return { cells, "!ref": ref, sheet };
-}
-
-function toCell(value) {
-  if (value === null || value === undefined || value === "") return null;
-  if (typeof value === "number" && Number.isFinite(value)) return { t: "n", v: value };
-  if (typeof value === "boolean") return { t: "b", v: value };
-  const text = String(value);
-  if (text.length > 1 && text.startsWith("=")) return { t: "n", f: text.slice(1) };
-  return { t: "s", v: text };
+  const skipped = edit.sheets.filter((s) => skipNames.has(s.name)).map((s) => s.name);
+  const edits = edit.sheets.filter((s) => !skipNames.has(s.name));
+  const patched = patchXlsxCells(bytes, edits);
+  // Formulas written by the model have no stored result yet; store them so every viewer shows numbers.
+  return { bytes: withFormulaValuesSafe(patched.bytes), applied: patched.applied, skipped, missing: patched.skipped };
 }

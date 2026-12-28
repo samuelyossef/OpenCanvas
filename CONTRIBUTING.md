@@ -5,15 +5,18 @@ Thanks for your interest! This is an open source project, and small, focused con
 ## Getting started
 
 1. Fork the repository and clone your fork.
-2. Install dependencies with `npm ci` (Node.js 18 or higher).
+2. Install dependencies with `npm ci` and `npm ci --prefix server` (Node.js 22.22.3 or higher).
 3. Run `npm run dev` and open `http://localhost:5173`.
 
 Before you open a pull request, make sure these pass locally:
 
 ```bash
+npm run lint
 npm test
 npm run build
 ```
+
+The [architecture guide](./docs/ARCHITECTURE.md) explains where each kind of logic lives.
 
 ## Guidelines
 
@@ -28,6 +31,7 @@ npm run build
 - Use short, imperative commit messages, for example `Fix Canvas export on Safari`.
 - Describe what changed and why in the PR. Link related issues.
 - Open PRs as drafts while they are in progress.
+- Add a line under `## [Unreleased]` in [CHANGELOG.md](./CHANGELOG.md) for each user-visible change. Maintainers move these lines into a version when they release (see [docs/RELEASING.md](./docs/RELEASING.md)).
 
 ## Reporting bugs and ideas
 
