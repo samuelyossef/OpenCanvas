@@ -31,6 +31,7 @@ import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
+import { buildThinkingConfig, isBasicRequest } from "../lib/requestMode.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -330,7 +331,16 @@ async function callGeminiTextAPIImpl({
   const useOtherProvider = useNvidia || useOpenRouter;
   // NVIDIA has no web search: refuse an explicit Search or Research request instead of answering without it.
   if (useNvidia && (search || research)) throw new Error(t("nvidia.searchUnsupported"));
-  const { thinkingLevel } = selected;
+  // Basic questions and greetings: no agent skills and no extra thinking. Specific requests keep the full path.
+  const basic = isBasicRequest({
+    prompt,
+    files,
+    search,
+    research,
+    isIncrementalEdit,
+    hasSystemInstruction: Boolean(systemInstruction),
+  });
+  const thinkingLevel = basic ? "MINIMAL" : selected.thinkingLevel;
   const chatPrefs = getFunctionPrefs("chat");
   const orRouting = getOpenRouterPrefs().routing;
   const apiModel = useNvidia ? getNvidiaModel() : useOpenRouter ? chatPrefs.model : selected.apiModel;
@@ -431,8 +441,9 @@ async function callGeminiTextAPIImpl({
   const activeTools = [];
   const activeBadges = [];
   // On-demand selection (progressive disclosure) of the most suitable SKILL.md
-  const resolvedSkillId =
-    research && enabledSkills.research_agent !== false
+  const resolvedSkillId = basic
+    ? null
+    : research && enabledSkills.research_agent !== false
       ? "research_agent"
       : hasTabularOrStructuredData && enabledSkills.data_analyst !== false
       ? "data_analyst"
@@ -508,10 +519,7 @@ async function callGeminiTextAPIImpl({
       parts: withLanguage(withUserInstructions(systemParts)),
     },
     generationConfig: {
-      thinkingConfig: {
-        thinkingLevel,
-        includeThoughts: true,
-      },
+      thinkingConfig: buildThinkingConfig({ basic, thinkingLevel: selected.thinkingLevel }),
     },
     ...(activeTools.length > 0 ? { tools: activeTools } : {}),
   };
