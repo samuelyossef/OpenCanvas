@@ -9,12 +9,11 @@ const TASK_SIGNAL =
   /\b(analis[ea]r?|an[aá]lise|relat[oó]rio|estrat[eé]gia|arquitetura|c[oó]digo|algoritmo|comparativ[oa]|compar[ea]r?|detalhad[oa]|detalhe|profund[oa]|tese|ensaio|jur[ií]dic[oa]|financeir[oa]|plano|planeje|planejar|crie|criar|escreva|escrever|gere|gerar|monte|montar|pesquis[ea]r?|busque|buscar|passo a passo|tabela|gr[aá]fico|script|implement[ea]r?|corrig[ea]r?|debug|resuma|resumir|traduza|traduzir|lista de)\b/i;
 
 /**
- * True when the message needs a task: files, search, research, image, Canvas, a link, a long message,
+ * True when the message needs a task: search, research, image, Canvas, a link, a long message,
  * task words, or a Decisions complexity of 2 or more. Only then do skills and thinking run.
  */
 export function needsTask({
   prompt = "",
-  files = [],
   search = false,
   research = false,
   imageMode = false,
@@ -22,7 +21,8 @@ export function needsTask({
   hasSystemInstruction = false,
   decisionComplexity = 0,
 } = {}) {
-  if (files.length > 0 || search || research || imageMode || isIncrementalEdit || hasSystemInstruction) return true;
+  // A file alone is not a task: summaries and simple questions about it run without reasoning.
+  if (search || research || imageMode || isIncrementalEdit || hasSystemInstruction) return true;
   const text = String(prompt || "").trim();
   if (text.length > MAX_BASIC_CHARS) return true;
   if (/https?:\/\/|```|www\./i.test(text)) return true;

@@ -35,8 +35,46 @@ export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PE
   });
 }
 
-/** Bump when the chunk format changes, so old cached chunks are ignored. */
-export const RAG_CACHE_VERSION = 1;
+/**
+ * Where in a chunk the answer is. Returns one of:
+ * - { kind: "line", number, excerpt }: a line is clearly the best match (number = line in the page, 1-based);
+ * - { kind: "table", excerpt }: the best match is a table header, so the whole table is the source;
+ * - { kind: "passage", excerpt }: no line is clearly the match, so the whole chunk is the source.
+ */
+// Lowercase without accents, so "decisao" matches "Decisão" in the document.
+const foldText = (s) => String(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function pinpointLine(chunk, question = "") {
+  const lines = String(chunk?.text ?? "").split("\n");
+  const words = [...new Set(foldText(question).match(/[\p{L}\p{N}]{3,}/gu) || [])];
+  let best = 0;
+  let bestScore = -1;
+  lines.forEach((line, i) => {
+    const lower = foldText(line);
+    // Words matched first; on a tie, a line with numbers (a value or a table row) beats a header.
+    const score = words.filter((w) => lower.includes(w)).length * 2 + (/\d/.test(line) ? 1 : 0);
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  });
+  const passage = { kind: "passage", excerpt: lines.join("\n") };
+  // Nothing in the chunk matches: the whole chunk is the source.
+  if (bestScore <= 0) return passage;
+  // A table header matches the question's column names, not the value: cite the whole table.
+  const isHeader = lines[best]?.trimStart().startsWith("|") && lines[best + 1]?.trimStart().startsWith("| ---");
+  if (isHeader) {
+    const table = [];
+    for (let i = best; i < lines.length && lines[i].trimStart().startsWith("|"); i += 1) table.push(lines[i]);
+    return { kind: "table", excerpt: table.join("\n") };
+  }
+  const known = Array.isArray(chunk?.lineNumbers) ? chunk.lineNumbers[best] : undefined;
+  const number = Number.isFinite(known) ? known : (chunk?.lineStart ?? 1) + best;
+  return { kind: "line", number, excerpt: lines.slice(Math.max(0, best - 1), best + 2).join("\n") };
+}
+
+/** Bump when the chunk format changes, so old cached chunks are ignored. v2: chunks keep lineNumbers. */
+export const RAG_CACHE_VERSION = 2;
 
 /**
  * Stable key for a set of attached files: same files in the same order give the same key.
