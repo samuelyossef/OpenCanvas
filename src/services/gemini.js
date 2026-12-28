@@ -30,7 +30,7 @@ import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
-import { buildThinkingConfig, isBasicRequest } from "../lib/requestMode.js";
+import { buildThinkingConfig, needsTask } from "../lib/requestMode.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -327,16 +327,18 @@ async function callGeminiTextAPIImpl({
   // OpenRouter is text-only here: Gemini's URL Context, Code Execution and Search stay off.
   const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
   const useOtherProvider = useOpenRouter;
-  // Basic questions and greetings: no agent skills and no extra thinking. Specific requests keep the full path.
-  const basic = isBasicRequest({
+  // Thinking and agent skills run only when the message needs a task (any provider and model, Auto included).
+  const taskNeeded = needsTask({
     prompt,
     files,
     search,
     research,
     isIncrementalEdit,
     hasSystemInstruction: Boolean(systemInstruction),
+    decisionComplexity: decisionInsights?.complexityScore ?? 0,
   });
-  const thinkingLevel = basic ? "MINIMAL" : selected.thinkingLevel;
+  const basic = !taskNeeded;
+  const thinkingLevel = taskNeeded ? selected.thinkingLevel : "MINIMAL";
   const chatPrefs = getFunctionPrefs("chat");
   const orRouting = getOpenRouterPrefs().routing;
   const apiModel = useOpenRouter ? chatPrefs.model : selected.apiModel;
@@ -360,7 +362,7 @@ async function callGeminiTextAPIImpl({
 
   onAgentStep?.({
     type: "route",
-    label: `Modelo selecionado: ${resolvedLabel} (thinking: ${thinkingLevel})`,
+    label: taskNeeded ? `Modelo selecionado: ${resolvedLabel} (thinking: ${thinkingLevel})` : `Modelo selecionado: ${resolvedLabel}`,
   });
 
   const contents = history
@@ -511,7 +513,7 @@ async function callGeminiTextAPIImpl({
       parts: withLanguage(withUserInstructions(systemParts)),
     },
     generationConfig: {
-      thinkingConfig: buildThinkingConfig({ basic, thinkingLevel: selected.thinkingLevel }),
+      thinkingConfig: buildThinkingConfig({ enabled: taskNeeded, thinkingLevel: selected.thinkingLevel }),
     },
     ...(activeTools.length > 0 ? { tools: activeTools } : {}),
   };
