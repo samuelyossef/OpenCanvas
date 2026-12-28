@@ -50,17 +50,20 @@ export function t(key, vars = {}, lang = getLanguage()) {
   return text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
 }
 
-/** Instruction for the model: which language to reply in, following the interface language. */
-export function languageDirective(lang = getLanguage()) {
-  const directives = {
-    en: "Always reply in English.",
-    pt: "Responda sempre em português.",
-    es: "Responde siempre en español.",
-  };
-  return directives[normalizeLanguage(lang)];
+/**
+ * Instruction for the model: reply in the language of the user's own message (typed or spoken),
+ * never in the interface language. The interface only changes the app's labels.
+ */
+export function languageDirective() {
+  return [
+    "Reply in the same language as the user's latest message, whether it was typed or spoken (audio).",
+    "Detect that language from the message itself and keep it for the whole answer, including headings, tables and sources.",
+    "If the message mixes languages, use the language of most of its words.",
+    "Do not switch to English unless the user writes in English. The interface language does not decide this.",
+  ].join(" ");
 }
 
 /** Appends the language directive as a final system part. */
-export function withLanguage(parts = [], lang = getLanguage()) {
-  return [...parts, { text: languageDirective(lang) }];
+export function withLanguage(parts = []) {
+  return [...parts, { text: languageDirective() }];
 }
