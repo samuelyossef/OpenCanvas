@@ -527,7 +527,14 @@ async function callGeminiTextAPIImpl({
   const routeTrace = [];
   const sendWithRetry = async (payloadToSend, modelName) => {
     if (useNvidia) {
-      return nvidiaGenerate(payloadToSend, modelName, signal);
+      // Basic turns ask NVIDIA models that reason by default to skip it. A model that rejects the field gets the normal request.
+      const thinkingMode = basic ? "disabled" : undefined;
+      try {
+        return await nvidiaGenerate(payloadToSend, modelName, signal, { thinkingMode });
+      } catch (err) {
+        if (!thinkingMode || err?.status !== 400) throw err;
+        return nvidiaGenerate(payloadToSend, modelName, signal);
+      }
     }
     if (useOpenRouter) {
       return openRouterGenerate(payloadToSend, modelName, signal, {
