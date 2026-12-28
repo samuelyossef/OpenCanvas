@@ -28,10 +28,20 @@ function vercelApiDev(route, file) {
             res.end(body);
           },
         };
-        await handler(
-          { method: req.method, headers: req.headers, body: raw, query: Object.fromEntries(url.searchParams) },
-          reply,
-        );
+        // An error here must not escape the middleware: an unhandled rejection stops the dev server.
+        try {
+          await handler(
+            { method: req.method, headers: req.headers, body: raw, query: Object.fromEntries(url.searchParams) },
+            reply,
+          );
+        } catch (error) {
+          console.error(`[${route}] ${error?.name || "Error"}`);
+          if (!res.headersSent) {
+            res.statusCode = 500;
+            res.setHeader("Content-Type", "application/json");
+          }
+          res.end(JSON.stringify({ error: { message: "Erro interno no servidor de desenvolvimento." } }));
+        }
       });
     },
   };
