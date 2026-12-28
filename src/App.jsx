@@ -19,6 +19,8 @@ import { versionsBeforeReplace } from "./lib/canvasVersions";
 import { ToolCallsSection } from "./components/ToolCallsSection";
 import { agentStepToEntry, finishResearchSteps } from "./lib/researchSteps";
 import { makeCoverageCheck } from "./services/deepResearchCoverage";
+import { prepareChatMemory } from "./lib/conversationMemory";
+import { summarizeConversation } from "./services/conversationSummary";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import {
@@ -1036,9 +1038,25 @@ export function App() {
             agentTrace: [],
           };
         } else {
+          // Histórico que vai ao modelo: trecho recente + resumo do que saiu do contexto (compacta quando preciso).
+          const savedSummary = latestChatRef.current?.id === targetChatId ? latestChatRef.current.contextSummary : null;
+          const memory = await prepareChatMemory({
+            messages: baseHistory,
+            summary: savedSummary,
+            summarize: ({ previousSummary, messages }) =>
+              summarizeConversation({
+                previousSummary,
+                messages,
+                modelChoice: options.model || getDefaultChatModel(),
+                signal: controller.signal,
+              }),
+          });
+          if (memory.newSummary) updateChatById(targetChatId, { contextSummary: memory.newSummary });
+
           result = await callGeminiTextAPI({
             prompt: promptText,
-            history: baseHistory,
+            history: memory.history,
+            contextSummary: memory.summary,
             files,
             modelChoice: options.model || getDefaultChatModel(),
             search: Boolean(options.search),
