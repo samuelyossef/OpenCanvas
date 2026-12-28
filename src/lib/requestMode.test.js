@@ -17,8 +17,12 @@ test("task words, links and long messages need a task", () => {
   assert.equal(needsTask({ prompt: "x ".repeat(250) }), true);
 });
 
-test("files, search, research, image, Canvas and high decision complexity need a task", () => {
-  assert.equal(needsTask({ prompt: "Oi", files: [{ name: "a.pdf" }] }), true);
+test("a file alone is not a task, but a request about it can be", () => {
+  assert.equal(needsTask({ prompt: "Oi", files: [{ name: "a.pdf" }] }), false);
+  assert.equal(needsTask({ prompt: "Resuma o contrato com cuidado", files: [{ name: "a.pdf" }] }), true);
+});
+
+test("search, research, image, Canvas and high decision complexity need a task", () => {
   assert.equal(needsTask({ prompt: "Oi", search: true }), true);
   assert.equal(needsTask({ prompt: "Oi", research: true }), true);
   assert.equal(needsTask({ prompt: "Oi", imageMode: true }), true);

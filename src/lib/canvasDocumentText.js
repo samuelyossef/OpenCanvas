@@ -26,6 +26,10 @@ export function documentTitleFromName(name = "") {
   return String(name).replace(/\.[^.]+$/, "").trim() || "Documento";
 }
 
+/** What the model is asked when a file comes with no question: a short summary, the rest is in the Canvas. */
+export const DOCUMENT_SUMMARY_REQUEST =
+  "Resuma o documento anexado em até cinco linhas, em texto corrido, sem tabelas nem gráficos. Ao final, diga que o texto completo, com as tabelas, pode ser aberto no Canvas pelo botão \"Abrir no Canvas\".";
+
 /** pages: [{ number, text }]. Each page is a section, so the pagination of the file stays visible. */
 export function buildPagedDocument(pages = []) {
   return limitDocumentText(

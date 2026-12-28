@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings } from "./ragDocuments.js";
+import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, pinpointLine } from "./ragDocuments.js";
 
 const pages = [
   { source: { fileName: "contrato.pdf", page: 2 }, origin: "ocr", lines: [{ text: "Multa por atraso de 10% ao mês", score: 0.9 }] },
@@ -22,4 +22,48 @@ test("a busca devolve achados com arquivo, página e confiança", async () => {
 test("subpergunta sem relação com o documento não gera achado", async () => {
   assert.deepEqual(documentFindings(await buildDocumentIndex(pages), "receita de bolo"), []);
   assert.deepEqual(documentFindings(null, "multa"), []);
+});
+
+test("pinpointLine points to the line that matches the question, with its page line number", async () => {
+  const pages = [
+    {
+      source: { fileName: "relatorio.pdf", page: 2 },
+      origin: "text",
+      lines: [{ text: "Região | Unidades | Receita" }, { text: "Sul | 540 | 6.750" }, { text: "Total | 1.200 | 15.000" }],
+    },
+  ];
+  const { chunks } = await buildDocumentIndex(pages);
+  const { pinpointLine } = await import("./ragDocuments.js");
+  const found = pinpointLine(chunks[0], "quantas unidades o Sul vendeu?");
+  assert.equal(found.kind, "line");
+  assert.equal(found.number, 2);
+  assert.match(found.excerpt, /Sul \| 540/);
+});
+
+test("when the best match is a table header, the whole table is the source", async () => {
+  const pages = [
+    {
+      source: { fileName: "relatorio.pdf", page: 2 },
+      origin: "text",
+      lines: [{ text: "| Região | Margem |" }, { text: "| --- | --- |" }, { text: "| Sul | 34% |" }],
+    },
+  ];
+  const { chunks } = await buildDocumentIndex(pages);
+  const { pinpointLine } = await import("./ragDocuments.js");
+  const found = pinpointLine(chunks[0], "qual a margem?");
+  assert.equal(found.kind, "table");
+  assert.match(found.excerpt, /Sul \| 34%/);
+});
+
+test("when no line matches, the whole chunk is the source", async () => {
+  const { chunks } = await buildDocumentIndex([{ source: { fileName: "a.pdf", page: 1 }, origin: "text", lines: [{ text: "texto sem relação" }] }]);
+  const { pinpointLine } = await import("./ragDocuments.js");
+  assert.equal(pinpointLine(chunks[0], "receita de bolo").kind, "passage");
+});
+
+test("pinpointLine matches words without accents", () => {
+  const chunk = { text: "Nota interna\nDecisão tomada em março: 40 unidades", lineStart: 1, lineNumbers: [4, 5] };
+  const found = pinpointLine(chunk, "qual foi a decisao?");
+  assert.equal(found.kind, "line");
+  assert.equal(found.number, 5);
 });

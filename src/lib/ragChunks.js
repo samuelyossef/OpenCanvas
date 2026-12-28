@@ -54,6 +54,8 @@ export async function chunkPages(pages, { targetChars = CHUNK_TARGET_CHARS } = {
         // Line numbers of the first and last line in this chunk.
         lineStart: own[0].number,
         lineEnd: own.at(-1).number,
+        // Every line number of this chunk, so an answer can point to the exact line.
+        lineNumbers: own.map((line) => line.number),
         text,
       });
     }
