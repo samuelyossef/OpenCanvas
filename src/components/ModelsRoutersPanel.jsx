@@ -3,6 +3,7 @@ import { useLanguage } from "../i18n/useLanguage.js";
 import React, { useState } from "react";
 import { Layers } from "lucide-react";
 import { ApiKeyField, OpenRouterField } from "./ApiKeyField";
+import { NvidiaField } from "./NvidiaField";
 import { OpenRouterRoutingPanel } from "./OpenRouterRoutingPanel";
 import { CHAT_MODELS, NANO_BANANA_MODELS } from "../config/constants";
 import {
@@ -23,6 +24,7 @@ const CARD = "rounded-2xl border border-neutral-200/90 bg-white p-5";
 const PROVIDER_TABS = [
   { id: "gemini", label: "Gemini" },
   { id: "openrouter", label: "OpenRouter" },
+  { id: "nvidia", label: "NVIDIA" },
 ];
 
 /**
@@ -165,6 +167,12 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
                 ))}
               </select>
             </label>
+          </section>
+        </div>
+      ) : provider === "nvidia" ? (
+        <div role="tabpanel" id="provider-panel-nvidia" aria-labelledby="provider-tab-nvidia" className="space-y-6">
+          <section className={CARD}>
+            <NvidiaField onSaved={refreshKeys} />
           </section>
         </div>
       ) : (

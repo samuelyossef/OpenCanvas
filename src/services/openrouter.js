@@ -20,7 +20,7 @@ const URL_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 const URL_DECISIONS = "https://openrouter.ai/api/v1/decisions";
 
 /** Gemini uses uppercase types ("OBJECT"); JSON Schema uses lowercase. */
-function toJsonSchema(schema) {
+export function toJsonSchema(schema) {
   if (!schema || typeof schema !== "object") return schema;
   const out = { ...schema };
   if (typeof out.type === "string") out.type = out.type.toLowerCase();
@@ -45,7 +45,7 @@ function toContentPart(part) {
   return { type: "text", text: t("svc.attachmentUnsupported", { mime: mimeType }) };
 }
 
-function toMessages({ systemInstruction, contents = [] }) {
+export function toMessages({ systemInstruction, contents = [] }) {
   const messages = [];
   const system = (systemInstruction?.parts || []).map((p) => p.text).join("\n\n");
   if (system) messages.push({ role: "system", content: system });

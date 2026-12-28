@@ -13,11 +13,12 @@ import {
   geminiQuotaErrorFrom,
   shouldTryFallbackModel,
 } from "./geminiQuota.js";
-import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
-import { isOpenRouterActive } from "../config/modelPrefs.js";
+import { geminiHeaders, getNvidiaApiKey, getNvidiaModel, getOpenRouterApiKey } from "../config/apiKey.js";
+import { isNvidiaActive, isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { withUserInstructions } from "../config/userInstructions.js";
 import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
+import { nvidiaGenerate } from "./nvidia.js";
 import { toDecisionsQuestions } from "./openrouterDecisions.js";
 import { buildDecisionsText } from "./decisionsInput.js";
 import { fetchCatalog, supportsResponseFormat, supportsStructured, supportsVoice } from "./openrouterCatalog.js";
@@ -323,15 +324,22 @@ async function callGeminiTextAPIImpl({
     isIncrementalEdit,
     decisionInsights
   );
-  const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
+  // NVIDIA and OpenRouter are text-only here: Gemini's URL Context, Code Execution and Search stay off.
+  const useNvidia = isNvidiaActive(getNvidiaApiKey());
+  const useOpenRouter = !useNvidia && isOpenRouterActive(getOpenRouterApiKey());
+  const useOtherProvider = useNvidia || useOpenRouter;
   const { thinkingLevel } = selected;
   const chatPrefs = getFunctionPrefs("chat");
   const orRouting = getOpenRouterPrefs().routing;
-  const apiModel = useOpenRouter ? chatPrefs.model : selected.apiModel;
-  const fallbackApiModel = useOpenRouter ? null : selected.fallbackApiModel;
-  let resolvedLabel = useOpenRouter ? `OpenRouter · ${apiModel}` : selected.resolvedLabel;
+  const apiModel = useNvidia ? getNvidiaModel() : useOpenRouter ? chatPrefs.model : selected.apiModel;
+  const fallbackApiModel = useOtherProvider ? null : selected.fallbackApiModel;
+  let resolvedLabel = useNvidia
+    ? `NVIDIA · ${apiModel}`
+    : useOpenRouter
+      ? `OpenRouter · ${apiModel}`
+      : selected.resolvedLabel;
   const chatStartedAt = nowMark();
-  const provedor = useOpenRouter ? "OpenRouter" : "Gemini";
+  const provedor = useNvidia ? "NVIDIA" : useOpenRouter ? "OpenRouter" : "Gemini";
   logEvent({
     category: "chat",
     message: `Chat iniciado · ${provedor} · ${apiModel}`,
@@ -459,11 +467,11 @@ async function callGeminiTextAPIImpl({
     }
   }
   // URL Context e Code Execution só existem na API do Gemini.
-  if (implicitUrls.length > 0 && !useOpenRouter) {
+  if (implicitUrls.length > 0 && !useOtherProvider) {
     activeTools.push({ url_context: {} });
     activeBadges.push("URL Context");
   }
-  if (hasTabularOrStructuredData && !useOpenRouter && !appsWanted) {
+  if (hasTabularOrStructuredData && !useOtherProvider && !appsWanted) {
     activeTools.push({ code_execution: {} });
     activeBadges.push("Python Sandbox");
   }
@@ -508,6 +516,9 @@ async function callGeminiTextAPIImpl({
 
   const routeTrace = [];
   const sendWithRetry = async (payloadToSend, modelName) => {
+    if (useNvidia) {
+      return nvidiaGenerate(payloadToSend, modelName, signal);
+    }
     if (useOpenRouter) {
       return openRouterGenerate(payloadToSend, modelName, signal, {
         fallbacks: chatPrefs.fallbacks,
@@ -546,13 +557,13 @@ async function callGeminiTextAPIImpl({
   let activeEndpointModel = apiModel;
   let payload = basePayload;
   let response = await sendWithRetry(payload, activeEndpointModel);
-  let urlContextUsed = implicitUrls.length > 0 && !useOpenRouter;
-  let codeExecutionUsed = hasTabularOrStructuredData && !useOpenRouter && !appsWanted;
+  let urlContextUsed = implicitUrls.length > 0 && !useOtherProvider;
+  let codeExecutionUsed = hasTabularOrStructuredData && !useOtherProvider && !appsWanted;
 
   // 400 fallback: first remove only thinkingConfig; if it persists, also remove
   // URL Context e Code Execution. 
   // With OpenRouter, the 400 is already handled in the client itself (without reasoning); retrying here would redo the whole chain.
-  if (!useOpenRouter && !response.ok && response.status === 400) {
+  if (!useOtherProvider && !response.ok && response.status === 400) {
     logEvent({ level: "warn", category: "chat", message: `${provedor} respondeu 400 em ${activeEndpointModel}; repetindo sem thinkingConfig`, details: { status: 400, modelo: activeEndpointModel } });
     const { thinkingConfig: _omitThinking, ...restGenConfig } = basePayload.generationConfig;
     payload = { ...basePayload, generationConfig: restGenConfig };
@@ -757,8 +768,12 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
 
   let response;
   let compatibilityWarning = "";
-  const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
-  if (useOpenRouter) {
+  const useNvidia = isNvidiaActive(getNvidiaApiKey());
+  const useOpenRouter = !useNvidia && isOpenRouterActive(getOpenRouterApiKey());
+  if (useNvidia) {
+    // NVIDIA has no fallback chain here: the chosen model answers, and a failure is shown as is.
+    response = await nvidiaGenerate(payload, getNvidiaModel(), signal);
+  } else if (useOpenRouter) {
     const canvasPrefs = getFunctionPrefs("canvas");
     // The Canvas requests JSON: fallbacks without structured output are removed before sending.
     const chatCatalog = await fetchCatalog("chat", { signal }).catch(() => []);

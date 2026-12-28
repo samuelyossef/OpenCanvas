@@ -3,16 +3,17 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
 
-// Serves the Vercel function api/composio.js under `npm run dev`, so the proxy works locally.
-function composioDevApi() {
+// Serves the Vercel functions under `npm run dev`, so the proxies work locally.
+function vercelApiDev(route, file) {
   return {
-    name: "composio-dev-api",
+    name: `${route.slice(1)}-dev-api`,
     configureServer(server) {
-      server.middlewares.use("/api/composio", async (req, res) => {
+      server.middlewares.use(route, async (req, res) => {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
         const raw = Buffer.concat(chunks).toString("utf8");
-        const { default: handler } = await server.ssrLoadModule("/api/composio.js");
+        const url = new URL(req.url || "", "http://localhost");
+        const { default: handler } = await server.ssrLoadModule(file);
         const reply = {
           setHeader: (name, value) => res.setHeader(name, value),
           status(code) {
@@ -23,15 +24,26 @@ function composioDevApi() {
             res.setHeader("Content-Type", "application/json");
             res.end(JSON.stringify(body));
           },
+          send(body) {
+            res.end(body);
+          },
         };
-        await handler({ method: req.method, headers: req.headers, body: raw }, reply);
+        await handler(
+          { method: req.method, headers: req.headers, body: raw, query: Object.fromEntries(url.searchParams) },
+          reply,
+        );
       });
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), composioDevApi()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    vercelApiDev("/api/composio", "/api/composio.js"),
+    vercelApiDev("/api/nvidia", "/api/nvidia.js"),
+  ],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
