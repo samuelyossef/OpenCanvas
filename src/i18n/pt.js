@@ -55,6 +55,7 @@ export default {
   "app.docUpdatedCanvas": "Documento atualizado no Canvas.",
   "app.canvasNoChange": "O modelo não devolveu o documento, então o Canvas não foi alterado.",
   "app.canvasTurnFailed": "O documento não foi alterado: {message}",
+  "app.canvasFileExtracted": "O conteúdo de {name} está no Canvas, página por página. Leia lá.",
   "app.welcomeTitle": "Simplicidade em branco.",
   "app.welcomeBody": "Um espaço em branco para suas ideias, textos ou projetos. Escreva algo ou peça ao assistente para começar.",
   "prompt.essay": "Escreva um ensaio curto sobre minimalismo digital…",

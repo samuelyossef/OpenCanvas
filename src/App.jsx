@@ -12,6 +12,8 @@ import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
+import { extractDocumentForCanvas } from "./services/canvasExtraction.js";
+import { combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
 import { documentSetKey } from "./lib/ragDocuments.js";
@@ -1342,7 +1344,57 @@ export function App() {
       }
 
       try {
-        const currentCanvas = latestChatRef.current?.canvasData || {};
+        let currentCanvas = latestChatRef.current?.canvasData || {};
+        // PDF, Word or PowerPoint attached in the Canvas chat: the text goes straight to the Canvas, page by page.
+        // Only this chat does it; in the normal chat the file keeps the summary and the RAG flow.
+        const canvasDocFiles = files.filter(isCanvasDocumentFile);
+        let extractedDoc = null;
+        if (canvasDocFiles.length) {
+          const extractions = [];
+          for (const file of canvasDocFiles) extractions.push(await extractDocumentForCanvas(file));
+          extractedDoc = combineExtractedDocuments(extractions);
+          const extractedCanvasData = {
+            title: extractedDoc.title,
+            content: extractedDoc.content,
+            mode: "text",
+            workbookId: null,
+            workbookName: null,
+            workbookReadOnly: false,
+            workbookRevision: 0,
+            workbookHasPrevious: false,
+            imageUrl: null,
+            imageBase64: null,
+            imageMimeType: null,
+            sources: [],
+            ocrSources: extractedDoc.ocrSources,
+            ocrPages: extractedDoc.ocrPages,
+          };
+          currentCanvas = { ...currentCanvas, ...extractedCanvasData };
+          updateChatById(targetChatId, (prev) => ({
+            ...prev,
+            canvasData: {
+              ...(prev.canvasData || {}),
+              ...extractedCanvasData,
+              versions: versionsBeforeReplace(prev.canvasData, extractedDoc.content),
+            },
+          }));
+          if (!promptText.trim()) {
+            updateChatById(targetChatId, (prev) => ({
+              ...prev,
+              canvasMessages: [
+                ...(prev.canvasMessages || []),
+                {
+                  id: `cmsg-a-${Date.now()}`,
+                  role: "assistant",
+                  text: t("app.canvasFileExtracted", { name: extractedDoc.names }),
+                  timestamp: Date.now(),
+                },
+              ],
+            }));
+            soundEngine.play("receive");
+            return;
+          }
+        }
         const hasExistingDoc = Boolean((currentCanvas.content || "").trim());
         // Fontes do OCR local deste envio: o documento do Canvas as mostra abaixo do texto.
         const turnOcrSources = files.flatMap((f) => getOcrSources(f) || []);
@@ -1441,7 +1493,7 @@ Conteúdo atual do documento:
 ${currentCanvas.content || ""}
 """
 
-Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no formato {"resposta":"mensagem curta para o chat do Canvas","documento":"texto completo e atualizado do documento em Markdown, ou null"}. Use "documento" somente quando o usuário pedir uma alteração real do documento; nesse caso mantenha a formatação limpa em Markdown. Para perguntas, esclarecimentos, confirmações ou explicações, use "documento": null e escreva a resposta em "resposta". Nunca coloque perguntas ou comentários dentro de "documento". Quando o usuário pedir gráfico ou tabela de dados, inclua um bloco de código com a linguagem "chart" contendo JSON válido no formato {"type":"bar"|"line"|"area"|"pie","title":"...","xKey":"coluna de categorias","series":["coluna numérica"],"data":[{...}]}; nunca use imagem para gráfico. Quando o documento usar texto do bloco "Texto reconhecido por OCR local", cite a fonte no próprio texto, logo após cada trecho usado, no formato [Fonte: "arquivo", página N] (sem página, use [Fonte: "arquivo"]); não invente fontes.`;
+${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento do Canvas, página por página. Responda o pedido no chat, de forma curta, sem repetir o documento, e use \"documento\": null, a menos que o usuário peça uma alteração.\n\n" : ""}Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no formato {"resposta":"mensagem curta para o chat do Canvas","documento":"texto completo e atualizado do documento em Markdown, ou null"}. Use "documento" somente quando o usuário pedir uma alteração real do documento; nesse caso mantenha a formatação limpa em Markdown. Para perguntas, esclarecimentos, confirmações ou explicações, use "documento": null e escreva a resposta em "resposta". Nunca coloque perguntas ou comentários dentro de "documento". Quando o usuário pedir gráfico ou tabela de dados, inclua um bloco de código com a linguagem "chart" contendo JSON válido no formato {"type":"bar"|"line"|"area"|"pie","title":"...","xKey":"coluna de categorias","series":["coluna numérica"],"data":[{...}]}; nunca use imagem para gráfico. Quando o documento usar texto do bloco "Texto reconhecido por OCR local", cite a fonte no próprio texto, logo após cada trecho usado, no formato [Fonte: "arquivo", página N] (sem página, use [Fonte: "arquivo"]); não invente fontes.`;
 
         const result = await callGeminiTextAPI({
           prompt: promptText,
@@ -1466,7 +1518,13 @@ Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no format
           reply.document && knownDocumentPages.length
             ? validateDocumentCitations(reply.document, knownDocumentPages).text
             : reply.document;
-        const chatText = reply.chat || t(nextContent ? "app.docUpdatedCanvas" : "app.canvasNoChange");
+        const chatText =
+          reply.chat ||
+          (nextContent
+            ? t("app.docUpdatedCanvas")
+            : extractedDoc
+            ? t("app.canvasFileExtracted", { name: extractedDoc.names })
+            : t("app.canvasNoChange"));
 
         if (nextContent) {
           const nextTitle =
