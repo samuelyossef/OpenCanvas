@@ -1,48 +1,47 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThinkingConfig, isBasicRequest } from "./requestMode.js";
+import { buildThinkingConfig, isBasicRequest, needsTask } from "./requestMode.js";
 
 test("greetings and short factual questions are basic", () => {
   assert.equal(isBasicRequest({ prompt: "Oi, tudo bem?" }), true);
   assert.equal(isBasicRequest({ prompt: "Qual é a capital da França?" }), true);
   assert.equal(isBasicRequest({ prompt: "o que é um agente de IA?" }), true);
+  assert.equal(isBasicRequest({ prompt: "me conta uma curiosidade sobre o espaço" }), true);
 });
 
-test("specific or task requests are not basic", () => {
-  assert.equal(isBasicRequest({ prompt: "Crie um plano de marketing para o trimestre" }), false);
-  assert.equal(isBasicRequest({ prompt: "Analise este contrato com cuidado" }), false);
-  assert.equal(isBasicRequest({ prompt: "Escreva um script em Python que lê um CSV" }), false);
-  assert.equal(isBasicRequest({ prompt: "Resuma https://example.com/artigo" }), false);
+test("task words, links and long messages need a task", () => {
+  assert.equal(needsTask({ prompt: "Crie um plano de marketing para o trimestre" }), true);
+  assert.equal(needsTask({ prompt: "Analise este contrato com cuidado" }), true);
+  assert.equal(needsTask({ prompt: "Escreva um script em Python que lê um CSV" }), true);
+  assert.equal(needsTask({ prompt: "Resuma https://example.com/artigo" }), true);
+  assert.equal(needsTask({ prompt: "x ".repeat(250) }), true);
 });
 
-test("long messages are not basic", () => {
-  const long = Array.from({ length: 30 }, () => "palavra").join(" ");
-  assert.equal(isBasicRequest({ prompt: long }), false);
+test("files, search, research, image, Canvas and high decision complexity need a task", () => {
+  assert.equal(needsTask({ prompt: "Oi", files: [{ name: "a.pdf" }] }), true);
+  assert.equal(needsTask({ prompt: "Oi", search: true }), true);
+  assert.equal(needsTask({ prompt: "Oi", research: true }), true);
+  assert.equal(needsTask({ prompt: "Oi", imageMode: true }), true);
+  assert.equal(needsTask({ prompt: "Oi", isIncrementalEdit: true }), true);
+  assert.equal(needsTask({ prompt: "Oi", hasSystemInstruction: true }), true);
+  assert.equal(needsTask({ prompt: "Quanto custa?", decisionComplexity: 2 }), true);
+  assert.equal(needsTask({ prompt: "Quanto custa?", decisionComplexity: 1 }), false);
 });
 
-test("attachments, search, research, image and Canvas turns are never basic", () => {
-  assert.equal(isBasicRequest({ prompt: "Oi", files: [{ name: "a.pdf" }] }), false);
-  assert.equal(isBasicRequest({ prompt: "Oi", search: true }), false);
-  assert.equal(isBasicRequest({ prompt: "Oi", research: true }), false);
-  assert.equal(isBasicRequest({ prompt: "Oi", imageMode: true }), false);
-  assert.equal(isBasicRequest({ prompt: "Oi", isIncrementalEdit: true }), false);
-  assert.equal(isBasicRequest({ prompt: "Oi", hasSystemInstruction: true }), false);
+test("empty text is basic with no task", () => {
+  assert.equal(isBasicRequest({ prompt: "   " }), true);
+  assert.equal(isBasicRequest({}), true);
 });
 
-test("empty text is not basic", () => {
-  assert.equal(isBasicRequest({ prompt: "   " }), false);
-  assert.equal(isBasicRequest({}), false);
-});
-
-test("thinking is minimal and not returned for basic turns", () => {
-  assert.deepEqual(buildThinkingConfig({ basic: true, thinkingLevel: "HIGH" }), {
+test("thinking is off by default and not returned", () => {
+  assert.deepEqual(buildThinkingConfig({ enabled: false, thinkingLevel: "HIGH" }), {
     thinkingLevel: "MINIMAL",
     includeThoughts: false,
   });
 });
 
-test("thinking keeps the chosen level for specific turns", () => {
-  assert.deepEqual(buildThinkingConfig({ basic: false, thinkingLevel: "HIGH" }), {
+test("thinking keeps the chosen level and returns thoughts only for a task", () => {
+  assert.deepEqual(buildThinkingConfig({ enabled: true, thinkingLevel: "HIGH" }), {
     thinkingLevel: "HIGH",
     includeThoughts: true,
   });
