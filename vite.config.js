@@ -27,6 +27,12 @@ function vercelApiDev(route, file) {
           send(body) {
             res.end(body);
           },
+          write(chunk) {
+            res.write(chunk);
+          },
+          end() {
+            res.end();
+          },
         };
         // An error here must not escape the middleware: an unhandled rejection stops the dev server.
         try {

@@ -13,6 +13,8 @@ globalThis.window = {
 const { setNvidiaApiKey } = await import("../config/apiKey.js");
 const { nvidiaGenerate, fetchNvidiaModels, toNvidiaBody } = await import("./nvidia.js");
 
+const sse = (...chunks) => chunks.map((c) => `data: ${typeof c === "string" ? c : JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+
 const realFetch = globalThis.fetch;
 let calls;
 const respond = (status, json) => {
@@ -62,12 +64,10 @@ test("toNvidiaBody asks for JSON when the payload has a response schema", () => 
 });
 
 test("nvidiaGenerate sends the key in a header to the proxy and returns Gemini format", async () => {
-  respond(200, {
-    model: "nvidia/m",
-    choices: [{ message: { role: "assistant", content: "Olá!" } }],
-  });
+  respond(200, sse({ model: "nvidia/m", choices: [{ delta: { content: "Olá" } }] }, { choices: [{ delta: { content: "!" } }] }));
   const response = await nvidiaGenerate(geminiPayload, "nvidia/m");
   assert.equal(calls[0].url, "/api/nvidia?path=chat/completions");
+  assert.equal(JSON.parse(calls[0].init.body).stream, true);
   assert.equal(calls[0].init.method, "POST");
   assert.equal(calls[0].init.headers["x-nvidia-api-key"], "nvapi-test");
   assert.equal(calls[0].url.includes("nvapi-test"), false);
@@ -87,7 +87,7 @@ test("nvidiaGenerate throws the NVIDIA message and status on refusal", async () 
 });
 
 test("nvidiaGenerate treats an error returned with HTTP 200 as a failure", async () => {
-  respond(200, { error: { message: "model busy" } });
+  respond(200, sse({ error: { message: "model busy" } }));
   await assert.rejects(nvidiaGenerate(geminiPayload, "nvidia/m"), /model busy/);
 });
 
@@ -110,4 +110,80 @@ test("fetchNvidiaModels lists every model, sorted by id", async () => {
 test("fetchNvidiaModels reports a rejected key", async () => {
   respond(401, { error: { message: "bad key" } });
   await assert.rejects(fetchNvidiaModels("nvapi-test"), /NVIDIA \(401\): bad key/);
+});
+
+test("assembles reasoning, content and a streamed tool call into one reply", async () => {
+  respond(
+    200,
+    sse(
+      { model: "nvidia/m", choices: [{ delta: { reasoning_content: "pensando" } }] },
+      { choices: [{ delta: { content: "Vou " } }] },
+      { choices: [{ delta: { content: "somar." } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "soma", arguments: "{\"a\":" } }] } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: "1}" } }] }, finish_reason: "tool_calls" }] },
+    ),
+  );
+  const json = await (await nvidiaGenerate(geminiPayload, "nvidia/m")).json();
+  const parts = json.candidates[0].content.parts;
+  assert.equal(parts[0].thought, true);
+  assert.equal(parts[0].text, "pensando");
+  assert.equal(parts[1].text, "Vou somar.");
+  assert.deepEqual(parts[2].functionCall, { name: "soma", args: { a: 1 } });
+});
+
+test("a reply cut before its closing line is reported, not shown as complete", async () => {
+  respond(200, "data: {\"choices\":[{\"delta\":{\"content\":\"parcial\"}}]}\n\n");
+  await assert.rejects(nvidiaGenerate(geminiPayload, "nvidia/m"), (err) => {
+    assert.equal(err.status, 502);
+    assert.match(err.message, /interrompida/);
+    return true;
+  });
+});
+
+test("a stream that goes silent is cut after the idle limit", async () => {
+  globalThis.fetch = async () => {
+    const silent = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode("data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\n\n"));
+      },
+    });
+    return new Response(silent, { status: 200, headers: { "content-type": "text/event-stream" } });
+  };
+  await assert.rejects(nvidiaGenerate(geminiPayload, "nvidia/m", undefined, { idleMs: 30 }), (err) => {
+    assert.equal(err.status, 504);
+    assert.match(err.message, /sem responder/);
+    return true;
+  });
+});
+
+test("a user cancel is not reported as a timeout", async () => {
+  const controller = new AbortController();
+  globalThis.fetch = (url, init) =>
+    new Promise((_, reject) => {
+      init.signal.addEventListener("abort", () => {
+        const e = new Error("aborted");
+        e.name = "AbortError";
+        reject(e);
+      });
+      setTimeout(() => controller.abort(), 5);
+    });
+  await assert.rejects(nvidiaGenerate(geminiPayload, "nvidia/m", controller.signal, { idleMs: 5000 }), { name: "AbortError" });
+});
+
+test("thinking mode is sent only when asked for", () => {
+  const on = toNvidiaBody(geminiPayload, "m", { thinkingMode: "disabled" });
+  assert.deepEqual(on.chat_template_kwargs, { thinking_mode: "disabled" });
+  assert.equal(toNvidiaBody(geminiPayload, "m").chat_template_kwargs, undefined);
+});
+
+test("an already cancelled signal sends nothing to the proxy", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response("{}", { status: 200 });
+  };
+  await assert.rejects(nvidiaGenerate(geminiPayload, "nvidia/m", controller.signal), { name: "AbortError" });
+  assert.equal(called, false);
 });
