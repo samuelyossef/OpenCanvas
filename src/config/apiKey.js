@@ -1,5 +1,4 @@
 import { t } from "../i18n/index.js";
-import { notifyModelPrefsChanged } from "./modelPrefs.js";
 // Gemini API key entered by the user (BYOK).
 // Stored only in the user's browser localStorage. Never goes into the code or the build.
 const API_KEY_STORAGE = "espaco-branco:gemini-api-key";
@@ -59,22 +58,15 @@ export const setOpenRouterApiKey = (value) => write(OR_KEY_STORAGE, value);
 export const getOpenRouterModel = () => read(OR_MODEL_STORAGE) || OPENROUTER_DEFAULT_MODEL;
 export const setOpenRouterModel = (value) => write(OR_MODEL_STORAGE, value);
 
-// NVIDIA: the user's own key and the chosen model, kept only in this browser. Sent to /api/nvidia
-// (a thin proxy, because NVIDIA does not allow direct browser calls) in a header on each request.
-const NV_KEY_STORAGE = "espaco-branco:nvidia-api-key";
-const NV_MODEL_STORAGE = "espaco-branco:nvidia-model";
-export const getNvidiaApiKey = () => read(NV_KEY_STORAGE);
-// Saving the key or the model tells open composers (chat and Canvas) so they show the new choice
-// without a reload. Without this, a model picked in Settings stayed stale in the composer.
-export const setNvidiaApiKey = (value) => {
-  write(NV_KEY_STORAGE, value);
-  notifyModelPrefsChanged();
-};
-export const getNvidiaModel = () => read(NV_MODEL_STORAGE);
-export const setNvidiaModel = (value) => {
-  write(NV_MODEL_STORAGE, value);
-  notifyModelPrefsChanged();
-};
+// NVIDIA was removed. Its key and model are deleted from browsers that saved them.
+const LEGACY_NVIDIA_STORAGE = ["espaco-branco:nvidia-api-key", "espaco-branco:nvidia-model"];
+export function removeLegacyNvidiaStorage() {
+  try {
+    for (const name of LEGACY_NVIDIA_STORAGE) window.localStorage.removeItem(name);
+  } catch {
+    /* armazenamento indisponível */
+  }
+}
 
 // Composio: the user's own project key, kept only in this browser and sent to /api/composio
 // (a thin proxy on this deployment) in a header on each request. Never in the code or the build.

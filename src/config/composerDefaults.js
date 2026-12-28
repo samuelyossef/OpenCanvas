@@ -18,16 +18,13 @@ export function composerDefaults({
   provider,
   hasOpenRouterKey,
   orChatModel,
-  hasNvidiaKey = false,
-  nvidiaChatModel = "",
   geminiChatModel,
   geminiImageModel,
 }) {
   const useOr = provider === "openrouter" && Boolean(hasOpenRouterKey);
-  const useNvidia = provider === "nvidia" && Boolean(hasNvidiaKey);
   return {
     provider,
-    model: useNvidia ? nvidiaChatModel || "" : useOr ? orChatModel || "" : pickChatModel(geminiChatModel),
+    model: useOr ? orChatModel || "" : pickChatModel(geminiChatModel),
     imageModel: pickImageModel(geminiImageModel),
   };
 }

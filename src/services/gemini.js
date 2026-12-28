@@ -13,12 +13,11 @@ import {
   geminiQuotaErrorFrom,
   shouldTryFallbackModel,
 } from "./geminiQuota.js";
-import { geminiHeaders, getNvidiaApiKey, getNvidiaModel, getOpenRouterApiKey } from "../config/apiKey.js";
-import { isNvidiaActive, isOpenRouterActive } from "../config/modelPrefs.js";
+import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
+import { isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { withUserInstructions } from "../config/userInstructions.js";
 import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
-import { nvidiaGenerate } from "./nvidia.js";
 import { toDecisionsQuestions } from "./openrouterDecisions.js";
 import { buildDecisionsText } from "./decisionsInput.js";
 import { fetchCatalog, supportsResponseFormat, supportsStructured, supportsVoice } from "./openrouterCatalog.js";
@@ -325,12 +324,9 @@ async function callGeminiTextAPIImpl({
     isIncrementalEdit,
     decisionInsights
   );
-  // NVIDIA and OpenRouter are text-only here: Gemini's URL Context, Code Execution and Search stay off.
-  const useNvidia = isNvidiaActive(getNvidiaApiKey(), getNvidiaModel());
-  const useOpenRouter = !useNvidia && isOpenRouterActive(getOpenRouterApiKey());
-  const useOtherProvider = useNvidia || useOpenRouter;
-  // NVIDIA has no web search: refuse an explicit Search or Research request instead of answering without it.
-  if (useNvidia && (search || research)) throw new Error(t("nvidia.searchUnsupported"));
+  // OpenRouter is text-only here: Gemini's URL Context, Code Execution and Search stay off.
+  const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
+  const useOtherProvider = useOpenRouter;
   // Basic questions and greetings: no agent skills and no extra thinking. Specific requests keep the full path.
   const basic = isBasicRequest({
     prompt,
@@ -343,15 +339,11 @@ async function callGeminiTextAPIImpl({
   const thinkingLevel = basic ? "MINIMAL" : selected.thinkingLevel;
   const chatPrefs = getFunctionPrefs("chat");
   const orRouting = getOpenRouterPrefs().routing;
-  const apiModel = useNvidia ? getNvidiaModel() : useOpenRouter ? chatPrefs.model : selected.apiModel;
+  const apiModel = useOpenRouter ? chatPrefs.model : selected.apiModel;
   const fallbackApiModel = useOtherProvider ? null : selected.fallbackApiModel;
-  let resolvedLabel = useNvidia
-    ? `NVIDIA · ${apiModel}`
-    : useOpenRouter
-      ? `OpenRouter · ${apiModel}`
-      : selected.resolvedLabel;
+  let resolvedLabel = useOpenRouter ? `OpenRouter · ${apiModel}` : selected.resolvedLabel;
   const chatStartedAt = nowMark();
-  const provedor = useNvidia ? "NVIDIA" : useOpenRouter ? "OpenRouter" : "Gemini";
+  const provedor = useOpenRouter ? "OpenRouter" : "Gemini";
   logEvent({
     category: "chat",
     message: `Chat iniciado · ${provedor} · ${apiModel}`,
@@ -526,16 +518,6 @@ async function callGeminiTextAPIImpl({
 
   const routeTrace = [];
   const sendWithRetry = async (payloadToSend, modelName) => {
-    if (useNvidia) {
-      // Basic turns ask NVIDIA models that reason by default to skip it. A model that rejects the field gets the normal request.
-      const thinkingMode = basic ? "disabled" : undefined;
-      try {
-        return await nvidiaGenerate(payloadToSend, modelName, signal, { thinkingMode });
-      } catch (err) {
-        if (!thinkingMode || err?.status !== 400) throw err;
-        return nvidiaGenerate(payloadToSend, modelName, signal);
-      }
-    }
     if (useOpenRouter) {
       return openRouterGenerate(payloadToSend, modelName, signal, {
         fallbacks: chatPrefs.fallbacks,
@@ -785,12 +767,8 @@ async function callGeminiStructuredCanvasActionImpl({ title, content, actionInst
 
   let response;
   let compatibilityWarning = "";
-  const useNvidia = isNvidiaActive(getNvidiaApiKey(), getNvidiaModel());
-  const useOpenRouter = !useNvidia && isOpenRouterActive(getOpenRouterApiKey());
-  if (useNvidia) {
-    // NVIDIA has no fallback chain here: the chosen model answers, and a failure is shown as is.
-    response = await nvidiaGenerate(payload, getNvidiaModel(), signal);
-  } else if (useOpenRouter) {
+  const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
+  if (useOpenRouter) {
     const canvasPrefs = getFunctionPrefs("canvas");
     // The Canvas requests JSON: fallbacks without structured output are removed before sending.
     const chatCatalog = await fetchCatalog("chat", { signal }).catch(() => []);
