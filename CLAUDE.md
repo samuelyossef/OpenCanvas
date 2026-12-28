@@ -1,6 +1,6 @@
 # espaço.branco (openconvas)
 
-Public repository. React 18 + Vite 8 + Tailwind 4, plain JavaScript (no TypeScript). Users bring their own keys (Gemini, OpenRouter, Composio), so there is no backend except `api/composio.js`, a stateless Vercel function.
+Public repository. React 18 + Vite 8 + Tailwind 4, plain JavaScript (no TypeScript). Users bring their own keys (Gemini, OpenRouter, NVIDIA, Composio), so there is no backend beyond two stateless Vercel functions: `api/composio.js`, and `api/nvidia.js`, which exists only because NVIDIA's API sends no CORS headers and cannot be called from the browser.
 
 ## Commands
 

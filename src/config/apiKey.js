@@ -58,6 +58,15 @@ export const setOpenRouterApiKey = (value) => write(OR_KEY_STORAGE, value);
 export const getOpenRouterModel = () => read(OR_MODEL_STORAGE) || OPENROUTER_DEFAULT_MODEL;
 export const setOpenRouterModel = (value) => write(OR_MODEL_STORAGE, value);
 
+// NVIDIA: the user's own key and the chosen model, kept only in this browser. Sent to /api/nvidia
+// (a thin proxy, because NVIDIA does not allow direct browser calls) in a header on each request.
+const NV_KEY_STORAGE = "espaco-branco:nvidia-api-key";
+const NV_MODEL_STORAGE = "espaco-branco:nvidia-model";
+export const getNvidiaApiKey = () => read(NV_KEY_STORAGE);
+export const setNvidiaApiKey = (value) => write(NV_KEY_STORAGE, value);
+export const getNvidiaModel = () => read(NV_MODEL_STORAGE);
+export const setNvidiaModel = (value) => write(NV_MODEL_STORAGE, value);
+
 // Composio: the user's own project key, kept only in this browser and sent to /api/composio
 // (a thin proxy on this deployment) in a header on each request. Never in the code or the build.
 const COMPOSIO_KEY_STORAGE = "espaco-branco:composio-api-key";
