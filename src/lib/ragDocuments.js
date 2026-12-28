@@ -41,13 +41,16 @@ export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PE
  * - { kind: "table", excerpt }: the best match is a table header, so the whole table is the source;
  * - { kind: "passage", excerpt }: no line is clearly the match, so the whole chunk is the source.
  */
+// Lowercase without accents, so "decisao" matches "Decisão" in the document.
+const foldText = (s) => String(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 export function pinpointLine(chunk, question = "") {
   const lines = String(chunk?.text ?? "").split("\n");
-  const words = [...new Set(String(question).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])];
+  const words = [...new Set(foldText(question).match(/[\p{L}\p{N}]{3,}/gu) || [])];
   let best = 0;
   let bestScore = -1;
   lines.forEach((line, i) => {
-    const lower = line.toLowerCase();
+    const lower = foldText(line);
     // Words matched first; on a tie, a line with numbers (a value or a table row) beats a header.
     const score = words.filter((w) => lower.includes(w)).length * 2 + (/\d/.test(line) ? 1 : 0);
     if (score > bestScore) {
@@ -70,8 +73,8 @@ export function pinpointLine(chunk, question = "") {
   return { kind: "line", number, excerpt: lines.slice(Math.max(0, best - 1), best + 2).join("\n") };
 }
 
-/** Bump when the chunk format changes, so old cached chunks are ignored. */
-export const RAG_CACHE_VERSION = 1;
+/** Bump when the chunk format changes, so old cached chunks are ignored. v2: chunks keep lineNumbers. */
+export const RAG_CACHE_VERSION = 2;
 
 /**
  * Stable key for a set of attached files: same files in the same order give the same key.
