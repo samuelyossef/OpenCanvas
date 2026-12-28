@@ -66,7 +66,7 @@ export function setDecisionsEnabled(on) {
 }
 
 /** Provedor ativo: só um por vez. Gemini é o padrão. */
-export const PROVIDERS = ["gemini", "openrouter"];
+export const PROVIDERS = ["gemini", "openrouter", "nvidia"];
 export function getActiveProvider() {
   const v = read(KEYS.activeProvider, "gemini");
   return PROVIDERS.includes(v) ? v : "gemini";
@@ -78,4 +78,9 @@ export function setActiveProvider(id) {
 /** OpenRouter applies only when it is the active provider and a key is saved. */
 export function isOpenRouterActive(hasKey) {
   return getActiveProvider() === "openrouter" && Boolean(hasKey);
+}
+
+/** NVIDIA applies only when it is the active provider, a key is saved and a model is chosen. */
+export function isNvidiaActive(hasKey, model) {
+  return getActiveProvider() === "nvidia" && Boolean(hasKey) && Boolean(model);
 }

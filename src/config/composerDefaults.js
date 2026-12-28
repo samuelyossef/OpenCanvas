@@ -14,11 +14,20 @@ export function pickImageModel(id) {
  * Provedor salvo, modelo de texto e modelo de imagem que o composer deve mostrar.
  * OpenRouter só vale com chave salva; sem chave, o modelo mostrado é o do Gemini (como o envio faz).
  */
-export function composerDefaults({ provider, hasOpenRouterKey, orChatModel, geminiChatModel, geminiImageModel }) {
+export function composerDefaults({
+  provider,
+  hasOpenRouterKey,
+  orChatModel,
+  hasNvidiaKey = false,
+  nvidiaChatModel = "",
+  geminiChatModel,
+  geminiImageModel,
+}) {
   const useOr = provider === "openrouter" && Boolean(hasOpenRouterKey);
+  const useNvidia = provider === "nvidia" && Boolean(hasNvidiaKey);
   return {
     provider,
-    model: useOr ? orChatModel || "" : pickChatModel(geminiChatModel),
+    model: useNvidia ? nvidiaChatModel || "" : useOr ? orChatModel || "" : pickChatModel(geminiChatModel),
     imageModel: pickImageModel(geminiImageModel),
   };
 }
