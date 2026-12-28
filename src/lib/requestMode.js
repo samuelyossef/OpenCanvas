@@ -44,6 +44,15 @@ export function buildThinkingConfig({ enabled = false, thinkingLevel = "LOW" } =
   return { thinkingLevel, includeThoughts: true };
 }
 
+// Words that point at a connected app. Generic words ("mensagem", "tarefa") stay out on purpose.
+const APP_SIGNAL =
+  /\b(gmail|e-?mails?|inbox|caixa de entrada|agenda|calend[aá]rio|calendar|reuni[aã]o|reuni[oõ]es|meetings?|github|gitlab|issues?|pull requests?|reposit[oó]rios?|repos?|slack|notion|google drive|trello|asana|linear|jira|hubspot|discord|outlook)\b/i;
+
+/** True when the message asks for something in a connected app. */
+export function isAppRequest(prompt = "") {
+  return APP_SIGNAL.test(String(prompt));
+}
+
 /**
  * A step that shows a tool or agent actually used: an agent skill, or a call to a connected app (Composio).
  * Model routing, the reasoning text and the Decisions analysis are not tool use.

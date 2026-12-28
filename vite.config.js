@@ -59,6 +59,10 @@ export default defineConfig({
     tailwindcss(),
     vercelApiDev("/api/composio", "/api/composio.js"),
   ],
+  // The agent API lives in the local server (`node server/index.js`).
+  server: {
+    proxy: { "/api/agent": { target: "http://127.0.0.1:4317", changeOrigin: false } },
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

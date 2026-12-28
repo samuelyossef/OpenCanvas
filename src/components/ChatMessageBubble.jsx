@@ -6,6 +6,7 @@ import { Bot, ChevronDown, Copy, Download, Edit3, Eye, Loader2, PenLine, RotateC
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
 import { ToolCallsSection } from "./ToolCallsSection";
+import { AgentTaskCard } from "./AgentTaskCard";
 import { isToolUseStep } from "../lib/requestMode.js";
 import { cn } from "../lib/utils";
 import { DataChartBlockView, DataTableBlockView } from "./DataElements.jsx";
@@ -126,6 +127,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   onChooseWorkbookMode,
   onResumeResearch,
   onAppAction,
+  onAgentAction,
   onCopy,
   onSpeak,
   speakingId,
@@ -392,6 +394,13 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
           <div className="pt-1">
             <ToolCallsSection toolCalls={message.agentSteps} />
           </div>
+        )}
+
+        {message.agentTask && (
+          <AgentTaskCard
+            task={message.agentTask}
+            onAction={(type, decision) => onAgentAction?.(message.id, type, decision)}
+          />
         )}
 
         {message.pendingAction && (

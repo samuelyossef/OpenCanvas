@@ -301,6 +301,8 @@ export function sanitizeChatsForStorage(chats) {
     ...chat,
     messages: (chat.messages || []).map((m) => ({
       id: m.id,
+      // Background task of this answer (see useChatAgent).
+      agentTask: m.agentTask,
       role: m.role,
       text: m.text,
       timestamp: m.timestamp,
