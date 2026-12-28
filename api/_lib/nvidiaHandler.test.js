@@ -33,6 +33,59 @@ test("forwards chat completions with the body unchanged", async () => {
   assert.equal(calls[0].init.headers["Content-Type"], "application/json");
 });
 
+test("logs stage, status and duration, never the key", async () => {
+  const lines = [];
+  await handleNvidia(
+    { method: "GET", headers: { "x-nvidia-api-key": "nvapi-secret-123" }, query: { path: "models" } },
+    { fetchImpl: okFetch([]), log: (line) => lines.push(line) },
+  );
+  const text = JSON.stringify(lines);
+  assert.equal(text.includes("nvapi-secret-123"), false);
+  assert.deepEqual(lines.map((l) => l.stage), ["upstream-request", "upstream-headers", "upstream-body"]);
+  assert.equal(lines[2].status, 200);
+  assert.equal(typeof lines[2].ms, "number");
+});
+
+test("a reply cut at about 40 s is logged as a body failure and answers 502", async () => {
+  const lines = [];
+  const cut = new Response(
+    new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode("{\"choices\":["));
+        setTimeout(() => c.error(Object.assign(new Error("other side closed"), { name: "SocketError" })), 40);
+      },
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+  const out = await handleNvidia(
+    { method: "POST", headers: { "x-nvidia-api-key": "k" }, body: "{}", query: { path: "chat/completions" } },
+    { fetchImpl: async () => cut, log: (line) => lines.push(line) },
+  );
+  assert.equal(out.status, 502);
+  assert.equal(lines.at(-1).stage, "failed:SocketError");
+  assert.equal(lines.at(-1).status, null);
+});
+
+test("a slow reply that finishes in time is not cut", async () => {
+  const slow = new Response(
+    new ReadableStream({
+      start(c) {
+        setTimeout(() => {
+          c.enqueue(new TextEncoder().encode("{\"choices\":[]}"));
+          c.close();
+        }, 60);
+      },
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+  const out = await handleNvidia(
+    { method: "POST", headers: { "x-nvidia-api-key": "k" }, body: "{}", query: { path: "chat/completions" } },
+    { fetchImpl: async () => slow, log: () => {} },
+  );
+  assert.equal(out.status, 200);
+  assert.equal(out.text, "{\"choices\":[]}");
+});
+
 test("refuses routes it does not forward", async () => {
   const out = await handleNvidia({ method: "GET", headers: { "x-nvidia-api-key": "k" }, query: { path: "files" } }, { fetchImpl: okFetch([]) });
   assert.equal(out.status, 404);
