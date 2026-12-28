@@ -29,6 +29,19 @@ export function workbookExportName(title = "") {
   return `${base || "planilha"}.xlsx`;
 }
 
+/** Names of the first row (up to 8 columns), used to say what the sheet holds. */
+function headerNames(sheet, range) {
+  if (!range) return [];
+  const names = [];
+  const last = Math.min(range.e.c, range.s.c + 7);
+  for (let c = range.s.c; c <= last; c += 1) {
+    const cell = sheet[XLSX.utils.encode_cell({ r: range.s.r, c })];
+    const value = cell && cell.v !== undefined ? String(cell.v).trim() : "";
+    if (value) names.push(value);
+  }
+  return names;
+}
+
 /**
  * File summary for the "View" or "Edit in Canvas" choice: sheets, size and counts.
  * Runs in the browser. Throws an error when the file cannot be read as a spreadsheet.
@@ -48,6 +61,7 @@ export function summarizeWorkbook(bytes) {
     }
     return {
       name,
+      headers: headerNames(sheet, range),
       rows: range ? range.e.r - range.s.r + 1 : 0,
       cols: range ? range.e.c - range.s.c + 1 : 0,
       merges: (sheet["!merges"] || []).length,
@@ -57,7 +71,7 @@ export function summarizeWorkbook(bytes) {
   });
   const lines = sheets.map(
     (s) =>
-      `- "${s.name}": ${s.rows} linhas × ${s.cols} colunas, ${s.filled} células preenchidas, ${s.merges} mesclagens, ${s.formulas} fórmulas`
+      `- "${s.name}": ${s.rows} linhas × ${s.cols} colunas${s.headers.length ? ` (colunas: ${s.headers.join(", ")})` : ""}, ${s.filled} células preenchidas, ${s.merges} mesclagens, ${s.formulas} fórmulas`
   );
   const text =
     `Recebi a planilha com ${sheets.length} ${sheets.length === 1 ? "aba" : "abas"}:\n` +

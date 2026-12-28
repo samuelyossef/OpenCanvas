@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -44,6 +45,14 @@ test("summarizeWorkbook lista abas e contagens de um .xlsx real", () => {
   assert.ok(sheets.length >= 1);
   assert.ok(sheets.every((s) => s.name && s.rows >= 0 && s.cols >= 0));
   assert.match(text, /visualizar a planilha ou editar no Canvas/);
+});
+
+test("summarizeWorkbook diz quais são as colunas de cada aba", () => {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Produto", "Qtd"], ["Café", 3]]), "Vendas");
+  const bytes = new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" }));
+  const { text } = summarizeWorkbook(bytes);
+  assert.match(text, /"Vendas": 2 linhas × 2 colunas \(colunas: Produto, Qtd\)/);
 });
 
 test("contentFromWorkbookBytes devolve o texto das abas e o CSV puro", () => {
