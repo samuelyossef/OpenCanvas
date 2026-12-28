@@ -50,6 +50,9 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
             workbookName={canvasData.workbookName || ""}
             title={canvasData.title || "Planilha"}
             readOnly={Boolean(canvasData.workbookReadOnly)}
+            revision={canvasData.workbookRevision || 0}
+            hasPrevious={Boolean(canvasData.workbookHasPrevious)}
+            onWorkbookRestored={(patch) => onUpdateCanvasData(patch, canvasChatId)}
           />
         </Suspense>
       </div>
