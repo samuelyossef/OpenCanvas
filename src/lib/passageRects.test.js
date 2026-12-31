@@ -44,3 +44,16 @@ test("the box follows the characters when the page gives them, also with loose m
   const page = [{ text, chars, rect: { x: 0, y: 0, width: 130, height: 10 } }];
   assert.deepEqual(locatePassage(page, { quote: "média de 10,7" }), [{ x: 0, y: 0, width: 130, height: 10 }]);
 });
+
+test("a passage that runs across two columns is found by its pieces", () => {
+  // The file lists the text as it was drawn: left and right column alternate, so neither order holds the quote.
+  const twoColumns = [
+    run("Skills make your MCP", 0, 0, 150),
+    run("Reference C checklist", 300, 0, 150),
+    run("integration more complete.", 0, 20, 150),
+    run("Before upload", 300, 20, 150),
+  ];
+  const found = locatePassage(twoColumns, { quote: "Skills make your MCP integration more complete. Reference C checklist" });
+  assert.ok(found.length >= 2, "a box per part of the passage");
+  assert.ok(found.every((box) => box.width > 0 && box.height > 0));
+});
