@@ -77,13 +77,48 @@ function bestPlace(placed, quoted) {
   return best;
 }
 
+const PIECE_WORDS = 4;
+const MIN_PIECE = 2;
+
+/**
+ * The quoted words found in pieces: each piece of up to PIECE_WORDS words is a run of the page's words in the
+ * same order, wherever it is. { score, words } with the words of the pieces that were found.
+ */
+function byPieces(placed, quoted) {
+  const words = [];
+  let matched = 0;
+  for (let start = 0; start < quoted.length; start += PIECE_WORDS) {
+    const piece = quoted.slice(start, start + PIECE_WORDS);
+    let bestAt = -1;
+    let bestLength = 0;
+    for (let i = 0; i < placed.length && bestLength < piece.length; i += 1) {
+      let k = 0;
+      while (k < piece.length && i + k < placed.length && placed[i + k].word === piece[k]) k += 1;
+      if (k > bestLength) {
+        bestLength = k;
+        bestAt = i;
+      }
+    }
+    if (bestLength >= Math.min(MIN_PIECE, piece.length)) {
+      matched += bestLength;
+      words.push(...placed.slice(bestAt, bestAt + bestLength));
+    }
+  }
+  return { score: matched / quoted.length, words };
+}
+
 function find(runs, quote) {
   const quoted = wordsOf(quote);
   if (!quoted.length) return [];
   const placed = placeWords(runs);
-  // The order of the file follows columns; the order on the page follows table rows. The best one wins.
-  const inFileOrder = bestPlace(placed, quoted);
-  const best = inFileOrder.score === 1 ? inFileOrder : [inFileOrder, bestPlace(toLines(placed).flat(), quoted)].sort((a, b) => b.score - a.score)[0];
+  // The order of the file follows columns; the order on the page follows table rows; a passage over two columns
+  // is in neither, so its pieces of a few words are found one by one. The one that covers most of the quote wins.
+  const candidates = [
+    bestPlace(placed, quoted),
+    bestPlace(toLines(placed).flat(), quoted),
+    byPieces(placed, quoted),
+  ];
+  const best = candidates.reduce((a, b) => (b.score > a.score ? b : a));
   if (best.score < MIN_MATCH) return [];
   return toLines(best.words).map((line) => line.map((w) => w.rect).reduce(union));
 }
