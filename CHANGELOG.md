@@ -42,6 +42,8 @@ First public release. It collects everything that reached `main` after the initi
 - Undo works for spreadsheet edits in the Canvas (#132).
 - Whole tables are cited, and the reply follows the language of the person's message (#134).
 - The PDF reader was upgraded to pdfjs-dist 6.5 (#135).
+- Questions about a page cite the table on that page, and file-only turns are answered in the chat's language (#136).
+- Documents loaded with pdf.js 6 finish loading through their loading task (#138).
 
 ### Development
 
