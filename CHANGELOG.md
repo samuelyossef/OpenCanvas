@@ -2,16 +2,16 @@
 
 All notable changes to espaço.branco are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/) as described in [docs/RELEASING.md](./docs/RELEASING.md).
 
-While the version is `0.x`, a minor release (`0.2.0`, `0.3.0`…) may change behavior that users rely on. Patch releases only fix bugs.
-
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-28
+## [1.0.0] - 2026-12-28
 
-First tagged release. It collects what reached `main` after the initial `0.1.0` version, grouped by area. Pull request numbers refer to this repository.
+First public release. It collects everything that reached `main` after the initial `0.1.0` workspace, grouped by area. Pull request numbers refer to this repository.
 
 ### Added
 
+- **Canvas opens spreadsheets and documents directly:** spreadsheets sent in the Canvas chat open in the Canvas, with cell editing (#129). Attached documents open in the Canvas viewer, with cited pages (#130, #133). Attached PDFs are kept in the browser's IndexedDB (#133).
+- **Scanned PDFs:** scanned pages are rendered and read with OCR. OCR failures are shown instead of hidden (#134, #135).
 - **Deep Research:** multi-step research run as a LangGraph graph, with a source list and citation checks (#101). A dev-only evaluation page was added in #113.
 - **Background agents (local only):** the optional local server (`server/`) runs agent tasks for connected apps, with approval for any change; tasks run inside the chat (#123).
 - **Connected apps through Composio:** a thin Vercel function (`api/composio.js`) with the user's own key (#92), a full catalog with search (#97), Gmail in the chat (#103 to #107), and all connected apps, not only Gmail (#111).
@@ -38,6 +38,12 @@ First tagged release. It collects what reached `main` after the initial `0.1.0` 
 
 - Composio errors show the reason for the refusal, and 403 is shown as forbidden (#94).
 - Composio apps without managed sign-in are explained in the interface (#98, #100, #102).
+- Source lines match without accents, and page sources point to the right page (#131).
+- Undo works for spreadsheet edits in the Canvas (#132).
+- Whole tables are cited, and the reply follows the language of the person's message (#134).
+- The PDF reader was upgraded to pdfjs-dist 6.5 (#135).
+- Questions about a page cite the table on that page, and file-only turns are answered in the chat's language (#136).
+- Documents loaded with pdf.js 6 finish loading through their loading task (#138).
 
 ### Development
 
@@ -46,6 +52,6 @@ First tagged release. It collects what reached `main` after the initial `0.1.0` 
 - Dependency updates (#108, #110).
 - Versioning and documentation: `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/RELEASING.md`.
 
-## [0.1.0]
+## [0.1.0] (not released)
 
-Initial version of the workspace: chat with Gemini and automatic model routing through the Decisions API, a Canvas for documents, Markdown and CSV export, table display, image generation and text-to-speech.
+Initial internal version of the workspace, never published as a release: chat with Gemini and automatic model routing through the Decisions API, a Canvas for documents, Markdown and CSV export, table display, image generation and text-to-speech.

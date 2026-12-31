@@ -11,15 +11,15 @@ The version is written in two files that must match:
 
 Both lock files (`package-lock.json` and `server/package-lock.json`) carry the same version. `npm version` updates all of them.
 
-While the version is `0.x`:
+From `1.0.0` on:
 
 | Change | Bump | Example |
 | --- | --- | --- |
-| Bug fix, copy fix, dependency patch with no behavior change | Patch | `0.2.0` → `0.2.1` |
-| New feature, new provider, or a change users can notice or rely on, including a change to where settings are stored | Minor | `0.2.0` → `0.3.0` |
-| Removing a feature or a provider | Minor, listed under **Removed** | `0.3.0` → `0.4.0` |
+| Bug fix, copy fix, dependency patch with no behavior change | Patch | `1.0.0` → `1.0.1` |
+| New feature or provider, or a change users can notice | Minor | `1.0.1` → `1.1.0` |
+| Breaking change: removing a feature or provider, or a change that loses saved user data or settings | Major | `1.1.0` → `2.0.0` |
 
-Once the app reaches `1.0.0`, a breaking change means a major bump.
+Before `1.0.0`, the same rules applied to `0.x` numbers, and a minor bump could break things.
 
 ## Steps for a release
 
