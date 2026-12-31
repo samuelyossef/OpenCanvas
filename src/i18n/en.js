@@ -4,6 +4,8 @@ export default {
   "settings.language.hint": "Choose the language of the interface. Your chats and key are not affected.",
   "demo.count": "You have {n} chats",
   "sources.title": "Sources",
+  "sources.one": "1 source",
+  "sources.count": "{n} sources",
   "sources.domain.sep": "· {domain}",
   "citation.documentGone": "This document is no longer stored in this browser. Attach it again to open the page.",
   "citation.label": "Reference {index}: {title}",

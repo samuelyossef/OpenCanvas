@@ -4,6 +4,8 @@ export default {
   "settings.language.hint": "Escolha o idioma da interface. Suas conversas e a chave não são afetadas.",
   "demo.count": "Você tem {n} conversas",
   "sources.title": "Fontes",
+  "sources.one": "1 fonte",
+  "sources.count": "{n} fontes",
   "sources.domain.sep": "· {domain}",
   "citation.documentGone": "Este documento não está mais guardado neste navegador. Anexe de novo para abrir a página.",
   "citation.label": "Referência {index}: {title}",
