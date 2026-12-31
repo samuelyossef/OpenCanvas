@@ -157,7 +157,6 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
             <div className="border-t border-neutral-100 pt-4">
               <SourcesList
                 sources={canvasData.sources}
-                title="Fontes consultadas"
                 claimFor={(source) => claimForSource(canvasData.content, citedSources, source)}
                 onOpenPage={pdfPages && documentKey ? openPage : null}
               />

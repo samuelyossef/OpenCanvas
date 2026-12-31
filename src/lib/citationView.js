@@ -258,3 +258,10 @@ export function describeSource(source) {
   const domain = source.domain || (host === REDIRECT_HOST ? title : host) || title;
   return { url, isDocument: false, domain, title };
 }
+
+/** The letter shown in a source's badge: the first letter of its site, or of its file name for a document. */
+export function sourceLetter(source) {
+  const info = describeSource(source);
+  const site = info.isDocument ? info.fileName : info.domain;
+  return String(site ?? "").replace(/^[^\p{L}\p{N}]+/u, "").charAt(0).toUpperCase() || "?";
+}
