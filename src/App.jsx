@@ -12,7 +12,7 @@ import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
-import { InlineFormattedText } from "./components/ui";
+import { CanvasChatAnswer } from "./components/CanvasChatAnswer";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles, rememberOcrLines } from "./services/canvasExtraction.js";
 import { DOCUMENT_CITATION_RULE, DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
@@ -1879,6 +1879,11 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
 
   const showExportButton = canvasOpen || hasMainDocument;
   const originalOpen = originalTarget?.chatId === activeChatId && !settingsPageOpen;
+  // Document of the Canvas, or of the chat: the citations of the Canvas chat open its original.
+  const canvasChatDocumentKey =
+    activeChat?.canvasData?.documentKey ||
+    [...(activeChat?.messages || [])].reverse().find((m) => m.documentKey)?.documentKey ||
+    null;
   const hasMessages = (activeChat?.messages?.length || 0) > 0;
   const isPureTextCanvas =
     canvasOpen &&
@@ -2723,7 +2728,16 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
                                     : "mr-6 bg-neutral-50 text-neutral-700"
                                 )}
                               >
-                                {cm.role === "user" ? cm.text : <InlineFormattedText text={cm.text} />}
+                                {cm.role === "user" ? (
+                                  cm.text
+                                ) : (
+                                  <CanvasChatAnswer
+                                    text={cm.text}
+                                    sources={cm.sources}
+                                    documentKey={canvasChatDocumentKey}
+                                    onOpenOriginal={handleOpenOriginal}
+                                  />
+                                )}
                               </div>
                               {cm.role === "user" && (
                                 <button
