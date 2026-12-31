@@ -15,10 +15,25 @@ export function detectMessageLanguage(text) {
   return ranked[0][0];
 }
 
-/** The language to answer in: this message, else the last message of the person in the chat. */
-export function languageForReply(text, messages = []) {
+// Text the app writes for a turn with no message of the person; it says nothing about their language.
+const PLACEHOLDER_TEXTS = new Set(["Atualizar documento"]);
+
+/**
+ * The language to answer in: this message, else the newest message of the person that says a language
+ * (skipping placeholders and messages with no clear language), else the newest assistant message.
+ * `lists` are chat message lists; messages carry a timestamp, which orders them across lists.
+ */
+export function languageForReply(text, ...lists) {
   const fromText = detectMessageLanguage(text);
   if (fromText) return fromText;
-  const lastUser = [...messages].reverse().find((m) => m.role === "user" && m.text);
-  return lastUser ? detectMessageLanguage(lastUser.text) : null;
+  // Both lists are merged by time, so a newer message in either list decides.
+  const all = lists.flatMap((list) => list || []).sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
+  for (const role of ["user", "assistant"]) {
+    for (const m of [...all].reverse()) {
+      if (m.role !== role || !m.text || PLACEHOLDER_TEXTS.has(m.text)) continue;
+      const lang = detectMessageLanguage(m.text);
+      if (lang) return lang;
+    }
+  }
+  return null;
 }

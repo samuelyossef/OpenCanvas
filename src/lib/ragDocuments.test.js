@@ -78,3 +78,14 @@ test("pinpointLine matches words without accents", () => {
   assert.equal(found.kind, "line");
   assert.equal(found.number, 5);
 });
+
+test("pinpointLine does not cite a page heading for a question that names the page", () => {
+  const chunk = {
+    text: "## Página 2\n| Região | Unidades | Receita |\n| Sudeste | 620 | 4.750 |",
+    lineStart: 1,
+    lineNumbers: [1, 2, 3],
+  };
+  const found = pinpointLine(chunk, "de qual página vem a receita do Sudeste?");
+  assert.equal(found.kind, "table");
+  assert.match(found.excerpt, /Sudeste/);
+});

@@ -41,15 +41,20 @@ export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PE
  * - { kind: "table", excerpt }: the best match is a table header, so the whole table is the source;
  * - { kind: "passage", excerpt }: no line is clearly the match, so the whole chunk is the source.
  */
+const LAYOUT_WORDS = new Set(["pagina", "linha", "tabela", "trecho", "documento"]);
+
 // Lowercase without accents, so "decisao" matches "Decisão" in the document.
 const foldText = (s) => String(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function pinpointLine(chunk, question = "") {
   const lines = String(chunk?.text ?? "").split("\n");
-  const words = [...new Set(foldText(question).match(/[\p{L}\p{N}]{3,}/gu) || [])];
+  // Words that name the layout ("página", "linha", "tabela") match every page header and do not find the answer.
+  const words = [...new Set(foldText(question).match(/[\p{L}\p{N}]{3,}/gu) || [])].filter((w) => !LAYOUT_WORDS.has(w));
   let best = 0;
   let bestScore = -1;
   lines.forEach((line, i) => {
+    // Headings ("## Página 2") are not content: they never win a match.
+    if (line.trimStart().startsWith("#")) return;
     const lower = foldText(line);
     // Words matched first; on a tie, a line with numbers (a value or a table row) beats a header.
     const score = words.filter((w) => lower.includes(w)).length * 2 + (/\d/.test(line) ? 1 : 0);
