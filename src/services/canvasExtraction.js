@@ -8,12 +8,9 @@ import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
 import { documentCitationSources, dropUnreadPages, locateSources } from "../lib/citationView.js";
 import { destroyPdfDocument } from "../lib/pdfDocument.js";
-import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, documentSetKey, pinpointLine } from "../lib/ragDocuments.js";
+import { buildDocumentIndex, documentSetKey, followUpPassages } from "../lib/ragDocuments.js";
 import { getOcrPages } from "./ocr/ocrAttachments.js";
 import { deleteStoredDocument, loadChunks, loadDocumentIndexByKey, loadPdfFiles, ocrLinesKey, saveChunks, savePdfFiles } from "./ragIndexStore.js";
-
-/** How many passages of an attached document a follow-up question gets. */
-const FOLLOW_UP_PASSAGES = 4;
 
 /**
  * @returns {Promise<{ title, content, ocrSources, ocrPages, pageCount }>}
@@ -163,20 +160,14 @@ export async function loadAttachedCanvasDocument(documentKey) {
 }
 
 /**
- * Passages of an earlier attached document that match a follow-up question, for the prompt.
- * Each one names the page and the line that matches best. "" when none.
+ * Passages of an earlier attached document for a follow-up question, for the prompt: the whole document when
+ * it is short, otherwise its best chunks in full (see followUpPassages). "" when none.
  */
 export async function findDocumentPassages(documentKey, question) {
   const index = await loadDocumentIndexByKey(documentKey);
-  const passages = documentFindings(index, question, FOLLOW_UP_PASSAGES).map((hit) => {
-    const chunk = index.chunks.find((c) => `${DOC_KEY_PREFIX}${c.id}` === hit.key);
-    if (!chunk) return null;
-    const found = pinpointLine(chunk, question);
-    const page = chunk.page ? `página ${chunk.page}, ` : "";
-    const where = found.kind === "line" ? `${page}linha ${found.number}` : found.kind === "table" ? `${page}tabela` : `${page}trecho`;
-    return `["${chunk.fileName}", ${where}]\n${found.excerpt}`;
-  });
-  return passages.filter(Boolean).join("\n\n");
+  return followUpPassages(index, question)
+    .map(({ fileName, where, text }) => `["${fileName}", ${where}]\n${text}`)
+    .join("\n\n");
 }
 
 /**
