@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_CANVAS_DOCUMENT_CHARS, buildPagedDocument, combineExtractedDocuments, limitDocumentText, documentTitleFromName, isCanvasDocumentFile, joinPdfPages } from "./canvasDocumentText.js";
+import { MAX_CANVAS_DOCUMENT_CHARS, buildPagedDocument, combineExtractedDocuments, limitDocumentText, documentTitleFromName, isCanvasDocumentFile, isIndexableTextFile, joinPdfPages } from "./canvasDocumentText.js";
 
 test("only PDF, Word and PowerPoint files go straight to the Canvas", () => {
   assert.equal(isCanvasDocumentFile({ name: "contrato.PDF" }), true);
@@ -63,4 +63,15 @@ test("a long PDF says which pages did not fit in the text", () => {
   assert.match(text, /\[Página 2\]\nb+\n\[texto truncado\]$/);
   assert.deepEqual(unsentPages, [4, 5]);
   assert.deepEqual(joinPdfPages(["abc", "def"], 100).unsentPages, []);
+});
+
+test("TXT and Markdown are indexed for follow-up questions, but do not open in the Canvas", () => {
+  assert.equal(isIndexableTextFile({ name: "notas.txt" }), true);
+  assert.equal(isIndexableTextFile({ name: "README.MD" }), true);
+  assert.equal(isIndexableTextFile({ name: "leia.markdown" }), true);
+  assert.equal(isIndexableTextFile({ name: "dados.csv" }), false);
+  assert.equal(isIndexableTextFile({ name: "contrato.pdf" }), false);
+  assert.equal(isIndexableTextFile(undefined), false);
+  assert.equal(isCanvasDocumentFile({ name: "notas.txt" }), false);
+  assert.equal(isCanvasDocumentFile({ name: "README.md" }), false);
 });
