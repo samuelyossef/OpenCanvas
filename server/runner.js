@@ -5,6 +5,7 @@ import { buildAgent, createModel, UsageMeter } from "./agent.js";
 import { createAppTools } from "./appTools.js";
 import { createApps } from "./apps.js";
 import { sanitizeMessage } from "../api/_lib/composioHandler.js";
+import { needsTask } from "../src/lib/requestMode.js";
 
 /** What the person is asked to approve, with an id so an old screen cannot approve a newer request. */
 function toPending(interrupts) {
@@ -31,9 +32,13 @@ export function createRunner({ store, checkpointer, makeModel = createModel, mak
     active = { id, controller };
     store.setStatus(id, "running");
     try {
+      // Same rule as the chat: thinking only when the task needs it.
+      const thinking = needsTask({ prompt: task.prompt });
       const agent = buildAgent({
-        model: makeModel(task.config, keys),
-        fallback: task.config.fallbackModel ? makeModel({ ...task.config, model: task.config.fallbackModel }, keys) : null,
+        model: makeModel({ ...task.config, thinking }, keys),
+        fallback: task.config.fallbackModel
+          ? makeModel({ ...task.config, model: task.config.fallbackModel, thinking }, keys)
+          : null,
         tools: createAppTools({ apps: makeApps({ apiKey: keys.composio, userId: task.config.userId }), store, taskId: id }),
         checkpointer,
         config: task.config,
