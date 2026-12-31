@@ -5,6 +5,7 @@ import { ToolMessage } from "@langchain/core/messages";
 import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
 import { ChatGoogle } from "@langchain/google/node";
 import { ChatOpenRouter } from "@langchain/openrouter";
+import { buildThinkingConfig } from "../src/lib/requestMode.js";
 
 export const MAX_MODEL_CALLS = 40;
 
@@ -54,9 +55,20 @@ export function systemPrompt({ agentsMd, instructions } = {}) {
   return [BASE_PROMPT, agentsMd, instructions].filter(Boolean).join("\n\n");
 }
 
-export function createModel({ provider, model }, keys) {
-  if (provider === "openrouter") return new ChatOpenRouter({ model, apiKey: keys.openrouter });
-  return new ChatGoogle({ model, apiKey: keys.gemini });
+/**
+ * Thinking options for the provider, the same rule as the chat: off unless the task needs it.
+ * Off: Gemini gets the lowest level, OpenRouter gets no reasoning field (as in the app's own requests).
+ */
+export function thinkingOptions({ provider, thinking = false } = {}) {
+  if (provider === "openrouter") return thinking ? { modelKwargs: { reasoning: { effort: "low" } } } : {};
+  const { thinkingLevel } = buildThinkingConfig({ enabled: thinking, thinkingLevel: "LOW" });
+  return { thinkingLevel };
+}
+
+export function createModel({ provider, model, thinking = false }, keys) {
+  const options = thinkingOptions({ provider, thinking });
+  if (provider === "openrouter") return new ChatOpenRouter({ model, apiKey: keys.openrouter, ...options });
+  return new ChatGoogle({ model, apiKey: keys.gemini, ...options });
 }
 
 /** Counts calls and tokens of the agent and its subagents, and stops the task at the limit. */
