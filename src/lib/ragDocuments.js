@@ -55,9 +55,17 @@ export function followUpPassages(documentIndex, question = "") {
   if (total <= WHOLE_DOCUMENT_CHARS) {
     return documentIndex.chunks.map((chunk) => ({ fileName: chunk.fileName, where: pageLabel(chunk), text: chunk.text }));
   }
+  const ranked = searchBm25(documentIndex.index, question, documentIndex.chunks.length).map(({ chunk }) => chunk);
+  const page = requestedPage(question);
+  // A question that names a page ("a segunda página") is about that page, even when the words match elsewhere.
+  const onPage = page ? documentIndex.chunks.filter((c) => c.page === page) : [];
+  const candidates = onPage.length > 0
+    ? [...ranked.filter((c) => c.page === page), ...onPage.filter((c) => !ranked.includes(c))]
+    : ranked.length > 0 ? ranked : documentIndex.chunks;
   const picked = [];
   let chars = 0;
-  for (const { chunk } of searchBm25(documentIndex.index, question, FOLLOW_UP_CHUNKS)) {
+  for (const chunk of candidates) {
+    if (picked.length >= FOLLOW_UP_CHUNKS) break;
     if (picked.length > 0 && chars + chunk.text.length > FOLLOW_UP_CHARS) break;
     picked.push(chunk);
     chars += chunk.text.length;
@@ -69,6 +77,29 @@ export function followUpPassages(documentIndex, question = "") {
       : pageLabel(chunk);
     return { fileName: chunk.fileName, where, text: chunk.text };
   });
+}
+
+// Ordinals before "página" / "page" / "página" in pt, es and en, so "a segunda página" finds page 2.
+const ORDINAL_PAGES = {
+  primeira: 1, primeiro: 1, primera: 1, first: 1,
+  segunda: 2, segundo: 2, second: 2,
+  terceira: 3, terceiro: 3, tercera: 3, tercero: 3, third: 3,
+  quarta: 4, quarto: 4, cuarta: 4, cuarto: 4, fourth: 4,
+  quinta: 5, quinto: 5, fifth: 5,
+  sexta: 6, sexto: 6, sixth: 6,
+  setima: 7, setimo: 7, septima: 7, septimo: 7, seventh: 7,
+  oitava: 8, oitavo: 8, octava: 8, octavo: 8, eighth: 8,
+  nona: 9, nono: 9, novena: 9, noveno: 9, ninth: 9,
+  decima: 10, decimo: 10, tenth: 10,
+};
+
+/** The page the question asks for ("página 3", "a segunda página", "page 2"), or null. */
+export function requestedPage(question = "") {
+  const text = foldText(question);
+  const digits = text.match(/\b(?:pagina|page)\s+(\d{1,4})\b/);
+  if (digits) return Number(digits[1]);
+  const word = text.match(/\b([a-z]+)\s+(?:pagina|page)\b/);
+  return word && ORDINAL_PAGES[word[1]] ? ORDINAL_PAGES[word[1]] : null;
 }
 
 /**
