@@ -29,6 +29,8 @@ import { mergeChatIntoCanvas } from "./lib/canvasHandoff";
 import { summarizeConversation } from "./services/conversationSummary";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
+import { NotificationsPage } from "./components/NotificationsPage.jsx";
+import { formatNotificationTime, loadNotificationHistory, markOneRead, pushNotification, saveNotificationHistory } from "./lib/notificationHistory.js";
 import {
   notApplicableNotifications,
   NOTIFICATION_CATEGORIES,
@@ -165,7 +167,8 @@ export function App() {
   });
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notifications, setNotifications] = useState([]);
+  const [notifications, setNotifications] = useState(() => loadNotificationHistory(window.localStorage));
+  const [notificationsPageOpen, setNotificationsPageOpen] = useState(false);
   const [notificationFilter, setNotificationFilter] = useState("all");
   const [notificationPrefs, setNotificationPrefs] = useState(() => loadNotificationPrefs(window.localStorage));
   const [notificationPrefsOpen, setNotificationPrefsOpen] = useState(false);
@@ -296,6 +299,10 @@ export function App() {
     saveNotificationPrefs(window.localStorage, notificationPrefs);
   }, [notificationPrefs]);
 
+  useEffect(() => {
+    saveNotificationHistory(window.localStorage, notifications);
+  }, [notifications]);
+
   const addNotification = useCallback(
     (title, detail = "", type = "message", actionTarget = null, category = null, actions = null) => {
       const cat = category || defaultCategoryFor(type);
@@ -304,32 +311,25 @@ export function App() {
         typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported";
 
       if (shouldShowInApp(notificationPrefs, cat)) {
-        const now = new Date();
-        const time = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-        setNotifications((prev) => [
-          {
+        setNotifications((prev) =>
+          pushNotification(prev, {
             id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             title,
             detail,
-            time,
+            at: Date.now(),
             type,
             category: cat,
             unread: true,
             actionTarget,
             actions,
-          },
-          ...prev.slice(0, 29),
-        ]);
+          })
+        );
         soundEngine.play("notify");
-        // Responses completed while the tab is open only go to the notification center, with no on-screen alert.
-        const showToast = !(cat === "responses" && !hidden);
-        if (showToast) {
-          const toastBody = detail ? `${title} · ${detail}` : title;
-          if (type === "success") toast.success(toastBody);
-          else if (type === "warning") toast.warning(toastBody);
-          else if (type === "error") toast.error(toastBody);
-          else toast.message(toastBody);
-        }
+        const toastBody = detail ? `${title} · ${detail}` : title;
+        if (type === "success") toast.success(toastBody);
+        else if (type === "warning") toast.warning(toastBody);
+        else if (type === "error") toast.error(toastBody);
+        else toast.message(toastBody);
       }
 
       // System notice only when the tab is hidden, permission is granted, and the category is on. Nothing leaves the browser.
@@ -393,16 +393,23 @@ export function App() {
       setSettingsPageOpen(false);
       setCanvasOpen(true);
       setNotificationsOpen(false);
+      setNotificationsPageOpen(false);
     }
+  }, []);
+
+  const handleRunNotificationAction = useCallback((item, action) => {
+    setNotifications((prev) =>
+      markOneRead(prev.map((n) => (n.id === item.id ? { ...n, actions: null } : n)), item.id)
+    );
+    action.run();
   }, []);
 
   const handleCopyText = useCallback(
     (text) => {
       if (!text) return;
       navigator.clipboard?.writeText(text);
-      addNotification(t("app.notif.copiedTitle"), t("app.notif.copiedBody"), "success");
     },
-    [addNotification]
+    []
   );
 
   const handleCopyCanvasDocument = useCallback(() => {
@@ -786,7 +793,7 @@ export function App() {
       const currentChat = latestChatRef.current;
       const currentContent = currentChat?.canvasData?.content || "";
       if (!currentContent.trim()) {
-        addNotification(t("app.notif.emptyDocTitle"), t("app.notif.emptyDocBody"), "warning");
+        toastStore.add({ text: `${t("app.notif.emptyDocTitle")} · ${t("app.notif.emptyDocBody")}`, tone: "warning", duration: 4600 });
         return;
       }
 
@@ -810,7 +817,6 @@ export function App() {
           },
         }));
 
-        addNotification(actionItem.label, result.summaryOfChanges || "Documento atualizado", "success");
       } catch (err) {
         addNotification(t("app.notif.quickActionErrorTitle"), err?.message || t("app.notif.processFailed"), "error");
       } finally {
@@ -839,7 +845,6 @@ export function App() {
           if (!bytes) throw new Error("arquivo não está mais guardado neste navegador");
           const xlsx = toXlsxBytes(bytes, canvasData.workbookName || "");
           downloadWorkbookBytes(xlsx, workbookExportName(canvasData.title), WORKBOOK_MIME_TYPE);
-          addNotification("Planilha exportada", "Arquivo .xlsx salvo", "success");
         })
         .catch((err) => toastStore.add({ text: t("app.exportFailed", { message: err.message }), tone: "error", duration: 6000 }));
       return;
@@ -853,7 +858,7 @@ export function App() {
         .reverse()
         .find((m) => m.role === "assistant" && m.text);
       if (!lastDocMsg) {
-        addNotification(t("app.notif.nothingToExportTitle"), t("app.notif.nothingToExportBody"), "warning");
+        toastStore.add({ text: `${t("app.notif.nothingToExportTitle")} · ${t("app.notif.nothingToExportBody")}`, tone: "warning", duration: 4600 });
         return;
       }
       title = lastDocMsg.canvasTitle || extractDocumentTitle("", lastDocMsg.text);
@@ -1320,10 +1325,13 @@ export function App() {
           messages: [...(prev.messages || []), assistantMsg],
         }));
         soundEngine.play("receive");
-        addNotification("Resposta concluída", result.resolvedLabel || "", "success", null, "responses");
+        // Só avisa quando a pessoa saiu da aba: com a aba aberta, a resposta já aparece na tela.
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+          addNotification("Resposta concluída", result.resolvedLabel || "", "success", null, "responses");
+        }
       } catch (err) {
         if (err?.name === "AbortError") {
-          addNotification(t("app.notif.genStopped"), "", "message", null, "responses");
+          // Parar a geração foi escolha da pessoa: não gera aviso.
         } else {
           const isImageError = err instanceof GeminiQuotaError || err instanceof GeminiBusyError;
           // Gemini image error: offers a retry (503) and the OpenRouter alternative (quota), without switching the provider.
@@ -1333,7 +1341,6 @@ export function App() {
             ? {
                 label: "Tentar com OpenRouter",
                 run: async () => {
-                  addNotification(t("app.notif.imageOpenRouterTitle"), t("app.notif.imageOpenRouterBody"));
                   try {
                     const imgResult = await generateImageWithOpenRouter(imageAttempt);
                     commitGeneratedImage(imgResult, imageAttempt.prompt, targetChatId);
@@ -2005,15 +2012,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
             <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setNotificationsOpen((v) => {
-                    const next = !v;
-                    if (next) {
-                      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-                    }
-                    return next;
-                  });
-                }}
+                onClick={() => setNotificationsOpen((v) => !v)}
                 aria-label={t("app.notifCenter")}
                 title={t("app.notifCenter")}
                 className={cn(
@@ -2085,19 +2084,6 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
                             )}
                           >
                             <Settings className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              addNotification(
-                                "Atividade registrada",
-                                t("app.notif.example"),
-                                "message"
-                              )
-                            }
-                            className="cursor-pointer rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-200"
-                          >
-                            Testar
                           </button>
                         </div>
                       </div>
@@ -2234,7 +2220,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
                                       {n.title}
                                     </span>
                                     <span className="shrink-0 text-[10px] text-neutral-400">
-                                      {n.time}
+                                      {formatNotificationTime(n.at, "pt-BR")}
                                     </span>
                                   </div>
                                   {n.detail && (
@@ -2267,6 +2253,18 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
                           ))}
                         </ul>
                       )}
+                      {notifications.length > 0 && !notificationPrefsOpen && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotificationsPageOpen(true);
+                            setNotificationsOpen(false);
+                          }}
+                          className="w-full cursor-pointer border-t border-neutral-100 px-4 py-2.5 text-center text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-50"
+                        >
+                          {t("notifPage.seeAll")}
+                        </button>
+                      )}
                     </motion.div>
                   </>
                 )}
@@ -2274,6 +2272,17 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
             </div>
           </div>
         </header>
+
+        {notificationsPageOpen && (
+          <NotificationsPage
+            notifications={notifications}
+            onBack={() => setNotificationsPageOpen(false)}
+            onOpen={handleNotificationSelect}
+            onRunAction={handleRunNotificationAction}
+            onMarkAllRead={handleMarkAllNotificationsRead}
+            onClear={handleClearNotifications}
+          />
+        )}
 
         {/* PÁGINA DE CONFIGURAÇÕES */}
         {settingsPageOpen && (
@@ -2284,17 +2293,11 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
             onChangeAgentsMd={setAgentsMd}
             onResetAgentsMd={() => {
               setAgentsMd(DEFAULT_AGENTS_MD);
-              addNotification(t("app.notif.agentsReset"));
             }}
             enabledSkills={enabledSkills}
             onToggleSkill={(skill) =>
               setEnabledSkills((prev) => {
                 const next = prev[skill.id] === false ? true : false;
-                addNotification(
-                  `Skill: ${skill.name}`,
-                  next ? "Ativada sob demanda" : "Desativada",
-                  next ? "success" : "message"
-                );
                 return { ...prev, [skill.id]: next };
               })
             }
@@ -2303,11 +2306,6 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
             onSaveContextNow={() => {
               try {
                 localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(sanitizeChatsForStorage(chats)));
-                addNotification(
-                  "Contexto salvo",
-                  "Todas as conversas e documentos foram gravados",
-                  "success"
-                );
               } catch {
                 addNotification(t("app.notif.saveContextError"), "", "error");
               }

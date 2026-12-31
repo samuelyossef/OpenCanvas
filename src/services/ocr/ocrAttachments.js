@@ -25,8 +25,8 @@ const finished = new WeakMap();
 export function ocrAttachment(file, category) {
   if (!pending.has(file)) {
     const run = (async () => {
-      if (category === "image") return await announce(await ocrImage(file, file.name));
-      if (category === "pdf") return await announce(await ocrPdf(await fileToBase64(file), file.name));
+      if (category === "image") return await ocrImage(file, file.name);
+      if (category === "pdf") return await ocrPdf(await fileToBase64(file), file.name);
       return NONE;
     })()
       .catch((err) => ({ error: err?.message || "erro desconhecido" }))
@@ -68,8 +68,8 @@ export function getOcrPages(file) {
 export async function ocrInlinePart(inlineData, fileName) {
   try {
     const mime = String(inlineData?.mimeType || "").toLowerCase();
-    if (mime === "application/pdf") return await announce(await ocrPdf(inlineData.data, fileName));
-    if (mime.startsWith("image/")) return await announce(await ocrImage(base64ToBlob(inlineData.data, mime), fileName));
+    if (mime === "application/pdf") return await ocrPdf(inlineData.data, fileName);
+    if (mime.startsWith("image/")) return await ocrImage(base64ToBlob(inlineData.data, mime), fileName);
     return NONE;
   } catch (err) {
     return { error: err?.message || "erro desconhecido" };
@@ -107,17 +107,6 @@ async function ocrPdf(base64, fileName) {
 
 function scaleRect(rect, by) {
   return rect && { x: rect.x * by, y: rect.y * by, width: rect.width * by, height: rect.height * by };
-}
-
-/** Shows the sources that the OCR read, so the person sees where the text came from. */
-async function announce(result) {
-  if (result.sources?.length) {
-    // Dynamic: the toast store is a React-side module, kept out of the test suite's imports.
-    const { toastStore } = await import("../../lib/notifications.jsx");
-    const list = result.sources.map((s) => s.label).join(", ");
-    toastStore.add({ text: t("ocr.sources", { list }), tone: "info", duration: 6000 });
-  }
-  return result;
 }
 
 /** Shows the person that the OCR of a file failed (the text of its scanned pages is missing). */
