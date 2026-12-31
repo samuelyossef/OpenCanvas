@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThinkingConfig, isAppRequest, isBasicRequest, isToolUseStep, needsTask } from "./requestMode.js";
+import { buildThinkingConfig, isAppRequest, isBasicRequest, isToolUseStep, needsTask, thinkingLevelForRole } from "./requestMode.js";
+
+test("em Auto, planejador e buscas do Deep Research pensam em LOW; a síntese mantém o nível", () => {
+  assert.equal(thinkingLevelForRole({ modelChoice: "Auto", researchRole: "planner", thinkingLevel: "HIGH" }), "LOW");
+  assert.equal(thinkingLevelForRole({ modelChoice: "Auto", researchRole: "worker", thinkingLevel: "XHIGH" }), "LOW");
+  assert.equal(thinkingLevelForRole({ modelChoice: "Auto", researchRole: "synthesis", thinkingLevel: "XHIGH" }), "XHIGH");
+});
+
+test("modelo escolhido pelo usuário e chamadas fora do Deep Research não mudam o nível", () => {
+  assert.equal(thinkingLevelForRole({ modelChoice: "Pro", researchRole: "planner", thinkingLevel: "HIGH" }), "HIGH");
+  assert.equal(thinkingLevelForRole({ modelChoice: "Deep", researchRole: "worker", thinkingLevel: "XHIGH" }), "XHIGH");
+  assert.equal(thinkingLevelForRole({ modelChoice: "Auto", thinkingLevel: "MEDIUM" }), "MEDIUM");
+});
 
 test("greetings and short factual questions are basic", () => {
   assert.equal(isBasicRequest({ prompt: "Oi, tudo bem?" }), true);
