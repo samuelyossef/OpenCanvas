@@ -21,6 +21,16 @@ export function isCanvasDocumentFile(file) {
   return CANVAS_DOCUMENT_EXTENSIONS.includes(getExtension(file?.name));
 }
 
+/**
+ * TXT and Markdown attachments: their text is indexed for follow-up questions in the normal chat, but they
+ * do not open in the Canvas (the Canvas takes only the document formats above).
+ */
+const TEXT_INDEX_EXTENSIONS = ["txt", "md", "markdown"];
+
+export function isIndexableTextFile(file) {
+  return TEXT_INDEX_EXTENSIONS.includes(getExtension(file?.name));
+}
+
 /** The file name without its extension, as the Canvas title. */
 export function documentTitleFromName(name = "") {
   return String(name).replace(/\.[^.]+$/, "").trim() || "Documento";
