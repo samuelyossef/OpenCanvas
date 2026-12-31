@@ -14,11 +14,33 @@ export function parseCanvasReply(text) {
   if (!raw || raw === NO_RESPONSE_TEXT) return { chat: raw || NO_RESPONSE_TEXT, document: null };
 
   const payload = readJsonObject(raw);
-  if (!payload) return { chat: raw, document: null };
+  if (!payload) {
+    // JSON malformado (aspas soltas, corte no meio): nunca mostra o JSON cru no chat e nunca toca no documento.
+    if (looksLikeCanvasJson(raw)) return { chat: salvageResposta(raw), document: null };
+    return { chat: raw, document: null };
+  }
 
   const chat = typeof payload.resposta === "string" ? payload.resposta.trim() : "";
-  const document = typeof payload.documento === "string" ? payload.documento.trim() : "";
-  return { chat, document: document || null };
+  const documentText = typeof payload.documento === "string" ? payload.documento.trim() : "";
+  // O modelo às vezes escreve "null" como texto; isso também significa "sem alteração".
+  const document = documentText && documentText.toLowerCase() !== "null" ? documentText : null;
+  return { chat, document };
+}
+
+function looksLikeCanvasJson(raw) {
+  return /^(```(?:json)?\s*)?\{/i.test(raw) || /"resposta"\s*:/.test(raw);
+}
+
+// Tenta recuperar só a mensagem do chat de um JSON quebrado. O documento não é recuperado:
+// com o JSON inválido não dá para saber onde ele termina.
+function salvageResposta(raw) {
+  const match = raw.match(/"resposta"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (!match) return "";
+  try {
+    return JSON.parse(`"${match[1]}"`).trim();
+  } catch {
+    return "";
+  }
 }
 
 function readJsonObject(raw) {
