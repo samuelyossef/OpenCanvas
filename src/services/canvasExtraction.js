@@ -149,6 +149,32 @@ export async function prepareAttachedDocument(files) {
   return { documentKey, combined, pdfPages: hasPdfFiles(files) };
 }
 
+/**
+ * TXT and Markdown attachments of the normal chat: their text goes into the search index for follow-up
+ * questions. No Canvas version is kept, and the file does not open in the Canvas.
+ * Returns the document key, or null when no text could be read.
+ */
+export async function indexTextAttachments(files) {
+  const pages = [];
+  for (const file of files) {
+    try {
+      const { text } = await extractFileText(file);
+      pages.push({ source: { fileName: file.name }, origin: "text", lines: text.split("\n").map((line) => ({ text: line })) });
+    } catch {
+      // A file with no readable text is left out; the send goes on with the others.
+    }
+  }
+  const built = await buildDocumentIndex(pages);
+  if (!built) return null;
+  const key = documentSetKey(files);
+  try {
+    await saveChunks(key, built.chunks);
+  } catch {
+    // Not stored: the answer still uses the file of this send.
+  }
+  return key;
+}
+
 /** The paged Canvas version stored by prepareAttachedDocument. Null when there is none. */
 export async function loadAttachedCanvasDocument(documentKey) {
   if (!documentKey) return null;

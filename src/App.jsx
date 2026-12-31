@@ -14,9 +14,9 @@ import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { CanvasChatAnswer } from "./components/CanvasChatAnswer";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
-import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles, rememberOcrLines } from "./services/canvasExtraction.js";
+import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, indexTextAttachments, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles, rememberOcrLines } from "./services/canvasExtraction.js";
 import { recentDocumentKeys } from "./lib/ragDocuments.js";
-import { DOCUMENT_CITATION_RULE, DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
+import { DOCUMENT_CITATION_RULE, DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile, isIndexableTextFile } from "./lib/canvasDocumentText.js";
 import { languageForReply } from "./lib/messageLanguage.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
@@ -1054,8 +1054,12 @@ export function App() {
           }
         }
         // Follow-up question: the passages of every document attached earlier in this chat that match it go to the model.
-        const earlierDocumentKeys = recentDocumentKeys(baseHistory, { exclude: attachedDoc?.documentKey });
-        const lastDocumentKey = attachedDoc?.documentKey || earlierDocumentKeys[0] || null;
+        // TXT and Markdown are indexed for follow-up questions only; they do not open in the Canvas.
+        const textDocFiles = files.filter(isIndexableTextFile);
+        const textDocumentKey = textDocFiles.length ? await indexTextAttachments(textDocFiles).catch(() => null) : null;
+        const sentDocumentKey = attachedDoc?.documentKey || textDocumentKey;
+        const earlierDocumentKeys = recentDocumentKeys(baseHistory, { exclude: sentDocumentKey });
+        const lastDocumentKey = sentDocumentKey || earlierDocumentKeys[0] || null;
         const documentPassages = earlierDocumentKeys.length ? await findDocumentPassages(earlierDocumentKeys, promptText).catch(() => "") : "";
         // A file with no question gets a short summary; the full text is one button away in the Canvas.
         const documentPrompt = attachedDoc && !promptText.trim()
@@ -1313,7 +1317,7 @@ export function App() {
             ...(result.agentTrace || []),
           ],
           isDocument: docWorthy || Boolean(attachedDoc),
-          documentKey: attachedDoc?.documentKey || null,
+          documentKey: sentDocumentKey || null,
           pdfPages: Boolean(attachedDoc?.pdfPages),
           isResearchArtifact: Boolean(options.research),
           chartAllowed,
