@@ -96,7 +96,7 @@ function LogRow({ event, expanded, onToggle }) {
 
 export function LogsPanel() {
   useLanguage();
-  const [version, setVersion] = useState(0);
+  const [allEvents, setAllEvents] = useState(() => getLogEvents());
   const [enabled, setEnabled] = useState(() => isLogEnabled());
   const [level, setLevel] = useState("all");
   const [category, setCategory] = useState("all");
@@ -105,9 +105,8 @@ export function LogsPanel() {
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => subscribeLogs(() => setVersion((v) => v + 1)), []);
+  useEffect(() => subscribeLogs(() => setAllEvents(getLogEvents())), []);
 
-  const allEvents = useMemo(() => getLogEvents(), [version]);
   const visible = useMemo(
     () => filterLogEvents(allEvents, { level, category, query }),
     [allEvents, level, category, query]
