@@ -26,6 +26,7 @@ import { fetchWithAttemptTimeout, sendWithReserve } from "./requestAttempt.js";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
 import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
+import { attachmentBody } from "../lib/attachmentBody.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
@@ -415,7 +416,8 @@ async function callGeminiTextAPIImpl({
       // Texto, código, planilhas e documentos Office viram texto extraído localmente.
       const extracted = await extractFileText(f).catch((err) => ({ text: "", error: err?.message }));
       if (extracted.text) {
-        const body = extracted.text.slice(0, MAX_EXTRACTED_CHARS);
+        // Texto longo: vão os trechos que casam com a pergunta, não só o começo (ver attachmentBody.js).
+        const { body, truncated: cut } = attachmentBody(extracted.text, String(prompt ?? ""), MAX_EXTRACTED_CHARS);
         const prefix =
           desc.category === "csv"
             ? `Planilha/Dados ${desc.label} ("${f.name}")`
@@ -424,10 +426,9 @@ async function callGeminiTextAPIImpl({
             : desc.category === "office"
             ? `Documento ${desc.label} ("${f.name}")`
             : `Arquivo ${desc.label} ("${f.name}")`;
-        const truncated =
-          extracted.text.length > body.length
-            ? `\n[trecho truncado: ${body.length} de ${extracted.text.length} caracteres enviados]`
-            : "";
+        const truncated = cut
+          ? `\n[trecho truncado: ${body.length} de ${extracted.text.length} caracteres enviados, com os trechos mais relevantes para a pergunta]`
+          : "";
         userParts.push({
           text: `${prefix}:\n\`\`\`${desc.label.toLowerCase()}\n${body}\n\`\`\`${truncated}`,
         });
