@@ -1243,9 +1243,9 @@ export function App() {
           files,
           documentKey: lastDocumentKey,
           pdfPages: attachedDoc ? attachedDoc.pdfPages : baseHistory.some((m) => m.documentKey === lastDocumentKey && m.pdfPages),
-          firstIndex: Math.max(0, ...webSources.map((s, i) => s.index ?? i + 1)) + 1,
-        }).catch(() => ({ text: result.text, sources: [] }));
-        result = { ...result, text: cited.text, sources: [...webSources, ...cited.sources] };
+          sources: webSources,
+        }).catch(() => ({ text: result.text, sources: webSources }));
+        result = { ...result, text: cited.text, sources: cited.sources };
 
         const docWorthy =
           Boolean(decisionInsights?.openInCanvas) ||

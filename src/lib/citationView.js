@@ -193,6 +193,19 @@ export function withDocumentCitations(text, sources = []) {
   return [...list, ...missing.map((s, i) => ({ ...s, index: firstIndex + i }))];
 }
 
+/**
+ * Research saves document sources with only a label. This adds the stored document and the page its viewer
+ * opens (`pdfPage`, only for `viewable`, the PDF the viewer shows). `files` are the names that document has.
+ */
+export function locateSources(sources, { documentKey, files, viewable = null }) {
+  return sources.map((s) => {
+    if (!documentKey || s.documentKey || !String(s.uri ?? "").startsWith("doc:")) return s;
+    const { fileName, page } = describeSource(s);
+    if (!files.includes(fileName)) return s;
+    return { ...s, documentKey, pdfPage: fileName === viewable ? page : null };
+  });
+}
+
 // Google Search returns redirect links: the site is in the title, not in the address.
 const REDIRECT_HOST = "vertexaisearch.cloud.google.com";
 

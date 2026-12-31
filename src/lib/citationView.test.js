@@ -6,6 +6,7 @@ import {
   documentCitationSources,
   dropUnreadPages,
   findCitations,
+  locateSources,
   passageForClaim,
   splitCitations,
   withDocumentCitations,
@@ -88,6 +89,17 @@ test("a page the document does not have is removed; other files stay", () => {
 test("older messages get their document citations numbered after the web sources", () => {
   const list = withDocumentCitations('A [1]. B [Fonte: "r.pdf", página 1].', [{ index: 1, uri: "https://a.com" }]);
   assert.deepEqual(list.map((s) => [s.index, s.fileName ?? null]), [[1, null], [2, "r.pdf"]]);
+});
+
+test("research document sources get the stored document and the cited page", () => {
+  const sources = [
+    { index: 1, uri: "https://a.com" },
+    { index: 2, uri: "doc:c3", title: '"r.pdf", página 2, linhas 1–7' },
+    { index: 3, uri: "doc:c4", title: '"n.docx", página 1' },
+    { index: 4, uri: "doc:c5", title: '"other.pdf", página 3' },
+  ];
+  const located = locateSources(sources, { documentKey: "k", files: ["r.pdf", "n.docx"], viewable: "r.pdf" });
+  assert.deepEqual(located.map((s) => [s.documentKey ?? null, s.pdfPage ?? null]), [[null, null], ["k", 2], ["k", null], [null, null]]);
 });
 
 test("describes web and document sources, and never links an unsafe address", () => {
