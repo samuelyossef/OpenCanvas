@@ -2,7 +2,7 @@
 // The model turns the conversation into search words; this file decides when that is needed and how
 // the words are checked. Pure: no model call here (services/documentQuery.js makes the call).
 import { searchBm25, tokenize } from "./bm25.js";
-import { passagesAcross, requestedPage } from "./ragDocuments.js";
+import { documentFileNames, passagesAcross, requestedPage } from "./ragDocuments.js";
 
 /** Characters of the document's first text that go into the rewrite prompt, so the model knows its language. */
 export const DOCUMENT_SAMPLE_CHARS = 400;
@@ -67,8 +67,11 @@ export function cleanSearchTerms(text) {
  */
 export async function passagesWithRewrite({ indexes, question = "", recentQuestions = [], rewrite = null }) {
   const live = (indexes || []).filter((ix) => ix?.chunks?.length);
-  let searchTerms = question;
-  if (rewrite && needsRewrite(live, question)) {
+  // The file's own name ("manual-longo-teste-2.md") is not the subject: its words match the title, so they would
+  // hide that nothing else in the question was found.
+  const subject = withoutFileNames(question, live) || question;
+  let searchTerms = subject;
+  if (rewrite && needsRewrite(live, subject)) {
     const sample = documentSample(live);
     const words = await Promise.resolve()
       .then(() => rewrite({ question, recentQuestions, sample }))
@@ -77,4 +80,18 @@ export async function passagesWithRewrite({ indexes, question = "", recentQuesti
     if (words && !needsRewrite(live, words)) searchTerms = words;
   }
   return passagesAcross(live, question, searchTerms);
+}
+
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The question without the names of the attached files, with or without their extension, and without any other file name. */
+export function withoutFileNames(question = "", indexes = []) {
+  let text = String(question);
+  for (const ix of indexes) {
+    for (const name of documentFileNames(ix)) {
+      const base = name.replace(/\.[^.]+$/, "");
+      for (const part of [name, base]) text = text.replace(new RegExp(escapeRegExp(part), "gi"), " ");
+    }
+  }
+  return text.replace(/[\w-]+\.(md|txt|pdf|docx?|xlsx?|csv|pptx?|json)\b/gi, " ").replace(/\s+/g, " ").trim();
 }
