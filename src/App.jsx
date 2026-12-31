@@ -1979,15 +1979,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
             <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setNotificationsOpen((v) => {
-                    const next = !v;
-                    if (next) {
-                      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-                    }
-                    return next;
-                  });
-                }}
+                onClick={() => setNotificationsOpen((v) => !v)}
                 aria-label={t("app.notifCenter")}
                 title={t("app.notifCenter")}
                 className={cn(
