@@ -8,7 +8,8 @@ import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
 import { documentCitationSources, dropUnreadPages, locateSources } from "../lib/citationView.js";
 import { destroyPdfDocument } from "../lib/pdfDocument.js";
-import { buildDocumentIndex, documentSetKey, passagesAcross } from "../lib/ragDocuments.js";
+import { buildDocumentIndex, documentSetKey } from "../lib/ragDocuments.js";
+import { passagesWithRewrite } from "../lib/ragRewrite.js";
 import { getOcrPages } from "./ocr/ocrAttachments.js";
 import { deleteStoredDocument, loadChunks, loadDocumentIndexByKey, loadPdfFiles, ocrLinesKey, saveChunks, savePdfFiles } from "./ragIndexStore.js";
 
@@ -188,12 +189,13 @@ export async function loadAttachedCanvasDocument(documentKey) {
 /**
  * Passages of the earlier attached documents of a conversation (keys, most recent first) for a follow-up
  * question, for the prompt: whole documents when they are short, otherwise the best chunks of each in full
- * (see passagesAcross). "" when none.
+ * (see passagesAcross). When the question finds nothing, `rewrite` may offer search words (see passagesWithRewrite).
+ * "" when none.
  */
-export async function findDocumentPassages(documentKeys, question) {
+export async function findDocumentPassages(documentKeys, question, { rewrite = null, recentQuestions = [] } = {}) {
   const keys = (Array.isArray(documentKeys) ? documentKeys : [documentKeys]).filter(Boolean);
   const indexes = await Promise.all(keys.map((key) => loadDocumentIndexByKey(key).catch(() => null)));
-  return passagesAcross(indexes, question)
+  return (await passagesWithRewrite({ indexes, question, recentQuestions, rewrite }))
     .map(({ fileName, where, text }) => `["${fileName}", ${where}]\n${text}`)
     .join("\n\n");
 }

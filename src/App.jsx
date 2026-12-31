@@ -28,6 +28,7 @@ import { makeCoverageCheck } from "./services/deepResearchCoverage";
 import { prepareChatMemory } from "./lib/conversationMemory";
 import { mergeChatIntoCanvas } from "./lib/canvasHandoff";
 import { summarizeConversation } from "./services/conversationSummary";
+import { rewriteDocumentQuestion } from "./services/documentQuery";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import { NotificationsPage } from "./components/NotificationsPage.jsx";
@@ -1060,7 +1061,20 @@ export function App() {
         const sentDocumentKey = attachedDoc?.documentKey || textDocumentKey;
         const earlierDocumentKeys = recentDocumentKeys(baseHistory, { exclude: sentDocumentKey });
         const lastDocumentKey = sentDocumentKey || earlierDocumentKeys[0] || null;
-        const documentPassages = earlierDocumentKeys.length ? await findDocumentPassages(earlierDocumentKeys, promptText).catch(() => "") : "";
+        // When the question finds nothing in those documents, the chat's model may write search words for it (one call).
+        const documentPassages = earlierDocumentKeys.length
+          ? await findDocumentPassages(earlierDocumentKeys, promptText, {
+              recentQuestions: (baseHistory || []).filter((m) => m.role === "user").map((m) => m.text).slice(-2),
+              rewrite: ({ question, recentQuestions, sample }) =>
+                rewriteDocumentQuestion({
+                  question,
+                  recentQuestions,
+                  sample,
+                  modelChoice: options.model || getDefaultChatModel(),
+                  signal: controller.signal,
+                }),
+            }).catch(() => "")
+          : "";
         // A file with no question gets a short summary; the full text is one button away in the Canvas.
         const documentPrompt = attachedDoc && !promptText.trim()
           ? DOCUMENT_SUMMARY_REQUEST
