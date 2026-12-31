@@ -50,33 +50,73 @@ const pageLabel = (chunk) => (chunk.page ? `página ${chunk.page}` : "trecho");
  * [{ fileName, where, text }]; `where` is the line for a clear match and the page otherwise, for the citation.
  */
 export function followUpPassages(documentIndex, question = "") {
-  if (!documentIndex?.chunks?.length) return [];
-  const total = documentIndex.chunks.reduce((sum, c) => sum + c.text.length, 0);
-  if (total <= WHOLE_DOCUMENT_CHARS) {
-    return documentIndex.chunks.map((chunk) => ({ fileName: chunk.fileName, where: pageLabel(chunk), text: chunk.text }));
+  return passagesAcross([documentIndex], question);
+}
+
+/** Documents of one conversation that a follow-up question searches, at most this many. */
+export const CONVERSATION_DOCUMENTS = 4;
+
+/**
+ * Keys of the documents a conversation attached, most recent first, without `exclude`. `messages` are the
+ * chat's messages; each may carry the documentKey of the document it attached or was answered from.
+ */
+export function recentDocumentKeys(messages = [], { exclude = null, limit = CONVERSATION_DOCUMENTS } = {}) {
+  const keys = [];
+  for (const message of [...(messages || [])].reverse()) {
+    const key = message?.documentKey;
+    if (!key || key === exclude || keys.includes(key)) continue;
+    keys.push(key);
+    if (keys.length >= limit) break;
   }
+  return keys;
+}
+
+/** Chunks of one document for a follow-up question, best first. A page the question names comes first. */
+function rankedChunks(documentIndex, question) {
   const ranked = searchBm25(documentIndex.index, question, documentIndex.chunks.length).map(({ chunk }) => chunk);
   const page = requestedPage(question);
   // A question that names a page ("a segunda página") is about that page, even when the words match elsewhere.
   const onPage = page ? documentIndex.chunks.filter((c) => c.page === page) : [];
-  const candidates = onPage.length > 0
-    ? [...ranked.filter((c) => c.page === page), ...onPage.filter((c) => !ranked.includes(c))]
-    : ranked.length > 0 ? ranked : documentIndex.chunks;
+  if (onPage.length > 0) return [...ranked.filter((c) => c.page === page), ...onPage.filter((c) => !ranked.includes(c))];
+  return ranked.length > 0 ? ranked : documentIndex.chunks;
+}
+
+function passageOf(chunk, question) {
+  const found = pinpointLine(chunk, question);
+  const where = found.kind === "line" ? `${pageLabel(chunk)}, linha ${found.number}`
+    : found.kind === "table" ? `${pageLabel(chunk)}, tabela`
+    : pageLabel(chunk);
+  return { fileName: chunk.fileName, where, text: chunk.text };
+}
+
+/**
+ * Passages of several attached documents (one indexes array, most recent first) for a follow-up question, in
+ * one budget. A set that is short in total goes in whole, document by document. A longer one takes turns:
+ * the best chunk of each document, then the second best of each, and so on, within FOLLOW_UP_CHUNKS and
+ * FOLLOW_UP_CHARS (the first chunk always goes in), so every document is searched.
+ */
+export function passagesAcross(documentIndexes, question = "") {
+  const indexes = (documentIndexes || []).filter((ix) => ix?.chunks?.length);
+  if (indexes.length === 0) return [];
+  const total = indexes.reduce((sum, ix) => sum + ix.chunks.reduce((s, c) => s + c.text.length, 0), 0);
+  if (total <= WHOLE_DOCUMENT_CHARS) {
+    return indexes.flatMap((ix) => ix.chunks.map((chunk) => ({ fileName: chunk.fileName, where: pageLabel(chunk), text: chunk.text })));
+  }
+  const lists = indexes.map((ix) => rankedChunks(ix, question));
+  const longest = Math.max(...lists.map((list) => list.length));
   const picked = [];
   let chars = 0;
-  for (const chunk of candidates) {
-    if (picked.length >= FOLLOW_UP_CHUNKS) break;
-    if (picked.length > 0 && chars + chunk.text.length > FOLLOW_UP_CHARS) break;
-    picked.push(chunk);
-    chars += chunk.text.length;
+  turns: for (let round = 0; round < longest; round += 1) {
+    for (const list of lists) {
+      const chunk = list[round];
+      if (!chunk) continue;
+      if (picked.length >= FOLLOW_UP_CHUNKS) break turns;
+      if (picked.length > 0 && chars + chunk.text.length > FOLLOW_UP_CHARS) break turns;
+      picked.push(chunk);
+      chars += chunk.text.length;
+    }
   }
-  return picked.map((chunk) => {
-    const found = pinpointLine(chunk, question);
-    const where = found.kind === "line" ? `${pageLabel(chunk)}, linha ${found.number}`
-      : found.kind === "table" ? `${pageLabel(chunk)}, tabela`
-      : pageLabel(chunk);
-    return { fileName: chunk.fileName, where, text: chunk.text };
-  });
+  return picked.map((chunk) => passageOf(chunk, question));
 }
 
 // Ordinals before "página" / "page" / "página" in pt, es and en, so "a segunda página" finds page 2.

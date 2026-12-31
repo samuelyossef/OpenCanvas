@@ -15,6 +15,7 @@ import { SettingsView } from "./components/SettingsView";
 import { CanvasChatAnswer } from "./components/CanvasChatAnswer";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles, rememberOcrLines } from "./services/canvasExtraction.js";
+import { recentDocumentKeys } from "./lib/ragDocuments.js";
 import { DOCUMENT_CITATION_RULE, DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { languageForReply } from "./lib/messageLanguage.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
@@ -1052,14 +1053,15 @@ export function App() {
             });
           }
         }
-        // Follow-up question: the passages of the last attached document that match it go to the model.
-        const lastDocumentKey = attachedDoc?.documentKey || [...baseHistory].reverse().find((m) => m.documentKey)?.documentKey || null;
-        const documentPassages = !attachedDoc && lastDocumentKey ? await findDocumentPassages(lastDocumentKey, promptText).catch(() => "") : "";
+        // Follow-up question: the passages of every document attached earlier in this chat that match it go to the model.
+        const earlierDocumentKeys = recentDocumentKeys(baseHistory, { exclude: attachedDoc?.documentKey });
+        const lastDocumentKey = attachedDoc?.documentKey || earlierDocumentKeys[0] || null;
+        const documentPassages = earlierDocumentKeys.length ? await findDocumentPassages(earlierDocumentKeys, promptText).catch(() => "") : "";
         // A file with no question gets a short summary; the full text is one button away in the Canvas.
         const documentPrompt = attachedDoc && !promptText.trim()
           ? DOCUMENT_SUMMARY_REQUEST
           : documentPassages
-          ? `${promptText}\n\nTrechos do documento anexado antes (responda com base neles e cite a fonte entre colchetes):\n${documentPassages}`
+          ? `${promptText}\n\nTrechos dos documentos anexados antes (responda com base neles e cite a fonte entre colchetes):\n${documentPassages}`
           : promptText;
         const citationNote = attachedDoc && promptText.trim() ? DOCUMENT_CITATION_RULE : "";
 

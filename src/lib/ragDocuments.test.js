@@ -164,3 +164,53 @@ test("followUpPassages: as seis perguntas de teste do RAG sempre recebem trechos
     assert.ok(followUpPassages(doc, question).length > 0, `sem trechos para: ${question}`);
   }
 });
+
+test("recentDocumentKeys: mais recente primeiro, sem repetir, sem o documento excluído, até o limite", async () => {
+  const { recentDocumentKeys } = await import("./ragDocuments.js");
+  const messages = [
+    { documentKey: "a" },
+    { text: "sem anexo" },
+    { documentKey: "b" },
+    { documentKey: "a" },
+    { documentKey: "c" },
+    { documentKey: "d" },
+    { documentKey: "e" },
+  ];
+  assert.deepEqual(recentDocumentKeys(messages), ["e", "d", "c", "a"]);
+  assert.deepEqual(recentDocumentKeys(messages, { exclude: "e" }), ["d", "c", "a", "b"]);
+  assert.deepEqual(recentDocumentKeys(messages, { limit: 2 }), ["e", "d"]);
+  assert.deepEqual(recentDocumentKeys([]), []);
+  assert.deepEqual(recentDocumentKeys(undefined), []);
+});
+
+test("passagesAcross: documentos curtos juntos vão inteiros, cada um na sua ordem", async () => {
+  const { passagesAcross, buildDocumentIndex: build } = await import("./ragDocuments.js");
+  const a = await build([{ source: { fileName: "a.pdf", page: 1 }, origin: "ocr", lines: [{ text: "Prazo de entrega: 30 dias", score: 0.9 }] }]);
+  const b = await build([{ source: { fileName: "b.pdf", page: 1 }, origin: "ocr", lines: [{ text: "Prazo de pagamento: 10 dias", score: 0.9 }] }]);
+  const passages = passagesAcross([a, b], "qual o prazo?");
+  assert.deepEqual(passages.map((p) => p.fileName), ["a.pdf", "b.pdf"]);
+  assert.equal(passages[0].text, a.chunks[0].text);
+});
+
+test("passagesAcross: documentos longos dividem o orçamento, e cada um tem o seu melhor trecho", async () => {
+  const { passagesAcross, buildDocumentIndex: build, FOLLOW_UP_CHARS, FOLLOW_UP_CHUNKS } = await import("./ragDocuments.js");
+  const filler = (n, word) => Array.from({ length: n }, (_, i) => ({ text: `Linha ${i} de ${word} com texto corrente, sem tema específico.`, score: 0.9 }));
+  const longDoc = (fileName, special) => build([1, 2, 3, 4, 5, 6, 7, 8].map((page) => ({
+    source: { fileName, page },
+    origin: "ocr",
+    lines: page === 4 ? [...filler(60, fileName), { text: special, score: 0.9 }, ...filler(60, fileName)] : filler(120, fileName),
+  })));
+  const a = await longDoc("contrato.pdf", "Multa de rescisão antecipada: 35% do valor do contrato.");
+  const b = await longDoc("anexo.pdf", "Garantia de rescisão antecipada: depósito de três meses.");
+  const passages = passagesAcross([a, b], "qual a multa da rescisão antecipada?");
+  assert.ok(passages.length <= FOLLOW_UP_CHUNKS);
+  assert.ok(passages.reduce((s, p) => s + p.text.length, 0) <= FOLLOW_UP_CHARS);
+  assert.ok(passages.some((p) => p.fileName === "contrato.pdf"), "o contrato entra");
+  assert.ok(passages.some((p) => p.fileName === "anexo.pdf"), "o anexo também entra");
+});
+
+test("passagesAcross: sem documentos não há trechos", async () => {
+  const { passagesAcross } = await import("./ragDocuments.js");
+  assert.deepEqual(passagesAcross([]), []);
+  assert.deepEqual(passagesAcross([null, undefined]), []);
+});
