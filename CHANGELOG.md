@@ -6,7 +6,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Changed
 
-- **Background agent without subagents:** background tasks run as one agent by default. The `task` delegation tool is hidden from the model and refused if called, so every write still waits for approval in the task that asked for it.
+- **Background agent without subagents:** background tasks run as one agent by default. Only the app tools (`app_search`, `app_read`, `app_write`) are offered to the model: Deep Agents' `task` delegation and file tools are hidden and refused if called. Every write still waits for approval in the task that asked for it.
 
 ## [1.0.0] - 2026-12-31
 

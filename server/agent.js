@@ -11,22 +11,23 @@ export const MAX_MODEL_CALLS = 40;
 /** Background tasks run without subagents unless the caller asks for them: one agent does the whole task. */
 export const SUBAGENTS_DEFAULT = false;
 
-const TASK_TOOL = "task";
+/** The only tools a background task has: the app tools. Deep Agents' `task` (subagents) and file tools are hidden. */
+const BACKGROUND_TOOLS = new Set(["app_search", "app_read", "app_write"]);
 
-/** Hides Deep Agents' `task` tool (the subagent delegation) and refuses it if the model calls it anyway. */
-export const noSubagentsMiddleware = createMiddleware({
-  name: "no_subagents",
+/** Keeps only the app tools for the model and refuses any other tool call, as a fallback. */
+export const backgroundToolsMiddleware = createMiddleware({
+  name: "background_tools",
   wrapModelCall(request, handler) {
     return handler({
       ...request,
-      tools: request.tools?.filter((tool) => tool.name !== TASK_TOOL),
+      tools: request.tools?.filter((tool) => !tool.name || BACKGROUND_TOOLS.has(tool.name)),
     });
   },
   wrapToolCall(request, handler) {
     const { name, id } = request.toolCall;
-    if (name !== TASK_TOOL) return handler(request);
+    if (!name || BACKGROUND_TOOLS.has(name)) return handler(request);
     return new ToolMessage({
-      content: "Error: subagentes estão desligados nesta tarefa. Faça o trabalho você mesmo.",
+      content: `Error: a ferramenta ${name} não está disponível nesta tarefa. Use só app_search, app_read ou app_write.`,
       tool_call_id: id ?? "",
       name,
       status: "error",
@@ -84,7 +85,7 @@ export class UsageMeter extends BaseCallbackHandler {
 /** `fallback` answers when the main model fails, as in the chat (for example, a model the key cannot use). */
 export function buildAgent({ model, fallback, tools, checkpointer, config, subagents = SUBAGENTS_DEFAULT }) {
   const middleware = [];
-  if (!subagents) middleware.push(noSubagentsMiddleware);
+  if (!subagents) middleware.push(backgroundToolsMiddleware);
   if (fallback) middleware.push(modelFallbackMiddleware(fallback));
   return createDeepAgent({
     model,
