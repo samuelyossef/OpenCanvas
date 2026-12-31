@@ -35,6 +35,42 @@ export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PE
   });
 }
 
+/** A document this short goes to the model whole with a follow-up question. */
+export const WHOLE_DOCUMENT_CHARS = 24000;
+/** Longer documents: the best chunks for a follow-up question, at most this many and this many characters. */
+export const FOLLOW_UP_CHUNKS = 6;
+export const FOLLOW_UP_CHARS = 24000;
+
+const pageLabel = (chunk) => (chunk.page ? `página ${chunk.page}` : "trecho");
+
+/**
+ * Passages of an attached document for a follow-up question: full chunks, never a few lines.
+ * A short document goes in whole, in reading order. A long one gives its best chunks, best first, within
+ * FOLLOW_UP_CHUNKS and FOLLOW_UP_CHARS (the first chunk always goes in). Returns
+ * [{ fileName, where, text }]; `where` is the line for a clear match and the page otherwise, for the citation.
+ */
+export function followUpPassages(documentIndex, question = "") {
+  if (!documentIndex?.chunks?.length) return [];
+  const total = documentIndex.chunks.reduce((sum, c) => sum + c.text.length, 0);
+  if (total <= WHOLE_DOCUMENT_CHARS) {
+    return documentIndex.chunks.map((chunk) => ({ fileName: chunk.fileName, where: pageLabel(chunk), text: chunk.text }));
+  }
+  const picked = [];
+  let chars = 0;
+  for (const { chunk } of searchBm25(documentIndex.index, question, FOLLOW_UP_CHUNKS)) {
+    if (picked.length > 0 && chars + chunk.text.length > FOLLOW_UP_CHARS) break;
+    picked.push(chunk);
+    chars += chunk.text.length;
+  }
+  return picked.map((chunk) => {
+    const found = pinpointLine(chunk, question);
+    const where = found.kind === "line" ? `${pageLabel(chunk)}, linha ${found.number}`
+      : found.kind === "table" ? `${pageLabel(chunk)}, tabela`
+      : pageLabel(chunk);
+    return { fileName: chunk.fileName, where, text: chunk.text };
+  });
+}
+
 /**
  * Where in a chunk the answer is. Returns one of:
  * - { kind: "line", number, excerpt }: a line is clearly the best match (number = line in the page, 1-based);
