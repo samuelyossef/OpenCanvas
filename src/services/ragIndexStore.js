@@ -109,12 +109,16 @@ export async function loadPdfFiles(key) {
   }
 }
 
-/** Removes everything stored for a document key: its chunks, its Canvas text and its PDFs. */
+/** Where the lines read by the OCR are kept for a document key. */
+export const ocrLinesKey = (key) => `${key}#ocr`;
+
+/** Removes everything stored for a document key: its chunks, its Canvas text, its OCR lines and its PDFs. */
 export async function deleteStoredDocument(key) {
   if (!key) return;
   await Promise.all([
     runRequest("readwrite", (store) => store.delete(key)),
     runRequest("readwrite", (store) => store.delete(`${key}#canvas`)),
+    runRequest("readwrite", (store) => store.delete(ocrLinesKey(key))),
     runRequest("readwrite", (store) => store.delete(key), PDF_STORE),
   ]);
 }

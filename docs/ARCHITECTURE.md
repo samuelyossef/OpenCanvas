@@ -70,5 +70,6 @@ The published site contains only the web app and the Composio proxy. The local s
 | Deep Research steps | `src/services/deepResearch*.js`, `src/lib/researchSteps.js` |
 | Canvas spreadsheets | `src/lib/canvasSpreadsheet.js`, `src/lib/workbookEdit.js`, `src/components/CanvasSpreadsheetView.jsx` |
 | Canvas versions | `src/lib/canvasVersions.js` |
+| Original document panel | `src/components/OriginalDocumentPanel.jsx`, `src/components/extend/pdf-viewer.tsx` (EmbedPDF), `src/lib/passageRects.js` |
 | Interface text | `src/i18n/en.js`, `pt.js`, `es.js` (all three) |
 | Background agents | `server/runner.js`, `server/appTools.js` |

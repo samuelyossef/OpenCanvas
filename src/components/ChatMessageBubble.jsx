@@ -6,7 +6,7 @@ import { Bot, ChevronDown, Copy, Download, Edit3, Eye, Loader2, PenLine, RotateC
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
 import { CitationProvider } from "./Citation.jsx";
-import { withDocumentCitations } from "../lib/citationView.js";
+import { claimForSource, withDocumentCitations } from "../lib/citationView.js";
 import { ToolCallsSection } from "./ToolCallsSection";
 import { AgentTaskCard } from "./AgentTaskCard";
 import { isToolUseStep } from "../lib/requestMode.js";
@@ -398,7 +398,11 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
 
         {message.sources?.length > 0 && (
           <div className="pt-2">
-            <SourcesList sources={message.sources} />
+            <SourcesList
+              sources={message.sources}
+              claimFor={(source) => claimForSource(message.text, citedSources, source)}
+              onOpenPage={hasStoredDocument ? openCitedPage : null}
+            />
           </div>
         )}
 

@@ -1,9 +1,13 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
 import { t } from "../i18n";
+import { citedPlace } from "../lib/citationView.js";
 
-/** Numbered list of web search sources, with links that open in a new tab. */
-export function SourcesList({ sources = [], title = null, className = "" }) {
+/**
+ * Numbered list of sources: web pages open in a new tab, and passages of an attached document open the
+ * original at the cited place (`onOpenPage`). `claimFor` gives the sentence of the answer that cites a source.
+ */
+export function SourcesList({ sources = [], title = null, className = "", onOpenPage = null, claimFor = () => "" }) {
   if (!sources?.length) return null;
   return (
     <div className={className}>
@@ -22,7 +26,7 @@ export function SourcesList({ sources = [], title = null, className = "" }) {
           return (
             <li key={`${src.uri}-${i}`} className="text-[12px] leading-snug">
               {isDocument && src.excerpt ? (
-                <details className="group max-w-full">
+                <details className="group inline-block max-w-full align-top">
                   <summary className="inline-flex max-w-full cursor-pointer list-none items-center gap-1.5 text-neutral-600 hover:text-neutral-900">
                     {body}
                   </summary>
@@ -42,6 +46,15 @@ export function SourcesList({ sources = [], title = null, className = "" }) {
                   {body}
                   <ExternalLink className="size-3 shrink-0 text-neutral-400" />
                 </a>
+              )}
+              {isDocument && onOpenPage && (
+                <button
+                  type="button"
+                  onClick={() => onOpenPage(citedPlace(src, claimFor(src)))}
+                  className="ml-2 cursor-pointer text-[11px] font-medium text-neutral-500 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-900"
+                >
+                  {t("pdf.openOriginal")}
+                </button>
               )}
             </li>
           );
