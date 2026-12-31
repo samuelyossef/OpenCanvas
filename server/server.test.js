@@ -122,19 +122,35 @@ test("a paused task resumes in a new runner, as after a restart", async () => {
   assert.equal(second.apps.executed.length, 1);
 });
 
-test("a subagent's write also pauses", async () => {
-  // The first model call is the main agent's, the second the subagent's.
+test("background tasks refuse subagents, so no write runs through one", async () => {
+  // The model tries to delegate; the task tool is refused and the task goes on without it.
   let calls = 0;
   const ctx = setup("subagent", (messages) => {
-    if (ToolMessage.isInstance(messages.at(-1))) return new AIMessage("fim");
+    if (ToolMessage.isInstance(messages.at(-1))) {
+      assert.match(messages.at(-1).text, /subagentes estão desligados/);
+      return new AIMessage("fim");
+    }
     calls += 1;
-    return calls === 1
-      ? call("task", { description: "crie a issue", subagent_type: "general-purpose" }, "t1")
-      : call("app_write", { slug: "GITHUB_CREATE_ISSUE" }, "w1");
+    return call("task", { description: "crie a issue", subagent_type: "general-purpose" }, "t1");
   });
   const task = await runTask(ctx);
-  assert.equal(task.status, "waiting_approval");
+  assert.equal(calls, 1);
+  assert.equal(task.status, "done");
   assert.equal(ctx.apps.executed.length, 0);
+});
+
+test("the task tool is hidden from the model when subagents are off", async () => {
+  const seen = [];
+  const { noSubagentsMiddleware } = await import("./agent.js");
+  const request = { tools: [{ name: "task" }, { name: "app_read" }], toolCall: null };
+  noSubagentsMiddleware.wrapModelCall(request, (r) => seen.push(r.tools.map((t) => t.name)));
+  assert.deepEqual(seen, [["app_read"]]);
+  const refused = await noSubagentsMiddleware.wrapToolCall(
+    { toolCall: { name: "task", id: "t9", args: {} } },
+    () => assert.fail("must not run"),
+  );
+  assert.equal(refused.status, "error");
+  assert.match(refused.content, /desligados/);
 });
 
 test("app_read runs only tools marked read-only", async () => {
