@@ -127,7 +127,7 @@ test("background tasks refuse subagents, so no write runs through one", async ()
   let calls = 0;
   const ctx = setup("subagent", (messages) => {
     if (ToolMessage.isInstance(messages.at(-1))) {
-      assert.match(messages.at(-1).text, /subagentes estão desligados/);
+      assert.match(messages.at(-1).text, /não está disponível/);
       return new AIMessage("fim");
     }
     calls += 1;
@@ -139,18 +139,20 @@ test("background tasks refuse subagents, so no write runs through one", async ()
   assert.equal(ctx.apps.executed.length, 0);
 });
 
-test("the task tool is hidden from the model when subagents are off", async () => {
+test("background tasks keep only the app tools and refuse the rest", async () => {
   const seen = [];
-  const { noSubagentsMiddleware } = await import("./agent.js");
-  const request = { tools: [{ name: "task" }, { name: "app_read" }], toolCall: null };
-  noSubagentsMiddleware.wrapModelCall(request, (r) => seen.push(r.tools.map((t) => t.name)));
+  const { backgroundToolsMiddleware } = await import("./agent.js");
+  const request = { tools: [{ name: "task" }, { name: "ls" }, { name: "write_file" }, { name: "app_read" }], toolCall: null };
+  backgroundToolsMiddleware.wrapModelCall(request, (r) => seen.push(r.tools.map((t) => t.name)));
   assert.deepEqual(seen, [["app_read"]]);
-  const refused = await noSubagentsMiddleware.wrapToolCall(
-    { toolCall: { name: "task", id: "t9", args: {} } },
-    () => assert.fail("must not run"),
-  );
-  assert.equal(refused.status, "error");
-  assert.match(refused.content, /desligados/);
+  for (const name of ["task", "write_file"]) {
+    const refused = await backgroundToolsMiddleware.wrapToolCall(
+      { toolCall: { name, id: "t9", args: {} } },
+      () => assert.fail("must not run"),
+    );
+    assert.equal(refused.status, "error");
+    assert.match(refused.content, /não está disponível/);
+  }
 });
 
 test("app_read runs only tools marked read-only", async () => {
