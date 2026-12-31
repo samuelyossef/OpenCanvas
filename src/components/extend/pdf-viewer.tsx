@@ -1714,9 +1714,11 @@ function PDFViewerScroller({
 // A cited passage sits this far from the top of the viewer, in percent.
 const CITED_PASSAGE_ALIGN = 30
 
-// The first zoom and the resize of the panel each scroll the viewer again, one frame later, from the
-// position they had before. The cited place is asked for again after them.
-const CITED_SCROLL_TIMES_MS = [0, 120, 350]
+// The first zoom and the resize of the panel each scroll the viewer again, from the position they had
+// before, when the browser draws a frame. So the cited place is asked for again over the next frames.
+// Counting drawn frames, not time, also covers a slow computer and a window that was in the background.
+const CITED_SCROLL_TRIES = 8
+const CITED_SCROLL_INTERVAL_MS = 120
 const USER_SCROLL_EVENTS = ["wheel", "pointerdown", "touchstart", "keydown"]
 
 /** Text of a page in pieces, with the box of every character. */
@@ -1780,8 +1782,12 @@ function useCitedPassage({
     if (!layoutReady || isGated) return
 
     let cancelled = false
-    const timers: number[] = []
-    const stopScrolling = () => timers.forEach(window.clearTimeout)
+    let timer = 0
+    let frame = 0
+    const stopScrolling = () => {
+      window.clearTimeout(timer)
+      window.cancelAnimationFrame(frame)
+    }
     const pageIndex = Math.min(
       Math.max(highlight.pageNumber - 1, 0),
       pdfDocument.pageCount - 1
@@ -1793,7 +1799,7 @@ function useCitedPassage({
 
       setPassage(rects.length ? { pageIndex, rects } : null)
       onResolvedRef.current?.(rects.length > 0)
-      const scrollToCitation = () =>
+      const scrollToCitation = (triesLeft: number) => {
         scrollCapability.forDocument(documentId).scrollToPage({
           pageNumber: pageIndex + 1,
           ...(first
@@ -1804,10 +1810,15 @@ function useCitedPassage({
             : {}),
           behavior: "auto",
         })
-
-      for (const delay of CITED_SCROLL_TIMES_MS) {
-        timers.push(window.setTimeout(scrollToCitation, delay))
+        if (triesLeft <= 1) return
+        timer = window.setTimeout(() => {
+          frame = window.requestAnimationFrame(() =>
+            scrollToCitation(triesLeft - 1)
+          )
+        }, CITED_SCROLL_INTERVAL_MS)
       }
+
+      scrollToCitation(CITED_SCROLL_TRIES)
       for (const name of USER_SCROLL_EVENTS) {
         window.addEventListener(name, stopScrolling, { once: true })
       }
