@@ -76,9 +76,12 @@ export function recentDocumentKeys(messages = [], { exclude = null, limit = CONV
   return keys;
 }
 
-/** Chunks of one document for a follow-up question, best first. A page the question names comes first. */
-function rankedChunks(documentIndex, question) {
-  const ranked = searchBm25(documentIndex.index, question, documentIndex.chunks.length).map(({ chunk }) => chunk);
+/**
+ * Chunks of one document for a follow-up question, best first. A page the question names comes first.
+ * `searchTerms` (default: the question) is what the words are matched with; the page still comes from the question.
+ */
+function rankedChunks(documentIndex, question, searchTerms = question) {
+  const ranked = searchBm25(documentIndex.index, searchTerms, documentIndex.chunks.length).map(({ chunk }) => chunk);
   const page = requestedPage(question);
   // A question that names a page ("a segunda página") is about that page, even when the words match elsewhere.
   const onPage = page ? documentIndex.chunks.filter((c) => c.page === page) : [];
@@ -86,8 +89,8 @@ function rankedChunks(documentIndex, question) {
   return ranked.length > 0 ? ranked : documentIndex.chunks;
 }
 
-function passageOf(chunk, question) {
-  const found = pinpointLine(chunk, question);
+function passageOf(chunk, searchTerms) {
+  const found = pinpointLine(chunk, searchTerms);
   const where = found.kind === "line" ? `${pageLabel(chunk)}, linha ${found.number}`
     : found.kind === "table" ? `${pageLabel(chunk)}, tabela`
     : pageLabel(chunk);
@@ -100,14 +103,14 @@ function passageOf(chunk, question) {
  * the best chunk of each document, then the second best of each, and so on, within FOLLOW_UP_CHUNKS and
  * FOLLOW_UP_CHARS (the first chunk always goes in), so every document is searched.
  */
-export function passagesAcross(documentIndexes, question = "") {
+export function passagesAcross(documentIndexes, question = "", searchTerms = question) {
   const indexes = (documentIndexes || []).filter((ix) => ix?.chunks?.length);
   if (indexes.length === 0) return [];
   const total = indexes.reduce((sum, ix) => sum + ix.chunks.reduce((s, c) => s + c.text.length, 0), 0);
   if (total <= WHOLE_DOCUMENT_CHARS) {
     return indexes.flatMap((ix) => ix.chunks.map((chunk) => ({ fileName: chunk.fileName, where: pageLabel(chunk), text: chunk.text })));
   }
-  const lists = indexes.map((ix) => rankedChunks(ix, question));
+  const lists = indexes.map((ix) => rankedChunks(ix, question, searchTerms));
   const longest = Math.max(...lists.map((list) => list.length));
   const picked = [];
   let chars = 0;
@@ -121,7 +124,7 @@ export function passagesAcross(documentIndexes, question = "") {
       chars += chunk.text.length;
     }
   }
-  return picked.map((chunk) => passageOf(chunk, question));
+  return picked.map((chunk) => passageOf(chunk, searchTerms));
 }
 
 // Ordinals before "página" / "page" / "página" in pt, es and en, so "a segunda página" finds page 2.
