@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CitedText } from "./Citation.jsx";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDown,
@@ -315,7 +316,7 @@ export const DataTableBlockView = memo(function DataTableBlockView({
               <tr key={rIdx} className="transition-colors hover:bg-neutral-50/90">
                 {headers.map((_, cIdx) => (
                   <td key={cIdx} style={{ textAlign: alignments[cIdx] || "left" }} className="px-3.5 py-2 align-top">
-                    {stripInlineMarkdown(row[cIdx] ?? "")}
+                    <CitedText text={stripInlineMarkdown(row[cIdx] ?? "")} />
                   </td>
                 ))}
               </tr>

@@ -1,9 +1,11 @@
 import { t } from "../i18n";
 
-import React, { lazy, memo, Suspense, useState } from "react";
+import React, { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import "./ui";
 import { SourcesList } from "./SourcesList";
+import { CitationProvider } from "./Citation.jsx";
+import { withDocumentCitations } from "../lib/citationView.js";
 
 import CanvasRichDocument from "./CanvasRichDocument";
 const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
@@ -27,6 +29,20 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
 }) {
   const [pdfOpen, setPdfOpen] = useState(false);
   const [pdfPage, setPdfPage] = useState(1);
+
+  const openPage = useCallback(({ page }) => {
+    setPdfPage(page || 1);
+    setPdfOpen(true);
+  }, []);
+  // A reference clicked in the chat opens its page here.
+  const pdfTarget = canvasData?.pdfTarget;
+  useEffect(() => {
+    if (pdfTarget) openPage(pdfTarget);
+  }, [pdfTarget, openPage]);
+  const citedSources = useMemo(
+    () => withDocumentCitations(canvasData?.content, canvasData?.sources || []),
+    [canvasData?.content, canvasData?.sources]
+  );
 
   if (canvasData?.mode === "image" && canvasData?.imageUrl) {
     return (
@@ -142,10 +158,15 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
           )}
 
           {canvasData?.content ? (
-            <CanvasRichDocument
-              content={canvasData.content}
-              onContentChange={(content) => onUpdateCanvasData({ content }, canvasChatId)}
-            />
+            <CitationProvider
+              sources={citedSources}
+              onOpenPage={canvasData.pdfPages && canvasData.documentKey ? openPage : null}
+            >
+              <CanvasRichDocument
+                content={canvasData.content}
+                onContentChange={(content) => onUpdateCanvasData({ content }, canvasChatId)}
+              />
+            </CitationProvider>
           ) : (
             <p className="py-12 text-center text-sm text-neutral-400">
               {isPureTextCanvas

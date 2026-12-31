@@ -8,6 +8,7 @@ import { cn, parseMarkdownTableLines, parseSortableNumber, stripInlineMarkdown, 
 import { DataChartBlockView } from "./DataElements.jsx";
 import { parseChartFence } from "../lib/dataParsers.js";
 import { DataTableBlockView as ChatDataTableBlockView } from "./DataElements.jsx";
+import { CitedText } from "./Citation.jsx";
 
 // 6. COMPONENTES DE UI (FORMATADOR, COMPOSER, MENSAGENS, CANVAS E PÁGINAS)
 // ============================================================================
@@ -52,25 +53,27 @@ export const InlineFormattedText = memo(function InlineFormattedText({ text }) {
 
     while ((match = regex.exec(raw)) !== null) {
       if (match.index > lastIndex) {
-        parts.push({ type: "text", value: raw.slice(lastIndex, match.index) });
+        parts.push({ type: "text", value: raw.slice(lastIndex, match.index), start: lastIndex });
       }
       const token = match[0];
-      if (token.startsWith("**")) parts.push({ type: "bold", value: token.slice(2, -2) });
+      if (token.startsWith("**")) parts.push({ type: "bold", value: token.slice(2, -2), start: match.index + 2 });
       else if (token.startsWith("`")) parts.push({ type: "code", value: token.slice(1, -1) });
-      else if (token.startsWith("*")) parts.push({ type: "italic", value: token.slice(1, -1) });
+      else if (token.startsWith("*")) parts.push({ type: "italic", value: token.slice(1, -1), start: match.index + 1 });
       else if (match[2] && match[3]) parts.push({ type: "link", label: match[2], href: match[3] });
       lastIndex = regex.lastIndex;
     }
 
-    if (lastIndex < raw.length) parts.push({ type: "text", value: raw.slice(lastIndex) });
+    if (lastIndex < raw.length) parts.push({ type: "text", value: raw.slice(lastIndex), start: lastIndex });
     return parts;
   }, [text]);
+
+  const cited = (token) => <CitedText text={token.value} context={String(text || "")} offset={token.start} />;
 
   return (
     <>
       {tokens.map((token, idx) => {
-        if (token.type === "bold") return <strong key={idx} className="font-semibold text-neutral-900">{token.value}</strong>;
-        if (token.type === "italic") return <em key={idx} className="italic text-neutral-700">{token.value}</em>;
+        if (token.type === "bold") return <strong key={idx} className="font-semibold text-neutral-900">{cited(token)}</strong>;
+        if (token.type === "italic") return <em key={idx} className="italic text-neutral-700">{cited(token)}</em>;
         if (token.type === "code") {
           return (
             <code
@@ -94,7 +97,7 @@ export const InlineFormattedText = memo(function InlineFormattedText({ text }) {
             </a>
           );
         }
-        return <React.Fragment key={idx}>{token.value}</React.Fragment>;
+        return <React.Fragment key={idx}>{cited(token)}</React.Fragment>;
       })}
     </>
   );

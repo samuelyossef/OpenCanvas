@@ -11,8 +11,9 @@ import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
+import { InlineFormattedText } from "./components/ui";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
-import { extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles } from "./services/canvasExtraction.js";
+import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles } from "./services/canvasExtraction.js";
 import { DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { languageForReply } from "./lib/messageLanguage.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
@@ -574,21 +575,33 @@ export function App() {
   );
 
   const handleOpenMessageInCanvas = useCallback(
-    async (message) => {
+    async (message, citedSource = null) => {
       soundEngine.play("canvas");
       const currentChat = latestChatRef.current;
       setSettingsPageOpen(false);
 
       // Document attached in this chat: the paged text (with tables and OCR sources), not the summary.
-      if (message.documentKey) {
-        const stored = await loadAttachedCanvasDocument(message.documentKey);
+      const documentKey = citedSource?.documentKey || message.documentKey;
+      // From a reference, the page viewer opens at the cited page. `at` makes a second click count.
+      const page = citedSource?.pdfPage ?? null;
+      const pdfTarget = page ? { page, at: Date.now() } : null;
+      // Already open in the Canvas: only the page changes, so edits made there stay.
+      if (citedSource && documentKey && currentChat.canvasData?.documentKey === documentKey) {
+        updateChatById(currentChat.id, (prev) => ({ ...prev, canvasData: { ...prev.canvasData, pdfTarget } }));
+        setCanvasTab("preview");
+        setCanvasOpen(true);
+        return;
+      }
+      if (documentKey) {
+        const stored = await loadAttachedCanvasDocument(documentKey);
         if (stored) {
           updateChatById(currentChat.id, {
             canvasData: {
               title: stored.title,
               content: stored.content,
-              documentKey: message.documentKey,
-              pdfPages: Boolean(message.pdfPages),
+              documentKey,
+              pdfPages: Boolean(message.pdfPages || pdfTarget),
+              pdfTarget,
               mode: "text",
               isResearchArtifact: false,
               sources: [],
@@ -600,6 +613,10 @@ export function App() {
           setCanvasOpen(true);
           return;
         }
+      }
+      if (citedSource) {
+        toastStore.add({ text: t("citation.documentGone"), tone: "error", duration: 5000 });
+        return;
       }
 
       if (message.generatedImageUrl) {
@@ -1218,6 +1235,17 @@ export function App() {
         if (sentDocumentPages.length && result.text) {
           result = { ...result, text: validateDocumentCitations(result.text, sentDocumentPages).text };
         }
+
+        // Each document citation gets a number and the passage behind it, for the reference card.
+        const webSources = result.sources || [];
+        const cited = await documentSourcesFor({
+          text: result.text,
+          files,
+          documentKey: lastDocumentKey,
+          pdfPages: attachedDoc ? attachedDoc.pdfPages : baseHistory.some((m) => m.documentKey === lastDocumentKey && m.pdfPages),
+          firstIndex: Math.max(0, ...webSources.map((s, i) => s.index ?? i + 1)) + 1,
+        }).catch(() => ({ text: result.text, sources: [] }));
+        result = { ...result, text: cited.text, sources: [...webSources, ...cited.sources] };
 
         const docWorthy =
           Boolean(decisionInsights?.openInCanvas) ||
@@ -2641,7 +2669,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
                                     : "mr-6 bg-neutral-50 text-neutral-700"
                                 )}
                               >
-                                {cm.text}
+                                {cm.role === "user" ? cm.text : <InlineFormattedText text={cm.text} />}
                               </div>
                               {cm.role === "user" && (
                                 <button

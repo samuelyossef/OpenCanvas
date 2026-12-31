@@ -1,0 +1,101 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  claimBefore,
+  describeSource,
+  documentCitationSources,
+  dropUnreadPages,
+  findCitations,
+  passageForClaim,
+  splitCitations,
+  withDocumentCitations,
+} from "./citationView.js";
+
+const TABLE = [
+  "Página 2: tabela de vendas por região",
+  "| Região | Unidades | Receita (R$) | Margem |",
+  "| --- | --- | --- | --- |",
+  "| Sul | 540 | 6.750 | 34% |",
+  "| Sudeste | 380 | 4.750 | 31% |",
+].join("\n");
+
+test("finds numbered citations and every document format the model writes", () => {
+  const cites = findCitations(
+    'A [1][3] b [2, 4] c [Fonte: "x y.pdf", página 1] d [rel.pdf, página 2, tabela] e ["rel.pdf", página 3, linha 1] f [Source: "a.docx"]'
+  );
+  assert.deepEqual(cites.map((c) => c.numbers ?? [c.fileName, c.page]), [
+    [1], [3], [2, 4], ["x y.pdf", 1], ["rel.pdf", 2], ["rel.pdf", 3], ["a.docx", null],
+  ]);
+});
+
+test("links, notes and years are not citations", () => {
+  assert.deepEqual(findCitations("[1](https://a.com) [2026] [nota] [ver página 2] [a.pdf](https://a.com)"), []);
+});
+
+test("splits at known sources and leaves unknown numbers as text", () => {
+  const sources = [{ index: 1, uri: "https://a.com" }, { index: 3, uri: "https://c.com" }];
+  const parts = splitCitations("Fato [1][3]. Outro [9].", sources);
+  assert.deepEqual(parts.map((p) => p.text ?? p.source.index), ["Fato", 1, 3, ". Outro [9]."]);
+  assert.deepEqual(splitCitations("Lista[1]", []).map((p) => p.text), ["Lista[1]"]);
+});
+
+test("the claim is the sentence before the citation, also when the period comes first", () => {
+  const text = "Primeira frase [1]. A receita foi de **R$ 4.750** [2].";
+  assert.equal(claimBefore(text, text.indexOf("[2]")), "A receita foi de R$ 4.750");
+  assert.equal(claimBefore("Frase um. Frase dois. [1]", 22), "Frase dois.");
+});
+
+test("the quote is the table row with the cited value, next to its header", () => {
+  const { snippet, quote } = passageForClaim(TABLE, "A receita da região Sudeste foi de R$ 4.750, com 380 unidades");
+  assert.equal(quote, "Sudeste · 380 · 4.750 · 31%");
+  assert.ok(snippet.startsWith("Região · Unidades · Receita (R$) · Margem Sudeste"));
+});
+
+test("the quote is a sentence of the source, and it stays inside the snippet", () => {
+  const excerpt = `${"Texto inicial longo ".repeat(20)}. When called with a Promise, the component suspends until it resolves. Next.`;
+  const { snippet, quote } = passageForClaim(excerpt, "The component suspends with a Promise until it resolves");
+  assert.equal(quote, "When called with a Promise, the component suspends until it resolves.");
+  assert.ok(snippet.includes(quote));
+  assert.ok(snippet.indexOf(quote) < 80);
+});
+
+test("without a real match nothing is highlighted", () => {
+  const { snippet, quote } = passageForClaim("Conteúdo sobre jardins.", "O lucro subiu 12%");
+  assert.equal(quote, "");
+  assert.equal(snippet, "Conteúdo sobre jardins.");
+  assert.deepEqual(passageForClaim("", "x"), { snippet: "", quote: "" });
+});
+
+test("document citations become one source per page, only for pages that were read", () => {
+  const text = "Sudeste: 4.750 [rel.pdf, página 2, tabela]. Sul: 6.750 [\"rel.pdf\", página 2, linha 4]. Inventado [rel.pdf, página 9].";
+  const sources = documentCitationSources(text, {
+    passages: [{ fileName: "rel.pdf", page: 1, text: "Capa" }, { fileName: "rel.pdf", page: 2, text: TABLE }],
+    firstIndex: 3,
+    extra: { documentKey: "k" },
+  });
+  assert.equal(sources.length, 1);
+  assert.deepEqual([sources[0].index, sources[0].page, sources[0].documentKey, sources[0].excerpt], [3, 2, "k", TABLE]);
+});
+
+test("a page the document does not have is removed; other files stay", () => {
+  const passages = [{ fileName: "rel.pdf", page: 2, text: TABLE }];
+  assert.equal(
+    dropUnreadPages("A [rel.pdf, página 2]. B [rel.pdf, página 8]. C [outro.pdf, página 8] [1].", passages),
+    "A [rel.pdf, página 2]. B. C [outro.pdf, página 8] [1]."
+  );
+});
+
+test("older messages get their document citations numbered after the web sources", () => {
+  const list = withDocumentCitations('A [1]. B [Fonte: "r.pdf", página 1].', [{ index: 1, uri: "https://a.com" }]);
+  assert.deepEqual(list.map((s) => [s.index, s.fileName ?? null]), [[1, null], [2, "r.pdf"]]);
+});
+
+test("describes web and document sources, and never links an unsafe address", () => {
+  assert.deepEqual(describeSource({ uri: "https://www.react.dev/x", title: "use" }), {
+    url: "https://www.react.dev/x", isDocument: false, domain: "react.dev", title: "use",
+  });
+  assert.equal(describeSource({ uri: "https://vertexaisearch.cloud.google.com/r/1", title: "vite.dev", domain: "" }).domain, "vite.dev");
+  assert.equal(describeSource({ uri: "javascript:alert(1)", title: "x" }).url, null);
+  const doc = describeSource({ uri: "doc:c1", title: '"r.pdf", página 2, linhas 1–7' });
+  assert.deepEqual([doc.fileName, doc.page, doc.url], ["r.pdf", 2, null]);
+});
