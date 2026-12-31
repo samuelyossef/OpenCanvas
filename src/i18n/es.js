@@ -3,6 +3,8 @@ export default {
   "settings.language": "Idioma",
   "settings.language.hint": "Elige el idioma de la interfaz. Tus chats y tu clave no se ven afectados.",
   "sources.title": "Fuentes",
+  "sources.one": "1 fuente",
+  "sources.count": "{n} fuentes",
   "sources.domain.sep": "· {domain}",
   "citation.documentGone": "Este documento ya no está guardado en este navegador. Adjúntalo de nuevo para abrir la página.",
   "citation.label": "Referencia {index}: {title}",

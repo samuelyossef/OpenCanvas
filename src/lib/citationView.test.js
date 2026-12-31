@@ -10,6 +10,7 @@ import {
   findCitations,
   locateSources,
   passageForClaim,
+  sourceLetter,
   splitCitations,
   withDocumentCitations,
 } from "./citationView.js";
@@ -130,4 +131,11 @@ test("a line with the label and the value of the claim wins over one that shares
   assert.equal(quoteFor("Total do recibo: R$ 37,50 (3 unidades de café torrado 500 g a R$ 12,50 cada)"), "Total: R$ 37,50");
   assert.equal(quoteFor("Já o recibo nº 0042 tem total de R$ 37,50, referente a 3 unidades de café torrado de 500 g a R$ 12,50 cada"), "Total: R$ 37,50");
   assert.equal(quoteFor("O item comprado foi café torrado de 500 g"), "Item: Café torrado 500 g");
+});
+
+test("sourceLetter takes the badge letter from the site or the document", () => {
+  assert.equal(sourceLetter({ uri: "https://web.dev/animations", domain: "web.dev", title: "Animations" }), "W");
+  assert.equal(sourceLetter({ uri: "https://emilkowal.ski/a", domain: "emilkowal.ski", title: "Great" }), "E");
+  assert.equal(sourceLetter({ uri: "doc:", title: '"guia.pdf", página 2' }), "G");
+  assert.equal(sourceLetter({ uri: "", title: "" }), "?");
 });
