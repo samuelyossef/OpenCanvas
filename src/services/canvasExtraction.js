@@ -6,6 +6,7 @@ import { fileToBase64 } from "../lib/utils.js";
 import { buildPagedDocument, documentTitleFromName, limitDocumentText } from "../lib/canvasDocumentText.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
+import { destroyPdfDocument } from "../lib/pdfDocument.js";
 import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, documentSetKey, pinpointLine } from "../lib/ragDocuments.js";
 import { deleteStoredDocument, loadChunks, loadDocumentIndexByKey, loadPdfFiles, saveChunks, savePdfFiles } from "./ragIndexStore.js";
 
@@ -27,7 +28,7 @@ async function extractPdf(file, title) {
   const { readPdfPages } = await import("../lib/pdfText.js");
   const { ocrAttachment } = await import("./ocr/ocrAttachments.js");
   const { numPages, texts, doc } = await readPdfPages(await fileToBase64(file));
-  doc.destroy();
+  destroyPdfDocument(doc);
 
   // The OCR only reads the scanned pages; its result replaces the text layer of those pages.
   const ocr = getOcrEnabled() ? await ocrAttachment(file, "pdf") : null;
