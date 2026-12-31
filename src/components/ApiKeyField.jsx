@@ -3,6 +3,7 @@ import { useLanguage } from "../i18n/useLanguage.js";
 import React, { useState } from "react";
 import {
   getGeminiApiKey,
+  isOpenRouterKey,
   setGeminiApiKey,
   getOpenRouterApiKey,
   setOpenRouterApiKey,
@@ -17,6 +18,7 @@ const MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models?page
  */
 async function validateGeminiApiKey(key) {
   if (!key) return { status: "invalid", message: t("key.noKey") };
+  if (isOpenRouterKey(key)) return { status: "invalid", message: t("key.isOpenRouter") };
   try {
     const res = await fetch(MODELS_URL, { headers: { "x-goog-api-key": key } });
     if (res.ok) return { status: "valid", message: t("key.valid") };
@@ -65,6 +67,10 @@ export function ApiKeyField({ onSaved }) {
   const [result, setResult] = useState(null);
 
   const save = () => {
+    if (isOpenRouterKey(value)) {
+      setResult({ status: "invalid", message: t("key.isOpenRouter") });
+      return;
+    }
     setGeminiApiKey(value);
     setSaved(Boolean(value.trim()));
     setResult(null);

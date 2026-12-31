@@ -1264,7 +1264,8 @@ export function App() {
         // [Fonte: ...] in the answer must point to a page that was really sent. The pages of a document that
         // could not be read are not known, so nothing is checked then.
         const ocrPages = files.flatMap((f) => getOcrPages(f) || []).map((p) => p.source);
-        const sentDocumentPages = mergeDocumentPages(ocrPages, attachedDoc?.combined.ocrPages, files.map((f) => ({ fileName: f.name })));
+        const sentDocumentPages = mergeDocumentPages(ocrPages, attachedDoc?.combined.ocrPages, files.map((f) => ({ fileName: f.name })))
+          .filter((p) => !result.unsentPages?.some((u) => u.fileName === p.fileName && u.page === p.page));
         const pagesKnown = attachedDoc || (ocrPages.length > 0 && !attachedDocFiles.length);
         if (pagesKnown && result.text) {
           result = { ...result, text: validateDocumentCitations(result.text, sentDocumentPages).text };

@@ -3,9 +3,14 @@ import { t } from "../i18n/index.js";
 // Stored only in the user's browser localStorage. Never goes into the code or the build.
 const API_KEY_STORAGE = "espaco-branco:gemini-api-key";
 
+/** An OpenRouter key pasted in the Gemini field. */
+export const isOpenRouterKey = (value) => /^sk-or-/.test(String(value || "").trim());
+
+/** The saved Gemini key. An OpenRouter key saved here by mistake counts as no key, so it is never sent to Google. */
 export function getGeminiApiKey() {
   try {
-    return window.localStorage.getItem(API_KEY_STORAGE) || "";
+    const key = window.localStorage.getItem(API_KEY_STORAGE) || "";
+    return isOpenRouterKey(key) ? "" : key;
   } catch {
     return "";
   }

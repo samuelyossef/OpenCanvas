@@ -49,6 +49,7 @@ export async function renderPdfPage(doc, pageNumber, scale = 2) {
   return blob;
 }
 
+/** Text of a PDF for the chat, with the pages that did not fit: { text, unsentPages }. */
 export async function extractPdfText(base64) {
   const doc = await loadDocument(base64);
   const pages = [];
@@ -57,6 +58,5 @@ export async function extractPdfText(base64) {
     const content = await page.getTextContent();
     pages.push(content.items.map((item) => item.str).join(" "));
   }
-  const text = joinPdfPages(pages);
-  return text.length > MAX_PDF_CHARS ? `${text.slice(0, MAX_PDF_CHARS)}\n[texto truncado]` : text;
+  return joinPdfPages(pages, MAX_PDF_CHARS);
 }
