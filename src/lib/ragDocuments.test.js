@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, pinpointLine } from "./ragDocuments.js";
+import { DOC_KEY_PREFIX, buildDocumentIndex, documentFileNames, documentFindings, pinpointLine } from "./ragDocuments.js";
 
 const pages = [
   { source: { fileName: "contrato.pdf", page: 2 }, origin: "ocr", lines: [{ text: "Multa por atraso de 10% ao mês", score: 0.9 }] },
@@ -163,6 +163,23 @@ test("followUpPassages: as seis perguntas de teste do RAG sempre recebem trechos
   for (const question of ["Quanto custa por mês?", "Como cancelar?", "Quais as limitações do estudo?", "e o que mais?", "Resuma a segunda página", "Qual a multa?"]) {
     assert.ok(followUpPassages(doc, question).length > 0, `sem trechos para: ${question}`);
   }
+});
+
+test("o achado do documento vai inteiro, sem cortar em 1.200 caracteres", async () => {
+  const longLine = `Multa por atraso de 10% ao mês. ${"Cláusula de detalhe sem interesse. ".repeat(50)}`;
+  const doc = await buildDocumentIndex([{ source: { fileName: "longo.pdf", page: 1 }, origin: "text", lines: [{ text: longLine }] }]);
+  const [first] = documentFindings(doc, "multa atraso");
+  assert.ok(first.text.length > 1200, `texto cortado em ${first.text.length}`);
+  assert.equal(first.text, doc.chunks[0].text);
+});
+
+test("documentFileNames lista cada arquivo uma vez, na ordem", async () => {
+  const doc = await buildDocumentIndex([
+    ...pages,
+    { source: { fileName: "anexo.pdf", page: 1 }, origin: "text", lines: [{ text: "Prazo de 30 dias" }] },
+  ]);
+  assert.deepEqual(documentFileNames(doc), ["contrato.pdf", "anexo.pdf"]);
+  assert.deepEqual(documentFileNames(null), []);
 });
 
 test("recentDocumentKeys: mais recente primeiro, sem repetir, sem o documento excluído, até o limite", async () => {

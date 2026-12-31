@@ -3,7 +3,8 @@
 // goes through callGeminiTextAPI (Gemini or OpenRouter, whichever the user picked).
 import { runDeepResearch } from "./deepResearch.js";
 import { RESEARCH_LIMITS } from "../lib/deepResearchPlan.js";
-import { DOC_KEY_PREFIX, documentFindings } from "../lib/ragDocuments.js";
+import { DOC_KEY_PREFIX, documentFileNames, documentFindings, followUpPassages } from "../lib/ragDocuments.js";
+import { DOCUMENT_CITATION_RULE } from "../lib/canvasDocumentText.js";
 import { t } from "../i18n/index.js";
 import { reduceResearchSteps, finishResearchSteps } from "../lib/researchSteps.js";
 import { missingByRule } from "./deepResearchCoverage.js";
@@ -50,13 +51,28 @@ export function modeFromComplexity(score) {
   return "broad";
 }
 
-export function plannerPrompt({ question, mode }) {
+export function plannerPrompt({ question, mode, documents = [] }) {
   const limit = RESEARCH_LIMITS[mode].workers;
   return [
     `Pergunta do usuário: ${question}`,
+    documents.length
+      ? `Documentos anexados pelo usuário, que os trabalhadores consultam junto com a web: ${documents.join(", ")}.`
+      : "",
     `Quebre a pergunta em até ${limit} subperguntas independentes e pesquisáveis na web, escritas no mesmo idioma da pergunta.`,
     'Responda somente com JSON neste formato: {"subquestions": ["...", "..."]}',
-  ].join("\n\n");
+  ].filter(Boolean).join("\n\n");
+}
+
+/**
+ * The attached document's passages for a question, for the one-call (simple) answer. Same format as a
+ * follow-up question in the chat, so the citations [Fonte: ...] are checked the same way. "" when none.
+ */
+export function documentPassagePrompt(documentIndex, question) {
+  const passages = followUpPassages(documentIndex, question)
+    .map(({ fileName, where, text }) => `["${fileName}", ${where}]\n${text}`)
+    .join("\n\n");
+  if (!passages) return "";
+  return `\n\nTrechos do documento anexado (responda com base neles e cite a fonte entre colchetes):\n${passages}\n\n${DOCUMENT_CITATION_RULE}`;
 }
 
 export function workerPrompt({ subquestion, question = "" }) {
@@ -100,12 +116,13 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
     },
 
     answerSimple: async ({ question }) => {
-      const result = await callText({ prompt: question, search: true, signal });
+      const prompt = `${question}${documentPassagePrompt(documentIndex, question)}`;
+      const result = await callText({ prompt, search: true, signal });
       return { text: result.text, sources: toAppSources(result.sources) };
     },
 
     planner: async ({ question, mode }) => {
-      const result = await callText({ prompt: plannerPrompt({ question, mode }), search: false, signal });
+      const result = await callText({ prompt: plannerPrompt({ question, mode, documents: documentFileNames(documentIndex) }), search: false, signal });
       return result.text;
     },
 

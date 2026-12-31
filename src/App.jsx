@@ -1278,7 +1278,7 @@ export function App() {
         const cited = await documentSourcesFor({
           text: result.text,
           files,
-          documentKey: lastDocumentKey,
+          documentKey: lastDocumentKey || researchDocKey,
           sources: webSources,
         }).catch(() => ({ text: result.text, sources: webSources }));
         result = { ...result, text: cited.text, sources: cited.sources };

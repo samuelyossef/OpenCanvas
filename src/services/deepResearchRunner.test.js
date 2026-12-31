@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createResearchDeps, modeFromComplexity, passagesBySource, plannerPrompt, runResearchForChat, stripCitationMarkers, synthesisPrompt, toAppSources, workerPrompt } from "./deepResearchRunner.js";
+import { buildDocumentIndex } from "../lib/ragDocuments.js";
 
 test("nota de complexidade do Decisions vira modo de pesquisa", () => {
   assert.equal(modeFromComplexity(0), "simple");
@@ -102,4 +103,43 @@ test("pedidos da pesquisa seguem o idioma da pergunta, não um idioma fixo", () 
   assert.match(workerPrompt({ subquestion: "sub", question }), /mesmo idioma da pergunta original/);
   assert.doesNotMatch(plannerPrompt({ question, mode: "broad" }), /português/);
   assert.doesNotMatch(synthesisPrompt({ question, findings: [] }), /em português/);
+});
+
+test("o planejador sabe quais documentos estão anexados, só quando há algum", () => {
+  const question = "Qual a multa?";
+  assert.doesNotMatch(plannerPrompt({ question, mode: "broad" }), /Documentos anexados/);
+  assert.match(plannerPrompt({ question, mode: "broad", documents: ["contrato.pdf"] }), /Documentos anexados pelo usuário.*contrato\.pdf/);
+});
+
+test("resposta simples recebe os trechos do documento com a regra de citação", async () => {
+  const documentIndex = await buildDocumentIndex([
+    { source: { fileName: "contrato.pdf", page: 2 }, origin: "text", lines: [{ text: "Multa por atraso de 10% ao mês" }] },
+  ]);
+  let sent = "";
+  const deps = createResearchDeps({
+    callText: async ({ prompt }) => {
+      sent = prompt;
+      return { text: "Resposta.", sources: [] };
+    },
+    callDecisions: async () => null,
+    documentIndex,
+  });
+  await deps.answerSimple({ question: "Qual a multa por atraso?" });
+  assert.match(sent, /^Qual a multa por atraso\?/);
+  assert.match(sent, /Trechos do documento anexado/);
+  assert.match(sent, /"contrato\.pdf", página 2\]\nMulta por atraso/);
+  assert.match(sent, /\[Fonte: "nome do arquivo", página N\]/);
+});
+
+test("resposta simples sem documento segue só com a pergunta", async () => {
+  let sent = "";
+  const deps = createResearchDeps({
+    callText: async ({ prompt }) => {
+      sent = prompt;
+      return { text: "Resposta.", sources: [] };
+    },
+    callDecisions: async () => null,
+  });
+  await deps.answerSimple({ question: "Qual a capital da França?" });
+  assert.equal(sent, "Qual a capital da França?");
 });
