@@ -114,7 +114,7 @@ export function OpenRouterRoutingPanel({ refreshToken = 0 }) {
       .finally(() => setLoading(false));
   }, [refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const list = catalogs[tabInfo.catalog] || [];
+  const list = useMemo(() => catalogs[tabInfo.catalog] || [], [catalogs, tabInfo.catalog]);
   const results = useMemo(
     () => searchModels(list.filter((m) => eligible(tab, m)), query),
     [list, query, tab]
