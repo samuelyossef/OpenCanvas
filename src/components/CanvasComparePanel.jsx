@@ -24,12 +24,7 @@ export default function CanvasComparePanel({ chatId, canvasData, onUpdateCanvasD
   const handleSaveVersion = () => {
     setError(null);
     if (typeof onSaveVersion !== "function") return;
-    const saved = onSaveVersion(chatId);
-    toastStore.add({
-      text: saved ? t("compare.saveVersionDone") : t("compare.saveVersionNoChange"),
-      tone: saved ? "success" : "neutral",
-      duration: 3800,
-    });
+    onSaveVersion(chatId);
   };
 
   const handleCompare = () => {
@@ -70,7 +65,6 @@ export default function CanvasComparePanel({ chatId, canvasData, onUpdateCanvasD
 
     // The text being replaced becomes a version, so the restore can be undone from the list.
     onUpdateCanvasData({ ...patch, versions: versionsBeforeReplace(canvasData, patch.content) }, chatId);
-    toastStore.add({ text: t("compare.restored"), tone: "success", duration: 3800 });
   };
 
   return (
