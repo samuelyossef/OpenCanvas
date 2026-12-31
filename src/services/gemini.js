@@ -303,6 +303,8 @@ export async function callGeminiTextAPI(args) {
 
 async function callGeminiTextAPIImpl({
   prompt,
+  // An instruction of the app that goes with the message. It does not count when choosing model, reasoning and skills.
+  promptNote = "",
   history = [],
   contextSummary = null,
   files = [],
@@ -388,7 +390,8 @@ async function callGeminiTextAPIImpl({
     }
     if (desc.category === "image" || desc.category === "pdf" || desc.category === "audio") {
       const data = await fileToBase64(f);
-      userParts.push({ inlineData: { mimeType: desc.mimeType, data } });
+      // The name goes only to OpenRouter, where the PDF becomes text and is cited by it. Gemini reads it below.
+      userParts.push({ inlineData: { mimeType: desc.mimeType, data, ...(useOpenRouter ? { displayName: f.name } : {}) } });
       userParts.push({
         text: `[Arquivo ${desc.label} anexado: "${f.name}" (${formatFileSize(f.size)})]`,
       });
@@ -431,7 +434,7 @@ async function callGeminiTextAPIImpl({
     }
   }
 
-  userParts.push({ text: prompt || (userParts.length === 0 ? "Olá" : "") });
+  userParts.push({ text: [prompt || (userParts.length === 0 ? "Olá" : ""), promptNote].filter(Boolean).join("\n\n") });
   contents.push({ role: "user", parts: userParts.filter((p) => p.text !== "" || p.inlineData) });
 
   const detectedUrls = extractUrlsFromText(prompt);

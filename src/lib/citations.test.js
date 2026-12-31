@@ -96,3 +96,9 @@ test("mergeDocumentPages junta listas sem repetir arquivo e página", () => {
     { fileName: "a.pdf", page: 2 },
   ]);
 });
+
+test("uma fonte que não é arquivo e a formatação do texto ficam como estão", () => {
+  const known = [{ fileName: "a.pdf", page: 1 }];
+  const text = "- Item\n    - Subitem [Fonte: IBGE]\n    - Outro [Fonte: \"b.pdf\", página 1].";
+  assert.equal(validateDocumentCitations(text, known).text, "- Item\n    - Subitem [Fonte: IBGE]\n    - Outro.");
+});

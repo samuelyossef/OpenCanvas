@@ -11,6 +11,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Fixed
 
+- The first answer about attached documents cites its file and page, like the follow-up answers, and valid citations are no longer removed when one of the files is scanned.
 - Follow-up questions about an attached document keep working after a reload.
 - Replies in the Canvas chat show bold and other inline formatting instead of the Markdown marks.
 
