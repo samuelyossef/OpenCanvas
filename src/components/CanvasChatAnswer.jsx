@@ -2,7 +2,7 @@
 // document mark opens the original at the cited place, and the sources are listed under the answer.
 import React, { useMemo } from "react";
 
-import { InlineFormattedText } from "./ui";
+import { FormattedText } from "./ui";
 import { CitationProvider } from "./Citation.jsx";
 import { SourcesList } from "./SourcesList";
 import { claimForSource, withDocumentCitations } from "../lib/citationView.js";
@@ -20,7 +20,7 @@ export function CanvasChatAnswer({ text, sources = [], documentKey = null, onOpe
   return (
     <>
       <CitationProvider sources={cited} onOpenPage={openPage}>
-        <InlineFormattedText text={text} />
+        <FormattedText text={text} />
       </CitationProvider>
       {cited.length > 0 && (
         <div className="mt-2">
