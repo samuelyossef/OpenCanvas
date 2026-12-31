@@ -10,6 +10,7 @@ import { claimForSource, withDocumentCitations } from "../lib/citationView.js";
 import { ToolCallsSection } from "./ToolCallsSection";
 import { AgentTaskCard } from "./AgentTaskCard";
 import { isToolUseStep } from "../lib/requestMode.js";
+import { removeChartBlocks } from "../lib/chartIntent.js";
 import { cn } from "../lib/utils";
 import { DataChartBlockView, DataTableBlockView } from "./DataElements.jsx";
 import { splitChatContent } from "../lib/dataParsers.js";
@@ -34,7 +35,7 @@ function AttachmentTablePreview({ attachment }) {
         <span>{open ? "Ocultar tabela" : `Ver ${attachment.name} como tabela`}</span>
         <span className="text-neutral-400">· {note}</span>
       </button>
-      {open && <DataTableBlockView headers={table.headers} rows={table.rows} defaultShowChart />}
+      {open && <DataTableBlockView headers={table.headers} rows={table.rows} />}
     </div>
   );
 }
@@ -146,11 +147,16 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   // Only real tool or agent use is listed here; model routing and the Decisions analysis are hidden.
   const toolUseTrace = (message.agentTrace || []).filter(isToolUseStep);
   const hasAgentTelemetry = Boolean(message.thoughts || toolUseTrace.length > 0);
+  // A reply the app marked as "no chart" (no request for one) never shows a ```chart block, even if the model wrote one.
+  const displayText = useMemo(
+    () => (message.chartAllowed === false ? removeChartBlocks(message.text || "") : message.text || ""),
+    [message.chartAllowed, message.text]
+  );
   const richSegments = useMemo(() => {
     if (isUser || message.generatedImageUrl) return null;
-    const segments = splitChatContent(message.text || "");
+    const segments = splitChatContent(displayText);
     return segments.some((seg) => seg.type === "table" || seg.type === "chart") ? segments : null;
-  }, [isUser, message.generatedImageUrl, message.text]);
+  }, [isUser, message.generatedImageUrl, displayText]);
 
   // Answers saved before the reference card have document citations with no source: they get one here.
   const citedSources = useMemo(
@@ -391,7 +397,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
               return <FormattedText key={idx} text={seg.text} />;
             })
           ) : (
-            <FormattedText text={message.text} />
+            <FormattedText text={displayText} />
           )}
           </CitationProvider>
         )}

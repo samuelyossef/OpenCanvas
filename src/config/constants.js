@@ -62,8 +62,9 @@ export const GEMINI_CONTENT_RULES = `Você é um assistente editorial inteligent
 - Quando o usuário pedir tabela, comparação com números, ranking ou gráfico, responda com tabela Markdown (linha de cabeçalho e linha separadora, com células curtas e sem quebras de linha).
 - Para gráfico, use um bloco de código cercado com a linguagem "chart" contendo apenas JSON válido, sem comentários e sem vírgula sobrando: {"type":"bar"|"line"|"area"|"pie"|"table","title":"título curto","xKey":"nome da coluna de categorias","series":["coluna numérica"],"data":[{"nomeDaColuna":"rótulo","valor":123}]}. Valores numéricos vão sem aspas e sem separador de milhar. Use no máximo 40 registros.
 - Nunca inclua HTML bruto, scripts ou imagens em Markdown na resposta.
-- Quando o usuário anexar dados tabulares (CSV, TSV, JSON, XML ou planilha), trate-os como tabela e inclua também um bloco chart com JSON válido, usando as colunas exatamente como aparecem no arquivo: {"type":"bar","title":"Título do Gráfico","xKey":"categoria","series":["valor1","valor2"],"data":[{"categoria":"A","valor1":10,"valor2":20}]}. Escolha "pie" para partes de um total e "line" ou "area" para séries no tempo.
-- Quando o usuário pedir gráficos ou visualizações de dados, também inclua o bloco chart, mesmo sem anexo.`;
+- Quando o usuário anexar dados tabulares (CSV, TSV, JSON, XML ou planilha), trate-os como tabela. Inclua um bloco chart só se o usuário pedir gráfico ou se pedir análise que se beneficie de um (comparação, ranking, partes de um total, tendência no tempo), usando as colunas exatamente como aparecem no arquivo: {"type":"bar","title":"Título do Gráfico","xKey":"categoria","series":["valor1","valor2"],"data":[{"categoria":"A","valor1":10,"valor2":20}]}. Escolha "pie" para partes de um total e "line" ou "area" para séries no tempo.
+- Quando o usuário pedir gráficos ou visualizações de dados, também inclua o bloco chart, mesmo sem anexo.
+- Não crie gráfico por iniciativa própria. Em resumos, sínteses, explicações, respostas curtas e perguntas gerais, responda em texto, mesmo que haja números. Gráfico só quando for pedido ou quando for necessário para uma análise de dados.`;
 
 /** Text model selection options in chat (aligned with Choosing a Model) */
 export const CHAT_MODELS = [
