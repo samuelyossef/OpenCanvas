@@ -89,3 +89,35 @@ test("pinpointLine does not cite a page heading for a question that names the pa
   assert.equal(found.kind, "table");
   assert.match(found.excerpt, /Sudeste/);
 });
+
+test("followUpPassages: documento curto vai inteiro, trecho por trecho, na ordem do texto", async () => {
+  const { followUpPassages } = await import("./ragDocuments.js");
+  const doc = await buildDocumentIndex(pages);
+  const passages = followUpPassages(doc, "quanto é a multa?");
+  assert.equal(passages.length, doc.chunks.length);
+  assert.equal(passages.map((p) => p.text).join("\n"), doc.chunks.map((c) => c.text).join("\n"));
+  assert.match(passages[0].where, /^página 2/);
+});
+
+test("followUpPassages: documento longo manda chunks inteiros, com teto de trechos e caracteres", async () => {
+  const { followUpPassages, FOLLOW_UP_CHARS, FOLLOW_UP_CHUNKS } = await import("./ragDocuments.js");
+  const filler = (n) => Array.from({ length: n }, (_, i) => ({ text: `Linha ${i} com texto corrente sobre o contrato e seus anexos gerais, sem tema.`, score: 0.9 }));
+  const longPages = [1, 2, 3, 4, 5, 6, 7, 8].map((page) => ({
+    source: { fileName: "longo.pdf", page },
+    origin: "ocr",
+    lines: page === 5 ? [...filler(60), { text: "Cláusula especial de rescisão antecipada: multa de 35% do valor.", score: 0.9 }, ...filler(60)] : filler(120),
+  }));
+  const doc = await buildDocumentIndex(longPages);
+  assert.ok(doc.chunks.reduce((s, c) => s + c.text.length, 0) > 24000, "o documento de teste precisa ser longo");
+  const passages = followUpPassages(doc, "qual a multa da rescisão antecipada?");
+  assert.ok(passages.length > 0 && passages.length <= FOLLOW_UP_CHUNKS);
+  const total = passages.reduce((s, p) => s + p.text.length, 0);
+  assert.ok(total <= FOLLOW_UP_CHARS || passages.length === 1);
+  assert.ok(passages.some((p) => p.text.includes("rescisão antecipada")), "o trecho da cláusula vai inteiro");
+  assert.ok(passages[0].text.length > 200, "o trecho é mais que uma linha");
+});
+
+test("followUpPassages: sem documento não há trechos", async () => {
+  const { followUpPassages } = await import("./ragDocuments.js");
+  assert.deepEqual(followUpPassages(null, "x"), []);
+});
