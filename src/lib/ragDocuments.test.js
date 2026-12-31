@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOC_KEY_PREFIX, buildDocumentIndex, documentFileNames, documentFindings, pinpointLine } from "./ragDocuments.js";
+import { DOC_KEY_PREFIX, buildDocumentIndex, documentFileNames, documentFindings, passagesAcross, pinpointLine } from "./ragDocuments.js";
 
 const pages = [
   { source: { fileName: "contrato.pdf", page: 2 }, origin: "ocr", lines: [{ text: "Multa por atraso de 10% ao mês", score: 0.9 }] },
@@ -230,4 +230,17 @@ test("passagesAcross: sem documentos não há trechos", async () => {
   const { passagesAcross } = await import("./ragDocuments.js");
   assert.deepEqual(passagesAcross([]), []);
   assert.deepEqual(passagesAcross([null, undefined]), []);
+});
+
+test("sem palavra que case, os trechos vêm espalhados pelo documento, incluindo o fim", async () => {
+  const longPages = Array.from({ length: 40 }, (_, i) => ({
+    source: { fileName: "longo.md", page: i + 1 },
+    origin: "ocr",
+    lines: [{ text: `Parágrafo ${i + 1} ` + "enchimento sobre inventário ".repeat(60), score: 0.9 }],
+  }));
+  longPages[39] = { ...longPages[39], lines: [{ text: "No projeto Âmbar, o cofre fica no armário azul. " + "enchimento ".repeat(60), score: 0.9 }] };
+  const ix = await buildDocumentIndex(longPages);
+  const picked = passagesAcross([ix], "receita de bolo de chocolate");
+  assert.ok(picked.some((p) => p.text.includes("cofre fica no armário azul")), "o fim do documento devia entrar");
+  assert.ok(picked.length <= 6);
 });

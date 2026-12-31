@@ -86,7 +86,24 @@ function rankedChunks(documentIndex, question, searchTerms = question) {
   // A question that names a page ("a segunda página") is about that page, even when the words match elsewhere.
   const onPage = page ? documentIndex.chunks.filter((c) => c.page === page) : [];
   if (onPage.length > 0) return [...ranked.filter((c) => c.page === page), ...onPage.filter((c) => !ranked.includes(c))];
-  return ranked.length > 0 ? ranked : documentIndex.chunks;
+  // Nothing matched: spread the chunks over the whole document (first, last, middle...), not only its start.
+  return ranked.length > 0 ? ranked : spreadOrder(documentIndex.chunks);
+}
+
+/** Chunks in an order that covers the document evenly: the first, the last, the middle, then the quarters. */
+export function spreadOrder(chunks = []) {
+  const n = chunks.length;
+  if (n <= 2) return chunks;
+  const order = [0, n - 1];
+  const queue = [[0, n - 1]];
+  while (queue.length) {
+    const [a, b] = queue.shift();
+    if (b - a < 2) continue;
+    const mid = Math.floor((a + b) / 2);
+    order.push(mid);
+    queue.push([a, mid], [mid, b]);
+  }
+  return order.map((i) => chunks[i]);
 }
 
 function passageOf(chunk, searchTerms) {
