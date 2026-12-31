@@ -4,28 +4,17 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ## [Unreleased]
 
-### Added
-
-- **References with a source card:** citations in the chat, Research and the Canvas are numbered references. Hovering, focusing or tapping one shows the site or file, the title and the passage behind the claim, with a link to the source or a button that opens the original document.
-- **Original document beside the text:** "View original" in a reference or in the Canvas opens the PDF in a side panel, at the cited page and with the cited passage marked, also on scanned pages read with OCR. The viewer has page thumbnails, zoom, rotation, search and download, and it runs in the browser.
-
-### Fixed
-
-- Thinking is used only when a message needs a task, also with OpenRouter: a basic message no longer sends a reasoning setting, the same as with Gemini.
-- The first answer about attached documents cites its file and page, like the follow-up answers, and valid citations are no longer removed when one of the files is scanned.
-- An answer can no longer cite the pages of a long PDF that did not fit in the text sent to the model.
-- The original document marks the line with the cited label and value ("Total: R$ 37,50") when the sentence also mentions other lines.
-- An OpenRouter key pasted in the Gemini field is refused with a clear message, and one saved there before is no longer sent to Google.
-- Follow-up questions about an attached document keep working after a reload.
-- Replies in the Canvas chat show bold and other inline formatting instead of the Markdown marks.
-
-## [1.0.0] - 2026-12-28
+## [1.0.0] - 2026-12-31
 
 First public release. It collects everything that reached `main` after the initial `0.1.0` workspace, grouped by area. Pull request numbers refer to this repository.
 
 ### Added
 
-- **Canvas opens spreadsheets and documents directly:** spreadsheets sent in the Canvas chat open in the Canvas, with cell editing (#129). Attached documents open in the Canvas viewer, with cited pages (#130, #133). Attached PDFs are kept in the browser's IndexedDB (#133).
+- **Canvas opens spreadsheets and documents directly:** spreadsheets sent in the Canvas chat open in the Canvas, with cell editing (#129). Attached documents open in the Canvas viewer, with cited pages (#130, #133). Attached PDFs are kept in the browser's IndexedDB (#133). Opening a source by its text in the Canvas (#152).
+- **References with a source card:** citations in the chat, Research and the Canvas are numbered references. Hovering, focusing or tapping one shows the site or file, the title and the passage behind the claim, with a link to the source or a button that opens the original document (#140). The chat sources are folded into a dropdown (#150).
+- **Original document beside the text:** "View original" in a reference or in the Canvas opens the PDF in a side panel, at the cited page and with the cited passage marked, also on scanned pages read with OCR (#141, #143). The viewer has page thumbnails, zoom, rotation, search and download, and it runs in the browser.
+- **Canvas chat matches the normal chat:** the Canvas chat carries the same behavior and citations as the normal chat, and the same layout (#146, #153, #154).
+- **Notifications page:** only the relevant notifications are shown, and they have their own page (#145).
 - **Scanned PDFs:** scanned pages are rendered and read with OCR. OCR failures are shown instead of hidden (#134, #135).
 - **Deep Research:** multi-step research run as a LangGraph graph, with a source list and citation checks (#101). A dev-only evaluation page was added in #113.
 - **Background agents (local only):** the optional local server (`server/`) runs agent tasks for connected apps, with approval for any change; tasks run inside the chat (#123).
@@ -44,6 +33,7 @@ First public release. It collects everything that reached `main` after the initi
 - MCP servers are turned on only when a request needs them (#88).
 - Attachments sent to Decisions are text only, to avoid 400 errors (#87).
 - Chat and research fields keep their content after a reload (#124).
+- Charts appear in the chat only when asked for or needed (#147).
 
 ### Removed
 
@@ -59,13 +49,22 @@ First public release. It collects everything that reached `main` after the initi
 - The PDF reader was upgraded to pdfjs-dist 6.5 (#135).
 - Questions about a page cite the table on that page, and file-only turns are answered in the chat's language (#136).
 - Documents loaded with pdf.js 6 finish loading through their loading task (#138).
+- Thinking is used only when a message needs a task, also with OpenRouter: a basic message no longer sends a reasoning setting, the same as with Gemini (#149).
+- The first answer about attached documents cites its file and page, like the follow-up answers, and valid citations are no longer removed when one of the files is scanned (#144).
+- An answer can no longer cite the pages of a long PDF that did not fit in the text sent to the model (#148).
+- The original document marks the line with the cited label and value ("Total: R$ 37,50") when the sentence also mentions other lines (#148).
+- An OpenRouter key pasted in the Gemini field is refused with a clear message, and one saved there before is no longer sent to Google (#148).
+- Follow-up questions about an attached document keep working after a reload (#144).
+- Replies in the Canvas chat show bold and other inline formatting instead of the Markdown marks (#154).
+- Broken Canvas JSON replies are no longer shown in the chat (#151).
+- The original PDF stays on the cited passage when frames are slow to render (#143).
 
 ### Development
 
 - ESLint now ignores local folders, and the repository has a `CLAUDE.md` for coding agents (#95).
 - Tests that check the Portuguese and Spanish strings match English keys and placeholders (#99).
-- Dependency updates (#108, #110).
-- Versioning and documentation: `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/RELEASING.md`.
+- Dependency updates (#108, #110), and the `@embedpdf` packages are aligned to 2.15.1 (#142).
+- Versioning and documentation: `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/RELEASING.md` (#137).
 
 ## [0.1.0] (not released)
 
