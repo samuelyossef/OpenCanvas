@@ -319,6 +319,8 @@ export function sanitizeChatsForStorage(chats) {
       editedAt: m.editedAt,
       dismissedCanvasPrompt: m.dismissedCanvasPrompt,
       isResearchArtifact: m.isResearchArtifact,
+      // Keeps "no chart" on a reply after a reload (see chartIntent.js).
+      chartAllowed: m.chartAllowed,
       researchPlan: m.researchPlan,
       researchDocKey: m.researchDocKey,
       researchQuestion: m.researchQuestion,
