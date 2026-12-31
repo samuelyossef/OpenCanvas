@@ -25,6 +25,7 @@ import { ToolCallsSection } from "./components/ToolCallsSection";
 import { agentStepToEntry, finishResearchSteps } from "./lib/researchSteps";
 import { makeCoverageCheck } from "./services/deepResearchCoverage";
 import { prepareChatMemory } from "./lib/conversationMemory";
+import { mergeChatIntoCanvas } from "./lib/canvasHandoff";
 import { summarizeConversation } from "./services/conversationSummary";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
@@ -594,6 +595,13 @@ export function App() {
       }
       soundEngine.play("canvas");
       setSettingsPageOpen(false);
+
+      // A conversa do chat normal segue para o chat do Canvas, para o assistente continuar o mesmo raciocínio.
+      const handoff = mergeChatIntoCanvas(currentChat.canvasMessages, currentChat.messages);
+      if (handoff.added > 0) {
+        updateChatById(currentChat.id, { canvasMessages: handoff.messages });
+        setCanvasChatOpen(true);
+      }
 
       // Document attached in this chat: the paged text (with tables and OCR sources), not the summary.
       // Already open in the Canvas: edits made there stay.
@@ -1609,6 +1617,21 @@ export function App() {
             return;
           }
         }
+        // Histórico do chat do Canvas enviado ao modelo: trecho recente + resumo (mesma memória do chat normal).
+        const savedCanvasSummary = latestChatRef.current?.id === targetChatId ? latestChatRef.current.canvasContextSummary : null;
+        const canvasMemory = await prepareChatMemory({
+          messages: baseCanvasMessages,
+          summary: savedCanvasSummary,
+          summarize: ({ previousSummary, messages }) =>
+            summarizeConversation({
+              previousSummary,
+              messages,
+              modelChoice: options.model || getDefaultChatModel(),
+              signal: controller.signal,
+            }),
+        });
+        if (canvasMemory.newSummary) updateChatById(targetChatId, { canvasContextSummary: canvasMemory.newSummary });
+
         // Planilha aberta no Canvas: o pedido altera essa mesma planilha, sem trocar a grade por texto.
         if (workbookId) {
           const stored = await getWorkbookBytes(workbookId);
@@ -1618,7 +1641,8 @@ export function App() {
           const sheetsJson = JSON.stringify(editable.sheets.map(({ name, cells, truncated }) => ({ nome: name, celulas: cells, truncada: truncated })));
           const result = await callGeminiTextAPI({
             prompt: `Pedido do usuário: ${promptText}\n\nPlanilha atual (JSON):\n${sheetsJson}`,
-            history: baseCanvasMessages,
+            history: canvasMemory.history,
+            contextSummary: canvasMemory.summary,
             files: turnFiles,
             modelChoice: options.model || getDefaultChatModel(),
             search: false,
@@ -1673,7 +1697,8 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
 
         const result = await callGeminiTextAPI({
           prompt: promptText,
-          history: baseCanvasMessages,
+          history: canvasMemory.history,
+          contextSummary: canvasMemory.summary,
           files,
           modelChoice: options.model || getDefaultChatModel(),
           search: Boolean(options.search),
