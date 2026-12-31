@@ -131,6 +131,22 @@ test("resposta simples recebe os trechos do documento com a regra de citação",
   assert.match(sent, /\[Fonte: "nome do arquivo", página N\]/);
 });
 
+test("planejador, buscas e síntese informam seu papel ao modelo; resposta simples não", async () => {
+  const roles = [];
+  const deps = createResearchDeps({
+    callText: async ({ researchRole }) => {
+      roles.push(researchRole ?? null);
+      return { text: "Fato [1].", sources: [{ index: 1, uri: "https://a.com/1", title: "A" }] };
+    },
+    callDecisions: async () => null,
+  });
+  await deps.planner({ question: "Pergunta", mode: "compare" });
+  await deps.worker({ subquestion: "Sub", question: "Pergunta" });
+  await deps.synthesize({ question: "Pergunta", findings: [] });
+  await deps.answerSimple({ question: "Pergunta simples" });
+  assert.deepEqual(roles, ["planner", "worker", "synthesis", null]);
+});
+
 test("resposta simples sem documento segue só com a pergunta", async () => {
   let sent = "";
   const deps = createResearchDeps({

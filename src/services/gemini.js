@@ -30,7 +30,7 @@ import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
-import { buildThinkingConfig, needsTask } from "../lib/requestMode.js";
+import { buildThinkingConfig, needsTask, thinkingLevelForRole } from "../lib/requestMode.js";
 import { MAX_EXCERPT_CHARS } from "../lib/citationView.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
@@ -318,9 +318,11 @@ async function callGeminiTextAPIImpl({
   onAgentStep = null,
   systemInstruction = "",
   appTools = null,
+  // "planner", "worker" or "synthesis" when the call comes from Deep Research; sets how much it thinks in Auto.
+  researchRole = null,
   signal,
 }) {
-  const selected = selectGeminiTextModel(
+  const chosen = selectGeminiTextModel(
     modelChoice,
     prompt,
     files.length > 0,
@@ -329,6 +331,10 @@ async function callGeminiTextAPIImpl({
     isIncrementalEdit,
     decisionInsights
   );
+  const selected = {
+    ...chosen,
+    thinkingLevel: thinkingLevelForRole({ modelChoice, researchRole, thinkingLevel: chosen.thinkingLevel }),
+  };
   // OpenRouter is text-only here: Gemini's URL Context, Code Execution and Search stay off.
   const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
   const useOtherProvider = useOpenRouter;

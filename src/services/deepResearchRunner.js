@@ -122,12 +122,12 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
     },
 
     planner: async ({ question, mode }) => {
-      const result = await callText({ prompt: plannerPrompt({ question, mode, documents: documentFileNames(documentIndex) }), search: false, signal });
+      const result = await callText({ prompt: plannerPrompt({ question, mode, documents: documentFileNames(documentIndex) }), search: false, researchRole: "planner", signal });
       return result.text;
     },
 
     worker: async ({ subquestion, question }) => {
-      const result = await callText({ prompt: workerPrompt({ subquestion, question }), search: true, signal });
+      const result = await callText({ prompt: workerPrompt({ subquestion, question }), search: true, researchRole: "worker", signal });
       const summary = stripCitationMarkers(result.text).slice(0, 1200);
       const passages = passagesBySource(result.text);
       // Each source carries only the sentences that cite it. A source with no cited sentence uses its
@@ -163,7 +163,7 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
     checkCoverage: checkCoverage ?? (async ({ subquestions }) => missingByRule(subquestions)),
 
     synthesize: async ({ question, findings }) => {
-      const result = await callText({ prompt: synthesisPrompt({ question, findings }), search: false, signal });
+      const result = await callText({ prompt: synthesisPrompt({ question, findings }), search: false, researchRole: "synthesis", signal });
       return result.text;
     },
   };
