@@ -99,8 +99,9 @@ export function toOpenRouterBody(payload, model, opts = {}) {
     body.tools = [...(body.tools || []), WEB_SEARCH_TOOL];
   }
 
+  // "MINIMAL" means a basic turn (no task): it sends no reasoning, so the model does not think without need.
   const effort = config.thinkingConfig?.thinkingLevel?.toLowerCase();
-  if (effort) body.reasoning = { effort };
+  if (effort && effort !== "minimal") body.reasoning = { effort };
   if (config.responseSchema) {
     body.response_format = {
       type: "json_schema",

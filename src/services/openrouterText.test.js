@@ -481,6 +481,22 @@ test("a note of the app goes with the message and does not turn reasoning on", a
   assert.doesNotMatch(steps[0].label, /thinking/);
 });
 
+test("a basic turn sends no reasoning to OpenRouter, a task turn sends it", async () => {
+  configure({
+    openRouterKey: "sk-test",
+    chat: { model: "acme/chat", fallbacks: [] },
+    canvas: { model: "acme/canvas", fallbacks: [] },
+  });
+  installFetch(() => jsonResponse(openRouterResponse("ok", "acme/chat")));
+
+  await callGeminiTextAPI({ prompt: "Oi, tudo bem?" });
+  assert.equal(chatCalls()[0].body.reasoning, undefined);
+
+  await callGeminiTextAPI({ prompt: "Analise os riscos deste plano de expansão em detalhe" });
+  assert.ok(chatCalls()[1].body.reasoning?.effort);
+  assert.notEqual(chatCalls()[1].body.reasoning.effort, "minimal");
+});
+
 test("Canvas uses the all catalog, filters structured_outputs and reuses its cache", async () => {
   configure({
     openRouterKey: "sk-test",
