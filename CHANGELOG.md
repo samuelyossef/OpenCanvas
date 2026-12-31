@@ -4,6 +4,10 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- **Background agent without subagents:** background tasks run as one agent by default. The `task` delegation tool is hidden from the model and refused if called, so every write still waits for approval in the task that asked for it.
+
 ## [1.0.0] - 2026-12-31
 
 First public release. It collects everything that reached `main` after the initial `0.1.0` workspace, grouped by area. Pull request numbers refer to this repository.
