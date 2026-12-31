@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { loadAttachedPdfFiles } from "../services/canvasExtraction.js";
 import { fileToBase64 } from "../lib/utils.js";
+import { destroyPdfDocument } from "../lib/pdfDocument.js";
 
 export default function CanvasPdfPages({ documentKey, page, onPageChange }) {
   const [total, setTotal] = useState(0);
@@ -29,7 +30,7 @@ export default function CanvasPdfPages({ documentKey, page, onPageChange }) {
         const { openPdfDocument } = await import("../lib/pdfText.js");
         const doc = await openPdfDocument(await fileToBase64(files[0]));
         if (cancelled) {
-          doc.destroy();
+          destroyPdfDocument(doc);
           return;
         }
         docRef.current = doc;
@@ -41,7 +42,7 @@ export default function CanvasPdfPages({ documentKey, page, onPageChange }) {
     })();
     return () => {
       cancelled = true;
-      docRef.current?.destroy();
+      destroyPdfDocument(docRef.current);
       docRef.current = null;
     };
   }, [documentKey]);
