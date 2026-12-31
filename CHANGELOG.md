@@ -4,6 +4,15 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **References with a source card:** citations in the chat, Research and the Canvas are numbered references. Hovering, focusing or tapping one shows the site or file, the title and the passage behind the claim, with a link to the source or to the cited page of the attached document.
+
+### Fixed
+
+- Follow-up questions about an attached document keep working after a reload.
+- Replies in the Canvas chat show bold and other inline formatting instead of the Markdown marks.
+
 ## [1.0.0] - 2026-12-28
 
 First public release. It collects everything that reached `main` after the initial `0.1.0` workspace, grouped by area. Pull request numbers refer to this repository.

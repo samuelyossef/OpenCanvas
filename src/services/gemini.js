@@ -31,6 +31,7 @@ import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
 import { buildThinkingConfig, needsTask } from "../lib/requestMode.js";
+import { MAX_EXCERPT_CHARS } from "../lib/citationView.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
@@ -239,7 +240,9 @@ function buildSource(chunk, index) {
   // Grounding returns redirect links; their host does not identify the source.
   const domain = host === "vertexaisearch.cloud.google.com" ? "" : host;
   const title = (chunk.web?.title || "").trim() || domain || "Fonte";
-  return { index, uri, title, domain };
+  // Text of the page, when the search returns it (OpenRouter does): the reference card quotes it.
+  const excerpt = String(chunk.web?.excerpt || "").trim().slice(0, MAX_EXCERPT_CHARS);
+  return { index, uri, title, domain, ...(excerpt ? { excerpt } : {}) };
 }
 
 function hostnameOf(uri) {

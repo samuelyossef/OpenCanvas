@@ -93,6 +93,7 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
         label: s.title || s.domain || s.uri,
         url: s.uri,
         text: summary,
+        excerpt: s.excerpt ?? null,
       }));
       // Passages from the user's documents (OCR) go next to the web findings.
       const docFindings = documentFindings(documentIndex, subquestion);

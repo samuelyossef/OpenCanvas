@@ -310,6 +310,9 @@ export function sanitizeChatsForStorage(chats) {
       isDocument: m.isDocument,
       canvasTitle: m.canvasTitle,
       sources: m.sources,
+      // Attached documents of this answer: follow-up questions and "open page" need them after a reload.
+      documentKey: m.documentKey,
+      pdfPages: m.pdfPages,
       options: m.options,
       workbookChoice: m.workbookChoice,
       attachments: m.attachments,

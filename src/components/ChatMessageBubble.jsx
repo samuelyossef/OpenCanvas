@@ -1,10 +1,12 @@
 import { t } from "../i18n";
 
-import React, { memo, useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Bot, ChevronDown, Copy, Download, Edit3, Eye, Loader2, PenLine, RotateCcw, Sparkles, Square, Table2, Volume2, X } from "lucide-react";
 
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
+import { CitationProvider } from "./Citation.jsx";
+import { withDocumentCitations } from "../lib/citationView.js";
 import { ToolCallsSection } from "./ToolCallsSection";
 import { AgentTaskCard } from "./AgentTaskCard";
 import { isToolUseStep } from "../lib/requestMode.js";
@@ -149,6 +151,14 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
     const segments = splitChatContent(message.text || "");
     return segments.some((seg) => seg.type === "table" || seg.type === "chart") ? segments : null;
   }, [isUser, message.generatedImageUrl, message.text]);
+
+  // Answers saved before the reference card have document citations with no source: they get one here.
+  const citedSources = useMemo(
+    () => (isUser ? [] : withDocumentCitations(message.text, message.sources || [])),
+    [isUser, message.text, message.sources]
+  );
+  const hasStoredDocument = Boolean(message.documentKey || message.sources?.some((s) => s.documentKey));
+  const openCitedPage = useCallback((source) => onOpenInCanvas(message, source), [onOpenInCanvas, message]);
 
   useEffect(() => {
     setDraftText(message.text || "");
@@ -362,7 +372,8 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             </div>
           </div>
         ) : (
-          richSegments ? (
+          <CitationProvider sources={citedSources} onOpenPage={hasStoredDocument ? openCitedPage : null}>
+          {richSegments ? (
             richSegments.map((seg, idx) => {
               if (seg.type === "table") {
                 return (
@@ -381,7 +392,8 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             })
           ) : (
             <FormattedText text={message.text} />
-          )
+          )}
+          </CitationProvider>
         )}
 
         {message.sources?.length > 0 && (

@@ -6,6 +6,7 @@ import { fileToBase64 } from "../lib/utils.js";
 import { buildPagedDocument, documentTitleFromName, limitDocumentText } from "../lib/canvasDocumentText.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
+import { documentCitationSources, dropUnreadPages, locateSources } from "../lib/citationView.js";
 import { destroyPdfDocument } from "../lib/pdfDocument.js";
 import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, documentSetKey, pinpointLine } from "../lib/ragDocuments.js";
 import { deleteStoredDocument, loadChunks, loadDocumentIndexByKey, loadPdfFiles, saveChunks, savePdfFiles } from "./ragIndexStore.js";
@@ -149,4 +150,32 @@ export async function findDocumentPassages(documentKey, question) {
     return `["${chunk.fileName}", ${where}]\n${found.excerpt}`;
   });
   return passages.filter(Boolean).join("\n\n");
+}
+
+/**
+ * Sources for the document citations of an answer: the pages that were read, with the passage that backs
+ * each claim. `files` are the attachments of this send; `documentKey` is the stored document they became,
+ * or the earlier one a follow-up question used. `sources` are the web or research sources of the answer.
+ * Returns { text, sources }: the text comes back without citations of pages the document does not have.
+ */
+export async function documentSourcesFor({ text, files = [], documentKey = null, pdfPages = false, sources: given = [] }) {
+  const chunks = (await loadDocumentIndexByKey(documentKey))?.chunks ?? [];
+  const passages = chunks.map((c) => ({ fileName: c.fileName, page: c.page ?? null, text: c.text }));
+  // Images are not in the stored index: their text comes from the OCR of this send.
+  const { getOcrPages } = await import("./ocr/ocrAttachments.js");
+  for (const file of files) {
+    for (const { source, lines } of getOcrPages(file) || []) {
+      if (passages.some((p) => p.fileName === source.fileName)) continue;
+      passages.push({ fileName: source.fileName, page: source.page ?? null, text: lines.map((l) => l.text).join("\n") });
+    }
+  }
+  const checked = dropUnreadPages(text, passages);
+  const firstIndex = Math.max(0, ...given.map((s, i) => s.index ?? i + 1)) + 1;
+  const sources = documentCitationSources(checked, { passages, firstIndex });
+  // The page viewer shows the first PDF of the set, so only its pages can be opened there.
+  const viewable = pdfPages ? chunks.find((c) => /\.pdf$/i.test(c.fileName))?.fileName : null;
+  return {
+    text: checked,
+    sources: locateSources([...given, ...sources], { documentKey, files: chunks.map((c) => c.fileName), viewable }),
+  };
 }
