@@ -99,6 +99,7 @@ export default {
   "key.noKey": "Cole uma chave antes de validar.",
   "key.valid": "Chave válida. Pode usar o app.",
   "key.invalid": "Chave inválida ou sem permissão para a API Gemini.",
+  "key.isOpenRouter": "Esta é uma chave do OpenRouter. Cole no campo OpenRouter, não aqui.",
   "key.rateLimit": "Limite de uso atingido. A chave existe, tente mais tarde.",
   "key.apiError": "A API respondeu com erro (HTTP {status}).",
   "key.network": "Não foi possível conectar à API. Verifique sua internet.",

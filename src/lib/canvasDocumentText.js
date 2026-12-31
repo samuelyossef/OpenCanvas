@@ -35,15 +35,21 @@ export const DOCUMENT_CITATION_RULE =
   'Se a resposta usar o conteúdo dos arquivos anexados, cite a fonte logo após cada frase que o usa, no formato [Fonte: "nome do arquivo", página N]. Use o nome exato de cada arquivo. Se não souber a página, use [Fonte: "nome do arquivo"]. Não invente fontes. Não cite dentro de um texto que a pessoa vai usar em outro lugar.';
 
 /**
- * Text of a PDF for a model that does not take files. Each page says its number, so it can be cited.
- * Pages with no text are left out (the OCR reads them). "" when no page has text.
+ * Text of a PDF for a model that does not take files, up to `maxChars`. Each page says its number, so it
+ * can be cited. Pages with no text are left out (the OCR reads them).
+ * Returns { text, unsentPages }: "" when no page has text, and the numbers of the pages past the limit.
  */
-export function joinPdfPages(texts = []) {
-  return texts
-    .map((text, i) => ({ number: i + 1, text: String(text ?? "").replace(/[ \t]+/g, " ").trim() }))
-    .filter((page) => page.text)
-    .map((page) => `[Página ${page.number}]\n${page.text}`)
-    .join("\n\n");
+export function joinPdfPages(texts = [], maxChars = Infinity) {
+  let text = "";
+  const unsentPages = [];
+  texts.forEach((raw, i) => {
+    const page = String(raw ?? "").replace(/[ \t]+/g, " ").trim();
+    if (!page) return;
+    const head = `${text ? "\n\n" : ""}[Página ${i + 1}]\n`;
+    if (text.length + head.length >= maxChars) unsentPages.push(i + 1);
+    else text += head + page;
+  });
+  return { text: text.length > maxChars ? `${text.slice(0, maxChars)}\n[texto truncado]` : text, unsentPages };
 }
 
 /** pages: [{ number, text }]. Each page is a section, so the pagination of the file stays visible. */

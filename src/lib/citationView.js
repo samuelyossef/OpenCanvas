@@ -75,6 +75,16 @@ function overlap(claim, passage) {
   return score;
 }
 
+/** "Total: R$ 37,50" backs a claim that has both the label and the number, better than a line it only shares words with. */
+function statesPair(claim, line) {
+  const pair = line.match(/^([^:]{1,60}):\s+(.+)$/);
+  if (!pair) return false;
+  const words = wordsOf(claim);
+  const numbers = numbersOf(claim);
+  return [...wordsOf(pair[1])].some((w) => words.has(w)) && [...numbersOf(pair[2])].some((n) => numbers.has(n));
+}
+const PAIR_SCORE = 3;
+
 const isRow = (line) => line.startsWith("|");
 const isRule = (line) => /^\|[\s:|-]+$/.test(line);
 
@@ -117,7 +127,7 @@ export function passageForClaim(excerpt, claim) {
   let best = -1;
   let bestScore = 2; // One shared number, or three shared words.
   units.forEach((unit, i) => {
-    const score = overlap(claim, unit.text);
+    const score = overlap(claim, unit.text) + (statesPair(claim, unit.text) ? PAIR_SCORE : 0);
     if (score > bestScore) {
       best = i;
       bestScore = score;
