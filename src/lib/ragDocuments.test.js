@@ -121,3 +121,46 @@ test("followUpPassages: sem documento não há trechos", async () => {
   const { followUpPassages } = await import("./ragDocuments.js");
   assert.deepEqual(followUpPassages(null, "x"), []);
 });
+
+test("requestedPage: lê 'página 3' e a ordinal antes de 'página' em pt, es e en", async () => {
+  const { requestedPage } = await import("./ragDocuments.js");
+  assert.equal(requestedPage("resuma a página 3"), 3);
+  assert.equal(requestedPage("Resuma a segunda página"), 2);
+  assert.equal(requestedPage("resume la tercera pagina"), 3);
+  assert.equal(requestedPage("what is on page 12?"), 12);
+  assert.equal(requestedPage("what is on the first page"), 1);
+  assert.equal(requestedPage("quanto custa por mês?"), null);
+});
+
+test("followUpPassages: sem resultado, vai a página pedida; sem página, vai o começo do documento", async () => {
+  const { followUpPassages, buildDocumentIndex: build } = await import("./ragDocuments.js");
+  const filler = (n, tag) => Array.from({ length: n }, (_, i) => ({ text: `${tag} linha ${i} com texto corrente sem tema definido.`, score: 0.9 }));
+  const pagesLong = [1, 2, 3, 4, 5, 6, 7, 8].map((page) => ({
+    source: { fileName: "longo.pdf", page },
+    origin: "ocr",
+    lines: filler(120, `pagina${page}`),
+  }));
+  const doc = await build(pagesLong);
+  assert.ok(doc.chunks.reduce((s, c) => s + c.text.length, 0) > 24000);
+
+  const byPage = followUpPassages(doc, "Resuma a segunda página");
+  assert.ok(byPage.length > 0);
+  assert.ok(byPage.every((p) => p.where.startsWith("página 2")), "sem trecho de outra página");
+
+  const start = followUpPassages(doc, "e o que mais?");
+  assert.ok(start.length > 0);
+  assert.ok(start[0].where.startsWith("página 1"), "começa pelo início do documento");
+});
+
+test("followUpPassages: as seis perguntas de teste do RAG sempre recebem trechos", async () => {
+  const { followUpPassages, buildDocumentIndex: build } = await import("./ragDocuments.js");
+  const pagesLong = [1, 2, 3, 4, 5, 6, 7, 8].map((page) => ({
+    source: { fileName: "relatorio.pdf", page },
+    origin: "ocr",
+    lines: Array.from({ length: 120 }, (_, i) => ({ text: `Relatório página ${page}, item ${i}: texto corrente sem tema definido.`, score: 0.9 })),
+  }));
+  const doc = await build(pagesLong);
+  for (const question of ["Quanto custa por mês?", "Como cancelar?", "Quais as limitações do estudo?", "e o que mais?", "Resuma a segunda página", "Qual a multa?"]) {
+    assert.ok(followUpPassages(doc, question).length > 0, `sem trechos para: ${question}`);
+  }
+});
