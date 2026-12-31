@@ -5,7 +5,7 @@ import { isWorkbookFile } from "./canvasWorkbook.js";
 import { parseChartFence } from "./dataParsers.js";
 
 const CHART_REQUEST =
-  /\b(gr[aá]fico|gr[aá]ficos|grafico|graficos|chart|charts|visualiza[cç][aã]o de (dados|n[uú]meros)|em (barras|pizza|linhas?|[aá]rea)|(barras|pizza) com (dados|valores|n[uú]meros))\b/i;
+  /\b(gr[aá]fico|gr[aá]ficos|grafico|graficos|chart|charts|graph|graphs|plot|plots|plotting|pie chart|bar chart|line chart|visuali[sz]e|visuali[sz]ation|visualiza[cç][aã]o de (dados|n[uú]meros)|em (barras|pizza|linhas?|[aá]rea)|(barras|pizza) com (dados|valores|n[uú]meros))\b/i;
 
 const SUMMARY_REQUEST =
   /\b(resum\w*|sintetiz\w*|sumari\w*|summar\w*|overview|panorama|em poucas palavras|em (at[eé] )?\w+ linhas)\b/i;

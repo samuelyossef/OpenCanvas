@@ -12,6 +12,13 @@ test("isChartRequest reconhece pedidos de gráfico e não confunde com tabela", 
   assert.equal(isChartRequest("resuma o documento"), false);
 });
 
+test("isChartRequest reconhece pedidos em inglês", () => {
+  assert.equal(isChartRequest("plot the sales by month"), true);
+  assert.equal(isChartRequest("show me a graph of revenue"), true);
+  assert.equal(isChartRequest("make a pie chart of the costs"), true);
+  assert.equal(isChartRequest("list the costs"), false);
+});
+
 test("isSummaryRequest cobre resumos e anexo sem pergunta", () => {
   assert.equal(isSummaryRequest(""), true);
   assert.equal(isSummaryRequest("   "), true);
