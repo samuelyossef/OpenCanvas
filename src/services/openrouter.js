@@ -132,7 +132,7 @@ export function fromOpenRouter(json) {
   const encoder = new TextEncoder();
   for (const { url_citation: cite } of (message.annotations || []).filter((a) => a.type === "url_citation")) {
     let index = chunks.findIndex((c) => c.web.uri === cite.url);
-    if (index === -1) index = chunks.push({ web: { uri: cite.url, title: cite.title } }) - 1;
+    if (index === -1) index = chunks.push({ web: { uri: cite.url, title: cite.title, ...(cite.content ? { excerpt: cite.content } : {}) } }) - 1;
     if (cite.end_index > 0) {
       // Offsets em caracteres; as citações são inseridas por bytes.
       const endIndex = encoder.encode(content.slice(0, cite.end_index)).length;
