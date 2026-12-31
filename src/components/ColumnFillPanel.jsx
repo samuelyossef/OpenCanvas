@@ -3,7 +3,6 @@ import { useMemo, useRef, useState } from "react";
 
 import { getFunctionPrefs } from "../config/openrouterPrefs";
 import { logEvent } from "../lib/activityLog.js";
-import { toastStore } from "../lib/notifications";
 import { addColumn, createPlan, evaluateCell, findTable } from "../services/columnFill";
 import { openRouterDecisions } from "../services/openrouter";
 
@@ -98,9 +97,8 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
         message: err?.name === "AbortError" ? t("fill.cancelled") : t("fill.failed", { msg: err?.message || t("fill.errorWord") }),
         details: { duracaoMs: Date.now() - preencherInicio },
       });
-      if (err?.name === "AbortError") {
-        toastStore.add({ text: "Preenchimento cancelado.", tone: "neutral" });
-      } else {
+      // Cancelar pela própria pessoa não gera aviso: o painel já mostra o estado.
+      if (err?.name !== "AbortError") {
         setError(err.message || t("fill.genericFail"));
       }
     } finally {
@@ -120,7 +118,6 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
     try {
       const next = addColumn(content, columnName, results.map((r) => r.value));
       onApply(next);
-      toastStore.add({ text: t("fill.applied", { name: columnName }), tone: "success" });
     } catch (err) {
       setError(err.message);
     }
