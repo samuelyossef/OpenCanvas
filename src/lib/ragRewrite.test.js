@@ -115,3 +115,30 @@ test("passagesWithRewrite: no rewrite function means no call and the usual resul
   const passages = await passagesWithRewrite({ indexes, question: "Quanto custa?" });
   assert.ok(passages.length > 0);
 });
+
+test("withoutFileNames: o nome do arquivo sai da pergunta, com ou sem extensão", async () => {
+  const { withoutFileNames } = await import("./ragRewrite.js");
+  const ix = await buildDocumentIndex([{ source: { fileName: "manual-longo-teste-2.md", page: 1 }, origin: "ocr", lines: [{ text: "Manual longo de teste", score: 0.9 }] }]);
+  const cleaned = withoutFileNames("No manual-longo-teste-2.md, quem tem a chave?", [ix]);
+  assert.doesNotMatch(cleaned, /manual|longo|teste/i);
+  assert.match(cleaned, /quem tem a chave/);
+});
+
+test("passagesWithRewrite: pergunta com o nome do arquivo ainda pede a reescrita e acha o fim", async () => {
+  const { passagesWithRewrite } = await import("./ragRewrite.js");
+  const longPages = Array.from({ length: 40 }, (_, i) => ({
+    source: { fileName: "manual-longo-teste-2.md", page: i + 1 },
+    origin: "ocr",
+    lines: [{ text: (i === 0 ? "Manual longo de teste (fictício). " : "") + `Parágrafo ${i + 1} ` + "enchimento sobre inventário ".repeat(60), score: 0.9 }],
+  }));
+  longPages[39] = { ...longPages[39], lines: [{ text: "O cofre fica no armário azul do depósito três. " + "enchimento ".repeat(60), score: 0.9 }] };
+  const indexes = [await buildDocumentIndex(longPages)];
+  let asked = false;
+  const picked = await passagesWithRewrite({
+    indexes,
+    question: "No manual-longo-teste-2.md, quem tem a chave daquele móvel de guardar papéis?",
+    rewrite: async () => { asked = true; return "cofre armário"; },
+  });
+  assert.equal(asked, true, "a reescrita devia ser pedida");
+  assert.ok(picked.some((p) => p.text.includes("armário azul")), "o fim do documento devia entrar");
+});
