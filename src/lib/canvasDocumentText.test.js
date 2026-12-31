@@ -1,13 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  MAX_CANVAS_DOCUMENT_CHARS,
-  buildPagedDocument,
-  combineExtractedDocuments,
-  limitDocumentText,
-  documentTitleFromName,
-  isCanvasDocumentFile,
-} from "./canvasDocumentText.js";
+import { MAX_CANVAS_DOCUMENT_CHARS, buildPagedDocument, combineExtractedDocuments, limitDocumentText, documentTitleFromName, isCanvasDocumentFile, joinPdfPages } from "./canvasDocumentText.js";
 
 test("only PDF, Word and PowerPoint files go straight to the Canvas", () => {
   assert.equal(isCanvasDocumentFile({ name: "contrato.PDF" }), true);
@@ -58,4 +51,9 @@ test("a document longer than the Canvas limit is cut and says so", () => {
   assert.equal(limitDocumentText("curto"), "curto");
   const pagesDoc = buildPagedDocument([{ number: 1, text: long }]);
   assert.match(pagesDoc, /Texto cortado/);
+});
+
+test("the PDF text for the model keeps the number of each page, also after a page with no text", () => {
+  assert.equal(joinPdfPages(["Um   dois", " ", "Três"]), "[Página 1]\nUm dois\n\n[Página 3]\nTrês");
+  assert.equal(joinPdfPages(["", " "]), "");
 });

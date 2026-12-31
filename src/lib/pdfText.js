@@ -1,6 +1,7 @@
 // Text of a PDF, read in the browser with pdf.js. Loaded only when a PDF has to be turned into text,
 // so the worker setup (a Vite asset) never runs in the Node test suite.
 import { itemsToLines } from "./pdfLayout.js";
+import { joinPdfPages } from "./canvasDocumentText.js";
 
 const MAX_PDF_CHARS = 60000;
 
@@ -56,6 +57,6 @@ export async function extractPdfText(base64) {
     const content = await page.getTextContent();
     pages.push(content.items.map((item) => item.str).join(" "));
   }
-  const text = pages.join("\n\n").replace(/[ \t]+/g, " ").trim();
+  const text = joinPdfPages(pages);
   return text.length > MAX_PDF_CHARS ? `${text.slice(0, MAX_PDF_CHARS)}\n[texto truncado]` : text;
 }

@@ -80,7 +80,9 @@ export function formatSourceLine(source) {
 // [Fonte: "arquivo"], [Fonte: arquivo.pdf, página N], [Fonte: "arquivo", p. N] and the same with extra
 // text such as "· OCR local" or "linhas 4–9". The file name is quoted or bare (no comma, no quote, no bracket).
 const DOCUMENT_CITATION =
-  /\[Fonte:\s*(?:"([^"]+)"|([^,"\]]+))\s*(?:,\s*(?:página|pág\.?|pag\.?|p\.)\s*(\d+))?[^\]]*\]/gi;
+  / *\[Fonte:\s*(?:"([^"]+)"|([^,"\]]+))\s*(?:,\s*(?:página|pág\.?|pag\.?|p\.)\s*(\d+))?[^\]]*\]/gi;
+
+const FILE_NAME = /\.[a-z0-9]{2,5}$/i;
 
 /** Joins two lists of { fileName, page } without repeats. Used when an answer may cite earlier attachments. */
 export function mergeDocumentPages(...lists) {
@@ -101,7 +103,8 @@ export function mergeDocumentPages(...lists) {
 /**
  * Checks the [Fonte: ...] citations of an answer against the pages that were really sent.
  * `known` is a list of { fileName, page } (page null for images). A citation with an unknown file,
- * or with a page that the file does not have, is removed and listed in `invalid`.
+ * or with a page that the file does not have, is removed and listed in `invalid`. A name with no file
+ * extension ([Fonte: IBGE]) is not a file, so it stays, and so does the rest of the text as written.
  * Returns { text, invalid: string[] }.
  */
 export function validateDocumentCitations(text, known) {
@@ -114,11 +117,12 @@ export function validateDocumentCitations(text, known) {
   const cleaned = String(text ?? "").replace(DOCUMENT_CITATION, (match, quoted, bare, pageDigits) => {
     const fileName = (quoted ?? bare ?? "").trim();
     const pages = pagesByFile.get(fileName);
+    if (!pages && !FILE_NAME.test(fileName)) return match;
     const page = pageDigits ? Number(pageDigits) : null;
     const ok = pages && (page === null ? true : pages.has(page));
     if (ok) return match;
     invalid.push(page ? `${fileName}, página ${page}` : fileName);
     return "";
   });
-  return { text: cleaned.replace(/ {2,}/g, " ").replace(/ +([.,;:!?])/g, "$1"), invalid };
+  return { text: cleaned, invalid };
 }
