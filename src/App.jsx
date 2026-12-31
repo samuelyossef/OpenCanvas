@@ -7,13 +7,14 @@ import { Archive, ArchiveRestore, Copy, Download, Edit3, Eye, FileText, History,
 
 import { AIComposer } from "./components/AIComposer";
 import { CanvasDocumentView } from "./components/CanvasDocumentView";
+import OriginalDocumentPanel from "./components/OriginalDocumentPanel.jsx";
 import { ChatMessageBubble } from "./components/ChatMessageBubble";
 import CanvasComparePanel from "./components/CanvasComparePanel";
 import { saveCanvasVersion } from "./lib/canvasVersions";
 import { SettingsView } from "./components/SettingsView";
 import { InlineFormattedText } from "./components/ui";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
-import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles } from "./services/canvasExtraction.js";
+import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles, rememberOcrLines } from "./services/canvasExtraction.js";
 import { DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { languageForReply } from "./lib/messageLanguage.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
@@ -113,6 +114,8 @@ export function App() {
   const [editingTitleValue, setEditingTitleValue] = useState("");
 
   const [canvasOpen, setCanvasOpen] = useState(false);
+  // The original PDF shown beside the chat or the Canvas: { chatId, documentKey, fileName, page, quote, claim }.
+  const [originalTarget, setOriginalTarget] = useState(null);
   const [canvasTab, setCanvasTab] = useState("preview");
   const [canvasEditorView, setCanvasEditorView] = useState("sheet");
   const [canvasChatOpen, setCanvasChatOpen] = useState(false);
@@ -574,20 +577,27 @@ export function App() {
     [updateChatById]
   );
 
+  const handleOpenOriginal = useCallback((target) => {
+    setOriginalTarget({ chatId: latestChatRef.current.id, ...target });
+  }, []);
+  const handleCloseOriginal = useCallback(() => setOriginalTarget(null), []);
+
   const handleOpenMessageInCanvas = useCallback(
     async (message, citedSource = null) => {
-      soundEngine.play("canvas");
       const currentChat = latestChatRef.current;
+      const documentKey = citedSource?.documentKey || message.documentKey;
+      // A cited PDF opens beside the answer, at the cited passage, to compare the two.
+      if (citedSource && documentKey && /\.pdf$/i.test(citedSource.fileName)) {
+        const { fileName, page, quote, claim } = citedSource;
+        handleOpenOriginal({ documentKey, fileName, page, quote, claim });
+        return;
+      }
+      soundEngine.play("canvas");
       setSettingsPageOpen(false);
 
       // Document attached in this chat: the paged text (with tables and OCR sources), not the summary.
-      const documentKey = citedSource?.documentKey || message.documentKey;
-      // From a reference, the page viewer opens at the cited page. `at` makes a second click count.
-      const page = citedSource?.pdfPage ?? null;
-      const pdfTarget = page ? { page, at: Date.now() } : null;
-      // Already open in the Canvas: only the page changes, so edits made there stay.
+      // Already open in the Canvas: edits made there stay.
       if (citedSource && documentKey && currentChat.canvasData?.documentKey === documentKey) {
-        updateChatById(currentChat.id, (prev) => ({ ...prev, canvasData: { ...prev.canvasData, pdfTarget } }));
         setCanvasTab("preview");
         setCanvasOpen(true);
         return;
@@ -600,8 +610,7 @@ export function App() {
               title: stored.title,
               content: stored.content,
               documentKey,
-              pdfPages: Boolean(message.pdfPages || pdfTarget),
-              pdfTarget,
+              pdfPages: Boolean(message.pdfPages),
               mode: "text",
               isResearchArtifact: false,
               sources: [],
@@ -650,7 +659,7 @@ export function App() {
       setCanvasTab("preview");
       setCanvasOpen(true);
     },
-    [updateChatById]
+    [updateChatById, handleOpenOriginal]
   );
 
   const handleDismissCanvasPrompt = useCallback(
@@ -1242,7 +1251,6 @@ export function App() {
           text: result.text,
           files,
           documentKey: lastDocumentKey,
-          pdfPages: attachedDoc ? attachedDoc.pdfPages : baseHistory.some((m) => m.documentKey === lastDocumentKey && m.pdfPages),
           sources: webSources,
         }).catch(() => ({ text: result.text, sources: webSources }));
         result = { ...result, text: cited.text, sources: cited.sources };
@@ -1485,6 +1493,7 @@ export function App() {
           const extractions = [];
           for (const file of canvasDocFiles) extractions.push(await extractDocumentForCanvas(file));
           extractedDoc = combineExtractedDocuments(extractions);
+          await rememberOcrLines(documentSetKey(canvasDocFiles), canvasDocFiles);
           const extractedCanvasData = {
             title: extractedDoc.title,
             content: extractedDoc.content,
@@ -1823,6 +1832,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
   );
 
   const showExportButton = canvasOpen || hasMainDocument;
+  const originalOpen = originalTarget?.chatId === activeChatId && !settingsPageOpen;
   const hasMessages = (activeChat?.messages?.length || 0) > 0;
   const isPureTextCanvas =
     canvasOpen &&
@@ -2272,9 +2282,11 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
           />
         )}
 
+        {/* Chat or Canvas, with the original document beside it when a reference asks for it. */}
+        <div className={cn("flex min-h-0 flex-1", settingsPageOpen && "hidden")}>
         {/* CHAT PRINCIPAL / TELA INICIAL */}
         {!canvasOpen && !settingsPageOpen && (
-          <main className="relative flex min-h-0 flex-1 flex-col">
+          <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             {!hasMessages ? (
               <div className="flex flex-1 flex-col items-center justify-center px-4 pb-10">
                 <div className="mb-8 flex flex-col items-center text-center">
@@ -2345,7 +2357,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
 
         {/* MODO CANVAS */}
         {canvasOpen && !settingsPageOpen && (
-          <section className="relative flex min-h-0 flex-1 flex-col bg-white">
+          <section className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white">
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-5 py-2.5 sm:px-8">
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 rounded-full bg-neutral-100 p-0.5 text-xs">
@@ -2560,6 +2572,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
                 isSpreadsheetCanvas={isSpreadsheetCanvas}
                 spreadsheetEditable={spreadsheetEditable}
                 onUpdateCanvasData={handleUpdateCanvasData}
+                onOpenOriginal={handleOpenOriginal}
               />
             </div>
 
@@ -2574,7 +2587,8 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
               }
               className={cn(
                 "pointer-events-none fixed z-40 flex flex-col",
-                !canvasWidgetPos && "inset-x-4 bottom-5 items-end sm:inset-x-auto sm:right-6 sm:bottom-6"
+                !canvasWidgetPos && "inset-x-4 bottom-5 items-end sm:inset-x-auto sm:right-6 sm:bottom-6",
+                !canvasWidgetPos && originalOpen && "lg:right-[calc(52%+1.5rem)]"
               )}
             >
               <AnimatePresence mode="wait">
@@ -2585,7 +2599,10 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.94, y: 10 }}
                     transition={{ type: "spring", stiffness: 520, damping: 36 }}
-                    className="pointer-events-auto flex w-full max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-neutral-200/90 bg-white shadow-[0_20px_50px_-15px_rgb(0_0_0/0.22)] will-change-transform sm:w-[520px]"
+                    className={cn(
+                      "pointer-events-auto flex w-full max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-neutral-200/90 bg-white shadow-[0_20px_50px_-15px_rgb(0_0_0/0.22)] will-change-transform sm:w-[520px]",
+                      originalOpen && "lg:max-w-[calc(48vw-3rem)]"
+                    )}
                   >
                     <div
                       onPointerDown={handleWidgetPointerDown}
@@ -2733,6 +2750,10 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
             </div>
           </section>
         )}
+        {originalOpen && (
+          <OriginalDocumentPanel target={originalTarget} onClose={handleCloseOriginal} />
+        )}
+        </div>
 
         {/* GAVETA LATERAL DE HISTÓRICO */}
         <AnimatePresence>

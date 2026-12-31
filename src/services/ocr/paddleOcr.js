@@ -30,14 +30,24 @@ export function loadOcrEngine() {
 
 /**
  * Reads the text of one image (a Blob, File or canvas).
- * Resolves with [{ text, score }] in reading order, empty when there is no text.
+ * Resolves with [{ text, score, rect }] in reading order, empty when there is no text.
+ * `rect` is where the line is, { x, y, width, height } in image pixels.
  */
 export async function recognizeImage(source) {
   const engine = await loadOcrEngine();
   const [result] = await engine.predict(source);
   return (result?.items ?? [])
     .filter((item) => String(item.text ?? "").trim() !== "")
-    .map((item) => ({ text: item.text, score: Number(item.score) }));
+    .map((item) => ({ text: item.text, score: Number(item.score), rect: boxOf(item.poly) }));
+}
+
+function boxOf(poly) {
+  if (!poly?.length) return null;
+  const xs = poly.map(([x]) => x);
+  const ys = poly.map(([, y]) => y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
 /** Frees the engine and its worker. The next OCR call starts it again. */
