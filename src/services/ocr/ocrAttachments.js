@@ -3,6 +3,7 @@
 // Results are cached per File, so the OCR starts when the file is attached and the send reuses it.
 // Never throws: a failure comes back as { error }, so the send goes on without the OCR text.
 import { fileToBase64 } from "../../lib/utils.js";
+import { destroyPdfDocument } from "../../lib/pdfDocument.js";
 import { OCR_MAX_PAGES, buildOcrBlock, ocrSourceList, pageNeedsOcr } from "../../lib/ocrText.js";
 import { t } from "../../i18n/index.js";
 
@@ -96,7 +97,7 @@ async function ocrPdf(base64, fileName) {
     }
     return { block: buildOcrBlock(results), sources: ocrSourceList(results), pages: results };
   } finally {
-    doc.destroy();
+    destroyPdfDocument(doc);
   }
 }
 
