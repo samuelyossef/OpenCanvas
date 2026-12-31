@@ -24,15 +24,20 @@ export async function buildDocumentIndex(pages) {
 export function documentFindings(documentIndex, subquestion, k = DOC_PASSAGES_PER_SUBQUESTION) {
   if (!documentIndex) return [];
   return searchBm25(documentIndex.index, subquestion, k).map(({ chunk }) => {
-    const excerpt = chunk.text.slice(0, 1200);
+    // The whole chunk (about 500 tokens), not a cut: a cut can drop the sentence that answers.
     return {
       key: `${DOC_KEY_PREFIX}${chunk.id}`,
       label: formatSourceLine(chunk),
-      text: excerpt,
-      excerpt,
+      text: chunk.text,
+      excerpt: chunk.text,
       confidence: chunk.confidence,
     };
   });
+}
+
+/** Names of the attached files in the index, in order, without repeats. */
+export function documentFileNames(documentIndex) {
+  return [...new Set((documentIndex?.chunks || []).map((c) => c.fileName).filter(Boolean))];
 }
 
 /** A document this short goes to the model whole with a follow-up question. */
