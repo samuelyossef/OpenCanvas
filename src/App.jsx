@@ -42,6 +42,7 @@ import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from ".
 import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
 import { buildTabularPreview } from "./lib/dataParsers.js";
 import { shouldGenerateImage } from "./lib/intentRouting.js";
+import { allowsChartInChat, CHART_NOT_ALLOWED_RULE } from "./lib/chartIntent.js";
 import { isToolUseStep, needsTask } from "./lib/requestMode.js";
 import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { parseCanvasReply } from "./lib/canvasTurn";
@@ -63,7 +64,7 @@ import { withFormulaValuesSafe } from "./lib/formulaCache";
 // Sent to the model with a spreadsheet question in the normal chat. The chat only shows short text.
 const WORKBOOK_CHAT_ANSWER_RULE =
   "[Spreadsheet attached in the normal chat] Answer the question using the data of the attached spreadsheet. " +
-  "Reply in brief plain prose with the key figures. Do not write Markdown tables, lists of every row, or ```chart blocks. " +
+  "Reply in brief plain prose with the key figures. Do not write Markdown tables or lists of every row. Use a ```chart block only if the user asks for a chart. " +
   "The user can open the full spreadsheet in the Canvas.";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
@@ -1076,6 +1077,9 @@ export function App() {
           search: Boolean(options.search),
         });
 
+        // Gráfico só quando o pedido ou um arquivo de dados para analisar pedem; o resto fica em texto.
+        const chartAllowed = allowsChartInChat({ promptText, files });
+
         if (wantsImage) {
           setAgentLiveStatus("Gerando imagem com Nano Banana…");
           const prevImgMsg = [...baseHistory]
@@ -1222,7 +1226,10 @@ export function App() {
 
           // A spreadsheet in the normal chat is answered in brief text: no table or chart. The full sheet is in the Canvas.
           const attachesWorkbook = files.some(isWorkbookFile);
-          const modelPrompt = attachesWorkbook ? `${documentPrompt}\n\n${WORKBOOK_CHAT_ANSWER_RULE}` : documentPrompt;
+          const modelPrompt = [
+            attachesWorkbook ? `${documentPrompt}\n\n${WORKBOOK_CHAT_ANSWER_RULE}` : documentPrompt,
+            chartAllowed ? "" : CHART_NOT_ALLOWED_RULE,
+          ].filter(Boolean).join("\n\n");
           result = await callGeminiTextAPI({
             prompt: modelPrompt,
             history: memory.history,
@@ -1296,6 +1303,7 @@ export function App() {
           documentKey: attachedDoc?.documentKey || null,
           pdfPages: Boolean(attachedDoc?.pdfPages),
           isResearchArtifact: Boolean(options.research),
+          chartAllowed,
           // Keeps the plan and question so the research card can show progress and resume unfinished subquestions.
           researchPlan,
           researchDocKey,

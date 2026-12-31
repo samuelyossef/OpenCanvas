@@ -15,6 +15,7 @@ test("what the chat shows survives a reload; image bytes do not", () => {
     sources: [{ index: 1, uri: "doc:a.pdf#1", excerpt: "x" }],
     researchQuestion: "q",
     agentSteps: [{ tool_call_id: "agent-0", status: "done" }],
+    chartAllowed: false,
   };
   const ocrPages = [{ fileName: "a.pdf", page: 1 }];
   const [chat] = sanitizeChatsForStorage([
