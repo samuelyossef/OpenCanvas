@@ -17,6 +17,31 @@ export function stripCitationMarkers(text) {
     .trim();
 }
 
+/**
+ * Splits a worker's answer into sentences and keeps, for each [n] source, only the sentences that cite it.
+ * A sentence with just markers (e.g. "Fact. [1]") belongs to the sentence before it.
+ * Returns Map<n, text>, so each source gets the part of the answer its own sources back up.
+ */
+export function passagesBySource(text) {
+  const entries = [];
+  for (const raw of String(text ?? "").split(/(?<=[.!?])\s+|\n+/)) {
+    const ids = [...raw.matchAll(/\[(\d{1,3})\]/g)].map((m) => Number(m[1]));
+    const visible = stripCitationMarkers(raw);
+    if (!visible) {
+      if (ids.length && entries.length) entries[entries.length - 1].ids.push(...ids);
+      continue;
+    }
+    if (ids.length) entries.push({ ids, text: visible });
+  }
+  const passages = new Map();
+  for (const { ids, text: sentence } of entries) {
+    for (const id of ids) {
+      passages.set(id, [passages.get(id), sentence].filter(Boolean).join(" "));
+    }
+  }
+  return passages;
+}
+
 /** Maps Decisions complexity (0 to 3) to a research mode. Simple questions stay on the one-call path. */
 export function modeFromComplexity(score) {
   const n = Number(score);
@@ -87,14 +112,28 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
     worker: async ({ subquestion, question }) => {
       const result = await callText({ prompt: workerPrompt({ subquestion, question }), search: true, signal });
       const summary = stripCitationMarkers(result.text).slice(0, 1200);
-      const sources = (result.sources || []).filter((s) => s.uri);
-      const webFindings = sources.map((s) => ({
-        key: s.uri,
-        label: s.title || s.domain || s.uri,
-        url: s.uri,
-        text: summary,
-        excerpt: s.excerpt ?? null,
-      }));
+      const passages = passagesBySource(result.text);
+      // Each source carries only the sentences that cite it. A source with no cited sentence uses its
+      // own excerpt; with neither, the summary goes to the first such source only, so it is not repeated.
+      let summaryLeft = true;
+      const webFindings = [];
+      (result.sources || []).forEach((s, i) => {
+        if (!s.uri) return;
+        const n = s.index ?? s.n ?? i + 1;
+        let text = passages.get(n) ?? (s.excerpt ? String(s.excerpt).trim() : "");
+        if (!text && summaryLeft) {
+          text = summary;
+          summaryLeft = false;
+        }
+        if (!text) return;
+        webFindings.push({
+          key: s.uri,
+          label: s.title || s.domain || s.uri,
+          url: s.uri,
+          text: text.slice(0, 1200),
+          excerpt: s.excerpt ?? null,
+        });
+      });
       // Passages from the user's documents (OCR) go next to the web findings.
       const docFindings = documentFindings(documentIndex, subquestion);
       const findings = [...webFindings, ...docFindings];
