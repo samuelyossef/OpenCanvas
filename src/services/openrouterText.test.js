@@ -324,6 +324,17 @@ test("image filter removes primary and fallbacks without image modality before t
   assert.equal(chatCalls()[0].body.messages.at(-1).content[0].type, "image_url");
 });
 
+test("the text of a PDF carries the name of the file it came from", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch(() => jsonResponse(openRouterResponse()));
+  const payload = attachmentPayload("application/pdf");
+  payload.contents[0].parts[0].inlineData.displayName = "contrato.pdf";
+
+  await openRouterGenerate(payload, "m", undefined, { catalog: [catalogModel("m")] });
+
+  assert.match(chatCalls()[0].body.messages.at(-1).content[0].text, /"contrato\.pdf"/);
+});
+
 test("PDF is sent as text, so any text model can take it (no file part)", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch(() => jsonResponse(openRouterResponse()));
@@ -449,6 +460,25 @@ test("Chat uses chat prefs and replaces the label with the response's effective 
   assert.match(result.resolvedLabel, /^OpenRouter · acme\/served-model/);
   assert.doesNotMatch(result.resolvedLabel, /reserva|acme\/chat-multimodal/);
   assert.ok(steps.slice(1).some((step) => /OpenRouter · acme\/served-model/.test(step.label)));
+});
+
+test("a note of the app goes with the message and does not turn reasoning on", async () => {
+  configure({
+    openRouterKey: "sk-test",
+    chat: { model: "acme/chat", fallbacks: ["acme/chat-multimodal"] },
+    canvas: { model: "acme/canvas", fallbacks: [] },
+  });
+  installFetch(() => jsonResponse(openRouterResponse("via OpenRouter", "acme/served-model")));
+  const steps = [];
+
+  await callGeminiTextAPI({
+    prompt: "Qual o total?",
+    promptNote: "Cite a fonte. ".repeat(40),
+    onAgentStep: (step) => steps.push(step),
+  });
+
+  assert.match(JSON.stringify(chatCalls()[0].body.messages.at(-1)), /Qual o total\?.*Cite a fonte/);
+  assert.doesNotMatch(steps[0].label, /thinking/);
 });
 
 test("Canvas uses the all catalog, filters structured_outputs and reuses its cache", async () => {

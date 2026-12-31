@@ -17,13 +17,14 @@ const FOLLOW_UP_PASSAGES = 4;
 
 /**
  * @returns {Promise<{ title, content, ocrSources, ocrPages, pageCount }>}
- *   ocrPages are the sources ({ fileName, page }) that the OCR read, as the Canvas keeps them for citations.
+ *   ocrPages are all the pages of the file ({ fileName, page }), read by the OCR or not: the ones an answer
+ *   or a Canvas document may cite. The name comes from chats saved when only the OCR pages were listed.
  */
 export async function extractDocumentForCanvas(file) {
   const title = documentTitleFromName(file.name);
   if (getExtension(file.name) === "pdf") return extractPdf(file, title);
   const { text } = await extractFileText(file);
-  return { title, content: limitDocumentText(text), ocrSources: [], ocrPages: [], pageCount: null, pages: [{ number: 1, text }] };
+  return { title, content: limitDocumentText(text), ocrSources: [], ocrPages: [{ fileName: file.name, page: 1 }], pageCount: null, pages: [{ number: 1, text }] };
 }
 
 async function extractPdf(file, title) {
@@ -51,7 +52,7 @@ async function extractPdf(file, title) {
     title,
     content: buildPagedDocument(pages),
     ocrSources: ocr && !ocr.error ? ocr.sources ?? [] : [],
-    ocrPages: ocrResults.map((p) => p.source),
+    ocrPages: pages.map((p) => ({ fileName: file.name, page: p.number })),
     pageCount: numPages,
     pages,
   };

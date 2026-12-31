@@ -15,7 +15,7 @@ import { SettingsView } from "./components/SettingsView";
 import { InlineFormattedText } from "./components/ui";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles, rememberOcrLines } from "./services/canvasExtraction.js";
-import { DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
+import { DOCUMENT_CITATION_RULE, DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile } from "./lib/canvasDocumentText.js";
 import { languageForReply } from "./lib/messageLanguage.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
@@ -1047,6 +1047,7 @@ export function App() {
           : documentPassages
           ? `${promptText}\n\nTrechos do documento anexado antes (responda com base neles e cite a fonte entre colchetes):\n${documentPassages}`
           : promptText;
+        const citationNote = attachedDoc && promptText.trim() ? DOCUMENT_CITATION_RULE : "";
 
         // The Decisions API only runs for tasks. Simple conversation skips this extra call.
         const decisionInsights = isDecisionsEnabled() && isTaskRequest(promptText, files)
@@ -1217,6 +1218,7 @@ export function App() {
           const modelPrompt = attachesWorkbook ? `${documentPrompt}\n\n${WORKBOOK_CHAT_ANSWER_RULE}` : documentPrompt;
           result = await callGeminiTextAPI({
             prompt: modelPrompt,
+            promptNote: citationNote,
             history: memory.history,
             contextSummary: memory.summary,
             files,
@@ -1239,9 +1241,12 @@ export function App() {
           });
         }
 
-        // [Fonte: ...] in the answer must point to a page that was really sent (checked against the OCR pages).
-        const sentDocumentPages = files.flatMap((f) => getOcrPages(f) || []).map((p) => p.source);
-        if (sentDocumentPages.length && result.text) {
+        // [Fonte: ...] in the answer must point to a page that was really sent. The pages of a document that
+        // could not be read are not known, so nothing is checked then.
+        const ocrPages = files.flatMap((f) => getOcrPages(f) || []).map((p) => p.source);
+        const sentDocumentPages = mergeDocumentPages(ocrPages, attachedDoc?.combined.ocrPages, files.map((f) => ({ fileName: f.name })));
+        const pagesKnown = attachedDoc || (ocrPages.length > 0 && !attachedDocFiles.length);
+        if (pagesKnown && result.text) {
           result = { ...result, text: validateDocumentCitations(result.text, sentDocumentPages).text };
         }
 
