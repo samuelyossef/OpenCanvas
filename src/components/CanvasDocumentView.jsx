@@ -136,10 +136,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
           )}
 
           {canvasData?.content ? (
-            <CitationProvider
-              sources={citedSources}
-              onOpenPage={pdfPages && documentKey ? openPage : null}
-            >
+            <CitationProvider sources={citedSources} onOpenPage={documentKey ? openPage : null}>
               <CanvasRichDocument
                 content={canvasData.content}
                 onContentChange={(content) => onUpdateCanvasData({ content }, canvasChatId)}
@@ -158,7 +155,7 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
               <SourcesList
                 sources={canvasData.sources}
                 claimFor={(source) => claimForSource(canvasData.content, citedSources, source)}
-                onOpenPage={pdfPages && documentKey ? openPage : null}
+                onOpenPage={documentKey ? openPage : null}
               />
             </div>
           )}

@@ -59,7 +59,24 @@ export function SourcesList({ sources = [], className = "", onOpenPage = null, c
             );
             return (
               <li key={`${src.uri}-${i}`} className="text-[12px] leading-snug">
-                {isDocument && src.excerpt ? (
+                {isDocument && onOpenPage ? (
+                  // The source itself opens the original at the cited place, marked, as in the chat.
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onOpenPage(citedPlace(src, claimFor(src)))}
+                      className="flex w-full cursor-pointer items-center gap-2 text-left hover:text-neutral-900"
+                    >
+                      {body}
+                      <ExternalLink className="size-3 shrink-0 text-neutral-400" />
+                    </button>
+                    {src.excerpt && (
+                      <p className="mt-1 ml-6 whitespace-pre-wrap rounded-lg bg-neutral-100/80 p-2 text-[11px] leading-relaxed text-neutral-600">
+                        {src.excerpt}
+                      </p>
+                    )}
+                  </>
+                ) : isDocument && src.excerpt ? (
                   <details className="group/src">
                     <summary className="flex cursor-pointer list-none items-center gap-2 hover:text-neutral-900">
                       {body}
@@ -80,15 +97,6 @@ export function SourcesList({ sources = [], className = "", onOpenPage = null, c
                     {body}
                     <ExternalLink className="size-3 shrink-0 text-neutral-400" />
                   </a>
-                )}
-                {isDocument && onOpenPage && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenPage(citedPlace(src, claimFor(src)))}
-                    className="ml-6 cursor-pointer text-[11px] font-medium text-neutral-500 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-900"
-                  >
-                    {t("pdf.openOriginal")}
-                  </button>
                 )}
               </li>
             );
