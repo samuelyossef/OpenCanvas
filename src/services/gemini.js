@@ -531,12 +531,15 @@ async function callGeminiTextAPIImpl({
   };
 
   const routeTrace = [];
+  // Pages of long PDFs that did not fit in the text sent: the answer cannot cite them.
+  const unsentPages = [];
   const sendWithRetry = async (payloadToSend, modelName) => {
     if (useOpenRouter) {
       return openRouterGenerate(payloadToSend, modelName, signal, {
         fallbacks: chatPrefs.fallbacks,
         routing: orRouting,
         onRoute: (label) => routeTrace.push(label),
+        onUnsentPages: (pages) => unsentPages.push(...pages),
       });
     }
     // Sem resposta (queda de rede ou tempo esgotado) ou 403/404/429/503 passam ao modelo reserva.
@@ -734,6 +737,7 @@ async function callGeminiTextAPIImpl({
     agentTrace,
     activeSkill,
     pendingAction,
+    unsentPages,
   };
 }
 

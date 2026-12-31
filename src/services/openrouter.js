@@ -287,8 +287,9 @@ function logFallbackAttempt(category, { modelId, status, nextCandidate }) {
 /**
  * PDFs go to the chat as text: most free models in the queue do not accept files, so the
  * payload would find no compatible model. The text is read here, in the browser.
+ * `onUnsentPages` gets the pages of a long PDF that did not fit: [{ fileName, page }].
  */
-export async function pdfPartsToText(payload) {
+export async function pdfPartsToText(payload, onUnsentPages) {
   const hasPdf = (payload.contents || []).some((c) =>
     (c.parts || []).some((p) => String(p.inlineData?.mimeType || "").toLowerCase() === "application/pdf")
   );
@@ -306,7 +307,9 @@ export async function pdfPartsToText(payload) {
             let text = "";
             let readError = null;
             try {
-              text = await extractPdfText(part.inlineData.data);
+              const read = await extractPdfText(part.inlineData.data);
+              text = read.text;
+              if (read.unsentPages.length) onUnsentPages?.(read.unsentPages.map((page) => ({ fileName: name, page })));
             } catch (err) {
               readError = err;
               logEvent({ level: "warn", category: "anexo", message: `Não consegui ler o PDF "${name}"`, details: { erro: err?.message } });
@@ -335,7 +338,7 @@ export async function pdfPartsToText(payload) {
 }
 
 export async function openRouterGenerate(payload, model, signal, opts = {}) {
-  payload = await pdfPartsToText(payload);
+  payload = await pdfPartsToText(payload, opts.onUnsentPages);
   const modelIds = await resolveCompatibleModels(payload, model, opts, signal);
   // One request per model, in list order: without `models`, so there is no double attempt
   // (the provider does not repeat the fallbacks the app already tries).

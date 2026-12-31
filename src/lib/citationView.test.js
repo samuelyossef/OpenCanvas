@@ -123,3 +123,11 @@ test("a source of the list opens at the sentence that cites it", () => {
   assert.deepEqual([place.fileName, place.page, place.quote], ["r.pdf", 2, "Sudeste · 4.750"]);
   assert.equal(claimForSource("Sem citação.", sources, sources[0]), "");
 });
+
+test("a line with the label and the value of the claim wins over one that shares more words", () => {
+  const receipt = "Recibo fictício nº 0042\nItem: Café torrado 500 g\nQuantidade: 3\nValor unitário: R$ 12,50\nTotal: R$ 37,50\nData: 15/12/2026";
+  const quoteFor = (claim) => passageForClaim(receipt, claim).quote;
+  assert.equal(quoteFor("Total do recibo: R$ 37,50 (3 unidades de café torrado 500 g a R$ 12,50 cada)"), "Total: R$ 37,50");
+  assert.equal(quoteFor("Já o recibo nº 0042 tem total de R$ 37,50, referente a 3 unidades de café torrado de 500 g a R$ 12,50 cada"), "Total: R$ 37,50");
+  assert.equal(quoteFor("O item comprado foi café torrado de 500 g"), "Item: Café torrado 500 g");
+});

@@ -54,6 +54,13 @@ test("a document longer than the Canvas limit is cut and says so", () => {
 });
 
 test("the PDF text for the model keeps the number of each page, also after a page with no text", () => {
-  assert.equal(joinPdfPages(["Um   dois", " ", "Três"]), "[Página 1]\nUm dois\n\n[Página 3]\nTrês");
-  assert.equal(joinPdfPages(["", " "]), "");
+  assert.equal(joinPdfPages(["Um   dois", " ", "Três"]).text, "[Página 1]\nUm dois\n\n[Página 3]\nTrês");
+  assert.deepEqual(joinPdfPages(["", " "]), { text: "", unsentPages: [] });
+});
+
+test("a long PDF says which pages did not fit in the text", () => {
+  const { text, unsentPages } = joinPdfPages(["a".repeat(50), "b".repeat(50), "", "c", "d"], 100);
+  assert.match(text, /\[Página 2\]\nb+\n\[texto truncado\]$/);
+  assert.deepEqual(unsentPages, [4, 5]);
+  assert.deepEqual(joinPdfPages(["abc", "def"], 100).unsentPages, []);
 });

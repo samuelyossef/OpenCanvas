@@ -99,6 +99,7 @@ export default {
   "key.noKey": "Paste a key before validating.",
   "key.valid": "Valid key. You can use the app.",
   "key.invalid": "Invalid key or no permission for the Gemini API.",
+  "key.isOpenRouter": "This is an OpenRouter key. Paste it in the OpenRouter field, not here.",
   "key.rateLimit": "Usage limit reached. The key exists, try again later.",
   "key.apiError": "The API responded with an error (HTTP {status}).",
   "key.network": "Could not connect to the API. Check your internet connection.",

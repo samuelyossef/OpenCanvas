@@ -12,6 +12,9 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 ### Fixed
 
 - The first answer about attached documents cites its file and page, like the follow-up answers, and valid citations are no longer removed when one of the files is scanned.
+- An answer can no longer cite the pages of a long PDF that did not fit in the text sent to the model.
+- The original document marks the line with the cited label and value ("Total: R$ 37,50") when the sentence also mentions other lines.
+- An OpenRouter key pasted in the Gemini field is refused with a clear message, and one saved there before is no longer sent to Google.
 - Follow-up questions about an attached document keep working after a reload.
 - Replies in the Canvas chat show bold and other inline formatting instead of the Markdown marks.
 
