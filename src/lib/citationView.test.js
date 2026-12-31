@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  citedPlace,
   claimBefore,
+  claimForSource,
   describeSource,
   documentCitationSources,
   dropUnreadPages,
@@ -98,8 +100,8 @@ test("research document sources get the stored document and the cited page", () 
     { index: 3, uri: "doc:c4", title: '"n.docx", página 1' },
     { index: 4, uri: "doc:c5", title: '"other.pdf", página 3' },
   ];
-  const located = locateSources(sources, { documentKey: "k", files: ["r.pdf", "n.docx"], viewable: "r.pdf" });
-  assert.deepEqual(located.map((s) => [s.documentKey ?? null, s.pdfPage ?? null]), [[null, null], ["k", 2], ["k", null], [null, null]]);
+  const located = locateSources(sources, { documentKey: "k", files: ["r.pdf", "n.docx"] });
+  assert.deepEqual(located.map((s) => s.documentKey ?? null), [null, "k", "k", null]);
 });
 
 test("describes web and document sources, and never links an unsafe address", () => {
@@ -110,4 +112,14 @@ test("describes web and document sources, and never links an unsafe address", ()
   assert.equal(describeSource({ uri: "javascript:alert(1)", title: "x" }).url, null);
   const doc = describeSource({ uri: "doc:c1", title: '"r.pdf", página 2, linhas 1–7' });
   assert.deepEqual([doc.fileName, doc.page, doc.url], ["r.pdf", 2, null]);
+});
+
+test("a source of the list opens at the sentence that cites it", () => {
+  const sources = [{ index: 1, uri: "doc:r.pdf#2", fileName: "r.pdf", page: 2, excerpt: "| Região | Receita |\n| Sul | 6.750 |\n| Sudeste | 4.750 |" }];
+  const text = 'O ano foi bom. O Sudeste vendeu 4.750 ["r.pdf", página 2].';
+  const claim = claimForSource(text, sources, sources[0]);
+  assert.equal(claim, "O Sudeste vendeu 4.750");
+  const place = citedPlace(sources[0], claim);
+  assert.deepEqual([place.fileName, place.page, place.quote], ["r.pdf", 2, "Sudeste · 4.750"]);
+  assert.equal(claimForSource("Sem citação.", sources, sources[0]), "");
 });

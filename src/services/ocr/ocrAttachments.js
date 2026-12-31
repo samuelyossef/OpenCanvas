@@ -7,6 +7,9 @@ import { destroyPdfDocument } from "../../lib/pdfDocument.js";
 import { OCR_MAX_PAGES, buildOcrBlock, ocrSourceList, pageNeedsOcr } from "../../lib/ocrText.js";
 import { t } from "../../i18n/index.js";
 
+/** Scanned pages are drawn at twice their size, so small text stays readable for the OCR. */
+const PAGE_SCALE = 2;
+
 const NONE = { block: "", sources: [] };
 
 // File -> Promise of the result (in progress or done). Failures are removed, so a retry can work.
@@ -52,7 +55,7 @@ export function getOcrSources(file) {
 
 /**
  * Recognized lines per page of a finished OCR, for the document index of Deep Research.
- * [{ source: { fileName, page? }, origin: "ocr", lines: [{ text, score }] }], or [] when there is none.
+ * [{ source: { fileName, page? }, origin: "ocr", lines: [{ text, score, rect }] }], or [] when there is none.
  */
 export function getOcrPages(file) {
   return finished.get(file)?.pages ?? [];
@@ -91,14 +94,19 @@ async function ocrPdf(base64, fileName) {
     const pages = scanned.slice(0, OCR_MAX_PAGES);
     const results = [];
     for (const { number } of pages) {
-      const blob = await renderPdfPage(doc, number);
-      const lines = await recognizeImage(blob);
+      const blob = await renderPdfPage(doc, number, PAGE_SCALE);
+      // The image is the page drawn at PAGE_SCALE: dividing gives PDF points.
+      const lines = (await recognizeImage(blob)).map((line) => ({ ...line, rect: scaleRect(line.rect, 1 / PAGE_SCALE) }));
       results.push({ source: { fileName, page: number }, origin: "ocr", lines });
     }
     return { block: buildOcrBlock(results), sources: ocrSourceList(results), pages: results };
   } finally {
     destroyPdfDocument(doc);
   }
+}
+
+function scaleRect(rect, by) {
+  return rect && { x: rect.x * by, y: rect.y * by, width: rect.width * by, height: rect.height * by };
 }
 
 /** Shows the sources that the OCR read, so the person sees where the text came from. */

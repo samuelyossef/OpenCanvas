@@ -9,7 +9,8 @@ import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
 import { documentCitationSources, dropUnreadPages, locateSources } from "../lib/citationView.js";
 import { destroyPdfDocument } from "../lib/pdfDocument.js";
 import { DOC_KEY_PREFIX, buildDocumentIndex, documentFindings, documentSetKey, pinpointLine } from "../lib/ragDocuments.js";
-import { deleteStoredDocument, loadChunks, loadDocumentIndexByKey, loadPdfFiles, saveChunks, savePdfFiles } from "./ragIndexStore.js";
+import { getOcrPages } from "./ocr/ocrAttachments.js";
+import { deleteStoredDocument, loadChunks, loadDocumentIndexByKey, loadPdfFiles, ocrLinesKey, saveChunks, savePdfFiles } from "./ragIndexStore.js";
 
 /** How many passages of an attached document a follow-up question gets. */
 const FOLLOW_UP_PASSAGES = 4;
@@ -58,8 +59,7 @@ async function extractPdf(file, title) {
 
 const canvasKey = (documentKey) => `${documentKey}#canvas`;
 
-// The original PDF files, for the page viewer. Only this session keeps them (a File cannot be saved),
-// so after a reload the Canvas shows the text but not the pages.
+// The original PDF files of this session, for the viewer. IndexedDB has them after a reload.
 const attachedPdfs = new Map();
 
 /**
@@ -90,6 +90,31 @@ export async function loadAttachedPdfFiles(documentKey) {
   return stored;
 }
 
+/**
+ * Keeps where the OCR read each line of the scanned pages, so the viewer can highlight a cited passage
+ * on a page with no text of its own. Call it after the text of the files was read.
+ */
+export async function rememberOcrLines(documentKey, files) {
+  const pages = files.flatMap((file) => getOcrPages(file)).filter(({ source, lines }) => source.page && lines.some((l) => l.rect));
+  if (!pages.length) return;
+  const kept = pages.map(({ source, lines }) => ({
+    fileName: source.fileName,
+    page: source.page,
+    runs: lines.filter((l) => l.rect).map(({ text, rect }) => ({ text, rect })),
+  }));
+  await saveChunks(ocrLinesKey(documentKey), kept).catch(() => {});
+}
+
+/** The lines the OCR read on one page: [{ text, rect }] in PDF points, or null when there are none. */
+export async function loadOcrLines(documentKey, fileName, page) {
+  try {
+    const pages = (await loadChunks(ocrLinesKey(documentKey))) || [];
+    return pages.find((p) => p.fileName === fileName && p.page === page)?.runs ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Forgets the PDFs and the stored text of a document, when its chat is gone. */
 export async function forgetAttachedDocument(documentKey) {
   attachedPdfs.delete(documentKey);
@@ -108,6 +133,7 @@ export async function prepareAttachedDocument(files) {
   for (const file of files) extractions.push({ file, ...(await extractDocumentForCanvas(file)) });
   const combined = combineExtractedDocuments(extractions);
   const documentKey = documentSetKey(files);
+  await rememberOcrLines(documentKey, files);
   const pages = extractions.flatMap(({ file, pages: filePages }) =>
     filePages.map((p) => ({
       source: { fileName: file.name, page: p.number },
@@ -158,11 +184,10 @@ export async function findDocumentPassages(documentKey, question) {
  * or the earlier one a follow-up question used. `sources` are the web or research sources of the answer.
  * Returns { text, sources }: the text comes back without citations of pages the document does not have.
  */
-export async function documentSourcesFor({ text, files = [], documentKey = null, pdfPages = false, sources: given = [] }) {
+export async function documentSourcesFor({ text, files = [], documentKey = null, sources: given = [] }) {
   const chunks = (await loadDocumentIndexByKey(documentKey))?.chunks ?? [];
   const passages = chunks.map((c) => ({ fileName: c.fileName, page: c.page ?? null, text: c.text }));
   // Images are not in the stored index: their text comes from the OCR of this send.
-  const { getOcrPages } = await import("./ocr/ocrAttachments.js");
   for (const file of files) {
     for (const { source, lines } of getOcrPages(file) || []) {
       if (passages.some((p) => p.fileName === source.fileName)) continue;
@@ -172,10 +197,8 @@ export async function documentSourcesFor({ text, files = [], documentKey = null,
   const checked = dropUnreadPages(text, passages);
   const firstIndex = Math.max(0, ...given.map((s, i) => s.index ?? i + 1)) + 1;
   const sources = documentCitationSources(checked, { passages, firstIndex });
-  // The page viewer shows the first PDF of the set, so only its pages can be opened there.
-  const viewable = pdfPages ? chunks.find((c) => /\.pdf$/i.test(c.fileName))?.fileName : null;
   return {
     text: checked,
-    sources: locateSources([...given, ...sources], { documentKey, files: chunks.map((c) => c.fileName), viewable }),
+    sources: locateSources([...given, ...sources], { documentKey, files: chunks.map((c) => c.fileName) }),
   };
 }

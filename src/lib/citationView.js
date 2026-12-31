@@ -194,15 +194,28 @@ export function withDocumentCitations(text, sources = []) {
 }
 
 /**
- * Research saves document sources with only a label. This adds the stored document and the page its viewer
- * opens (`pdfPage`, only for `viewable`, the PDF the viewer shows). `files` are the names that document has.
+ * The first sentence of an answer that cites `source`, so its place in the original can be shown from the
+ * list of sources too. "" when the text does not cite it.
  */
-export function locateSources(sources, { documentKey, files, viewable = null }) {
+export function claimForSource(text, sources, source) {
+  const cited = splitCitations(text, sources).find((part) => part.source?.index === source.index);
+  return cited ? claimBefore(text, cited.start) : "";
+}
+
+/** A document source with what its viewer needs to open the cited place: file, page and passage. */
+export function citedPlace(source, claim) {
+  const { fileName, page } = describeSource(source);
+  return { ...source, fileName, page, claim, quote: passageForClaim(source.excerpt, claim).quote };
+}
+
+/**
+ * Research saves document sources with only a label. This adds the stored document they come from.
+ * `files` are the names that document has.
+ */
+export function locateSources(sources, { documentKey, files }) {
   return sources.map((s) => {
     if (!documentKey || s.documentKey || !String(s.uri ?? "").startsWith("doc:")) return s;
-    const { fileName, page } = describeSource(s);
-    if (!files.includes(fileName)) return s;
-    return { ...s, documentKey, pdfPage: fileName === viewable ? page : null };
+    return files.includes(describeSource(s).fileName) ? { ...s, documentKey } : s;
   });
 }
 

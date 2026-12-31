@@ -1,22 +1,16 @@
 import { t } from "../i18n";
 
-import React, { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import React, { lazy, memo, Suspense, useCallback, useMemo } from "react";
+import { PanelRight } from "lucide-react";
 
 import "./ui";
 import { SourcesList } from "./SourcesList";
 import { CitationProvider } from "./Citation.jsx";
-import { withDocumentCitations } from "../lib/citationView.js";
+import { claimForSource, describeSource, withDocumentCitations } from "../lib/citationView.js";
 
 import CanvasRichDocument from "./CanvasRichDocument";
 const CanvasSpreadsheetView = lazy(() => import("./CanvasSpreadsheetView"));
 const CanvasWorkbookView = lazy(() => import("./CanvasWorkbookView"));
-const CanvasPdfPages = lazy(() => import("./CanvasPdfPages"));
-
-// "página 4" in a source label: the page the source cites.
-function pageFromLabel(label) {
-  const match = String(label || "").match(/p[áa]gina\s+(\d+)/i);
-  return match ? Number(match[1]) : null;
-}
 
 export const CanvasDocumentView = memo(function CanvasDocumentView({
   canvasChatId,
@@ -26,19 +20,13 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
   isSpreadsheetCanvas,
   spreadsheetEditable,
   onUpdateCanvasData,
+  onOpenOriginal,
 }) {
-  const [pdfOpen, setPdfOpen] = useState(false);
-  const [pdfPage, setPdfPage] = useState(1);
-
-  const openPage = useCallback(({ page }) => {
-    setPdfPage(page || 1);
-    setPdfOpen(true);
-  }, []);
-  // A reference clicked in the chat opens its page here.
-  const pdfTarget = canvasData?.pdfTarget;
-  useEffect(() => {
-    if (pdfTarget) openPage(pdfTarget);
-  }, [pdfTarget, openPage]);
+  const { documentKey, pdfPages } = canvasData ?? {};
+  const openPage = useCallback(
+    ({ fileName, page, quote, claim }) => onOpenOriginal({ documentKey, fileName, page, quote, claim }),
+    [documentKey, onOpenOriginal]
+  );
   const citedSources = useMemo(
     () => withDocumentCitations(canvasData?.content, canvasData?.sources || []),
     [canvasData?.content, canvasData?.sources]
@@ -136,31 +124,21 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
             </h1>
           )}
 
-          {canvasData?.pdfPages && canvasData?.documentKey && (
-            <details
-              open={pdfOpen}
-              onToggle={(e) => setPdfOpen(e.currentTarget.open)}
-              className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-3"
+          {pdfPages && documentKey && (
+            <button
+              type="button"
+              onClick={() => onOpenOriginal({ documentKey })}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
             >
-              <summary className="cursor-pointer text-xs font-medium text-neutral-600">{t("canvas.pdfPagesTitle")}</summary>
-              <div className="mt-3">
-                {pdfOpen && (
-                  <Suspense fallback={null}>
-                    <CanvasPdfPages
-                      documentKey={canvasData.documentKey}
-                      page={pdfPage}
-                      onPageChange={setPdfPage}
-                    />
-                  </Suspense>
-                )}
-              </div>
-            </details>
+              <PanelRight className="size-3.5" />
+              {t("pdf.openOriginal")}
+            </button>
           )}
 
           {canvasData?.content ? (
             <CitationProvider
               sources={citedSources}
-              onOpenPage={canvasData.pdfPages && canvasData.documentKey ? openPage : null}
+              onOpenPage={pdfPages && documentKey ? openPage : null}
             >
               <CanvasRichDocument
                 content={canvasData.content}
@@ -177,7 +155,12 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
 
           {canvasData?.sources?.length > 0 && (
             <div className="border-t border-neutral-100 pt-4">
-              <SourcesList sources={canvasData.sources} title="Fontes consultadas" />
+              <SourcesList
+                sources={canvasData.sources}
+                title="Fontes consultadas"
+                claimFor={(source) => claimForSource(canvasData.content, citedSources, source)}
+                onOpenPage={pdfPages && documentKey ? openPage : null}
+              />
             </div>
           )}
 
@@ -186,17 +169,14 @@ export const CanvasDocumentView = memo(function CanvasDocumentView({
               <p className="mb-1.5 text-[11px] font-medium text-neutral-500">{t("ocr.sourcesTitle")}</p>
               <ol className="space-y-1 text-[12px] leading-snug text-neutral-600">
                 {canvasData.ocrSources.map((src, i) => {
-                  const page = pageFromLabel(src.label);
+                  const { fileName, page } = describeSource({ uri: "doc:", title: src.label });
                   return (
                     <li key={`${src.label}-${i}`}>
                       <span className="text-neutral-400">[{i + 1}]</span>{" "}
-                      {page && canvasData.pdfPages ? (
+                      {page && pdfPages && documentKey ? (
                         <button
                           type="button"
-                          onClick={() => {
-                            setPdfPage(page);
-                            setPdfOpen(true);
-                          }}
+                          onClick={() => openPage({ fileName, page })}
                           className="cursor-pointer text-left underline decoration-neutral-300 underline-offset-2 hover:text-neutral-900"
                         >
                           {src.label}

@@ -6,7 +6,7 @@ import { PreviewCard } from "@base-ui/react/preview-card";
 
 import { t } from "../i18n";
 import { cn } from "../lib/utils";
-import { claimBefore, describeSource, passageForClaim, splitCitations } from "../lib/citationView.js";
+import { citedPlace, claimBefore, describeSource, passageForClaim, splitCitations } from "../lib/citationView.js";
 
 const NO_CITATIONS = { sources: [], onOpenPage: null };
 const CitationContext = createContext(NO_CITATIONS);
@@ -141,7 +141,7 @@ export function Citation({ source, claim = "", onOpenPage = null }) {
       ? t("citation.page", { page: info.page })
       : t("citation.document")
     : info.title;
-  const openPage = info.isDocument && onOpenPage ? () => onOpenPage({ ...source, fileName: info.fileName, page: info.page }) : null;
+  const openPage = info.isDocument && onOpenPage ? () => onOpenPage(citedPlace(source, claim)) : null;
   const letter = site.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0).toUpperCase() || "?";
 
   return (
@@ -225,7 +225,7 @@ export function Citation({ source, claim = "", onOpenPage = null }) {
                   className={TEXT_BUTTON}
                 >
                   <Icon paths={EXTERNAL_LINK} />
-                  {t("citation.openPage")}
+                  {t("pdf.openOriginal")}
                 </button>
               )}
               <CopyButton

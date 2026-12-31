@@ -6,7 +6,8 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Added
 
-- **References with a source card:** citations in the chat, Research and the Canvas are numbered references. Hovering, focusing or tapping one shows the site or file, the title and the passage behind the claim, with a link to the source or to the cited page of the attached document.
+- **References with a source card:** citations in the chat, Research and the Canvas are numbered references. Hovering, focusing or tapping one shows the site or file, the title and the passage behind the claim, with a link to the source or a button that opens the original document.
+- **Original document beside the text:** "View original" in a reference or in the Canvas opens the PDF in a side panel, at the cited page and with the cited passage marked, also on scanned pages read with OCR. The viewer has page thumbnails, zoom, rotation, search and download, and it runs in the browser.
 
 ### Fixed
 
