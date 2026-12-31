@@ -44,6 +44,18 @@ export function buildThinkingConfig({ enabled = false, thinkingLevel = "LOW" } =
   return { thinkingLevel, includeThoughts: true };
 }
 
+// Deep Research calls that only plan or search. The synthesis is not here: it keeps the model's own level.
+const LIGHT_REASONING_ROLES = new Set(["planner", "worker"]);
+
+/**
+ * Reasoning level for a call. In Auto, the planner and the search workers of Deep Research use LOW, so they
+ * think less; the synthesis and any model the user picked keep the level they had.
+ */
+export function thinkingLevelForRole({ modelChoice = "Auto", researchRole = null, thinkingLevel = "LOW" } = {}) {
+  if (modelChoice === "Auto" && LIGHT_REASONING_ROLES.has(researchRole)) return "LOW";
+  return thinkingLevel;
+}
+
 // Words that point at a connected app. Generic words ("mensagem", "tarefa") stay out on purpose.
 const APP_SIGNAL =
   /\b(gmail|e-?mails?|inbox|caixa de entrada|agenda|calend[aá]rio|calendar|reuni[aã]o|reuni[oõ]es|meetings?|github|gitlab|issues?|pull requests?|reposit[oó]rios?|repos?|slack|notion|google drive|trello|asana|linear|jira|hubspot|discord|outlook)\b/i;
