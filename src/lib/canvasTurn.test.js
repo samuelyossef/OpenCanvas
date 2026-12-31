@@ -33,3 +33,25 @@ test("resposta vazia ou de falha genérica não vira documento", () => {
 test("documento vazio conta como sem alteração", () => {
   assert.deepEqual(parseCanvasReply('{"resposta":"ok","documento":"  "}'), { chat: "ok", document: null });
 });
+
+test("documento escrito como texto 'null' não substitui o documento", () => {
+  assert.deepEqual(parseCanvasReply('{"resposta":"Certo.","documento":"null"}'), { chat: "Certo.", document: null });
+  assert.deepEqual(parseCanvasReply('{"resposta":"Certo.","documento":"NULL"}'), { chat: "Certo.", document: null });
+});
+
+test("JSON malformado não aparece cru no chat e não toca no documento", () => {
+  const broken = '{"resposta":"Ajustei o tom.","documento":"# Plano\n\nTexto com "aspas" soltas"}';
+  const r = parseCanvasReply(broken);
+  assert.equal(r.chat, "Ajustei o tom.");
+  assert.equal(r.document, null);
+});
+
+test("JSON malformado sem campo resposta vira chat vazio, sem JSON cru", () => {
+  assert.deepEqual(parseCanvasReply('{"documento":"# T" quebrado'), { chat: "", document: null });
+});
+
+test("JSON malformado com resposta que tem escapes é recuperado", () => {
+  const r = parseCanvasReply('{"resposta":"Linha 1\\nLinha 2","documento":"# T, "x"}');
+  assert.equal(r.chat, "Linha 1\nLinha 2");
+  assert.equal(r.document, null);
+});
