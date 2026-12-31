@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createResearchDeps, modeFromComplexity, plannerPrompt, runResearchForChat, stripCitationMarkers, synthesisPrompt, toAppSources, workerPrompt } from "./deepResearchRunner.js";
+import { createResearchDeps, modeFromComplexity, passagesBySource, plannerPrompt, runResearchForChat, stripCitationMarkers, synthesisPrompt, toAppSources, workerPrompt } from "./deepResearchRunner.js";
 
 test("nota de complexidade do Decisions vira modo de pesquisa", () => {
   assert.equal(modeFromComplexity(0), "simple");
@@ -63,6 +63,38 @@ test("a pesquisa do chat devolve texto, fontes e modo, sem o detalhe interno", a
   assert.equal(result.text, "Relatório [1].");
   assert.equal(result.sources[0].uri, "https://a.com");
   assert.equal(seen.filter((s) => s.search).length, 1);
+});
+
+test("cada fonte leva só as frases que a citam", async () => {
+  const sources = [
+    { index: 1, uri: "https://a.com/1", title: "A" },
+    { index: 2, uri: "https://b.com/2", title: "B" },
+  ];
+  const text = "O prazo é 30 dias [1]. A multa é 2% [2]. Os dois valem para contratos novos [1][2].";
+  const deps = createResearchDeps({ callText: async () => ({ text, sources }), callDecisions: async () => null });
+  const { findings } = await deps.worker({ subquestion: "algo" });
+  assert.equal(findings[0].text, "O prazo é 30 dias. Os dois valem para contratos novos.");
+  assert.equal(findings[1].text, "A multa é 2%. Os dois valem para contratos novos.");
+});
+
+test("fonte sem frase citada usa o trecho da própria fonte, e o resumo entra uma única vez", async () => {
+  const sources = [
+    { index: 1, uri: "https://a.com/1", title: "A" },
+    { index: 2, uri: "https://b.com/2", title: "B", excerpt: "Trecho da fonte B." },
+    { index: 3, uri: "https://c.com/3", title: "C" },
+  ];
+  const deps = createResearchDeps({ callText: async () => ({ text: "Resposta geral.", sources }), callDecisions: async () => null });
+  const { findings } = await deps.worker({ subquestion: "algo" });
+  assert.deepEqual(findings.map((f) => [f.key, f.text]), [
+    ["https://a.com/1", "Resposta geral."],
+    ["https://b.com/2", "Trecho da fonte B."],
+  ]);
+});
+
+test("passagesBySource junta frases de um marcador só após o ponto", () => {
+  const passages = passagesBySource("Fato um [1]. Fato dois [2]. Fato três [1].");
+  assert.equal(passages.get(1), "Fato um. Fato três.");
+  assert.equal(passages.get(2), "Fato dois.");
 });
 
 test("pedidos da pesquisa seguem o idioma da pergunta, não um idioma fixo", () => {
