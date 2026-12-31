@@ -1,9 +1,40 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildBm25Index, searchBm25, tokenize } from "./bm25.js";
+import { buildBm25Index, searchBm25, stemPlural, tokenize } from "./bm25.js";
 
 test("tokenize remove acentos, caixa alta e stopwords", () => {
   assert.deepEqual(tokenize("A decisão do Contrato é válida"), ["decisao", "contrato", "valida"]);
+});
+
+test("plural e singular viram o mesmo termo, em português e inglês", () => {
+  assert.deepEqual(tokenize("contratos"), tokenize("contrato"));
+  assert.deepEqual(tokenize("casas"), tokenize("casa"));
+  assert.deepEqual(tokenize("ações"), tokenize("ação"));
+  assert.deepEqual(tokenize("jornais"), tokenize("jornal"));
+  assert.deepEqual(tokenize("policies"), tokenize("policy"));
+  assert.deepEqual(tokenize("results"), tokenize("result"));
+});
+
+test("stemPlural mantém palavras que não são plural", () => {
+  assert.equal(stemPlural("status"), "status");
+  assert.equal(stemPlural("lapis"), "lapis");
+  assert.equal(stemPlural("bus"), "bus");
+  assert.equal(stemPlural("gas"), "gas");
+});
+
+test("stopwords comuns de pergunta não entram na busca", () => {
+  assert.deepEqual(tokenize("Quais são os prazos e as multas?"), ["prazo", "multa"]);
+  assert.deepEqual(tokenize("What are the limitations of this study?"), ["limitation", "study"]);
+});
+
+test("busca acha o singular quando a pergunta está no plural", () => {
+  const index = buildBm25Index([
+    { id: "c1", text: "o contrato prevê multa por atraso" },
+    { id: "c2", text: "receita de bolo com ovos" },
+  ]);
+  const hits = searchBm25(index, "quais as multas por atrasos?", 2);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].chunk.id, "c1");
 });
 
 test("o trecho com o termo raro vence o que só tem termos comuns", () => {

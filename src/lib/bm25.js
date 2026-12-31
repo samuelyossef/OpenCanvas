@@ -1,20 +1,43 @@
 // BM25 keyword index over document chunks. Pure JavaScript, no API calls and no cost.
 // Built for Portuguese and English text; accents are removed so "decisão" matches "decisao".
 
+// Words in the accent-free form, because tokenize() removes accents before it checks this list.
 const STOPWORDS = new Set([
-  "a", "o", "as", "os", "um", "uma", "de", "da", "do", "das", "dos", "e", "em", "no", "na", "nos", "nas",
-  "por", "para", "com", "que", "se", "ao", "aos", "como", "mais", "mas", "ou", "sua", "seu", "é", "ser",
-  "the", "and", "of", "to", "in", "is", "are", "for", "on", "with", "a", "an", "it", "this", "that",
+  "a", "o", "as", "os", "um", "uma", "uns", "umas", "de", "da", "do", "das", "dos", "e", "em", "no", "na", "nos", "nas",
+  "por", "para", "com", "que", "se", "ao", "aos", "como", "mais", "mas", "ou", "sua", "seu", "suas", "seus", "ser",
+  "esse", "essa", "esses", "essas", "este", "esta", "estes", "estas", "isso", "isto", "aquele", "aquela",
+  "ele", "ela", "eles", "elas", "meu", "minha", "meus", "minhas", "nao", "sim", "ja", "so", "ate", "sobre",
+  "entre", "pelo", "pela", "pelos", "pelas", "quais", "qual", "quanto", "quanta", "quantos", "quantas", "quando", "onde",
+  "muito", "muita", "muitos", "muitas", "foi", "sao", "esta", "tem", "ter", "ha",
+  "the", "and", "of", "to", "in", "is", "are", "be", "was", "were", "for", "on", "with", "a", "an", "it", "this",
+  "that", "these", "those", "at", "by", "from", "as", "or", "not", "do", "does", "did", "has", "have", "had",
+  "he", "she", "they", "we", "you", "i", "his", "her", "its", "our", "your", "their", "if", "then", "than", "there",
+  "about", "can", "will", "also", "what", "which", "who", "where", "when", "how",
 ]);
 
-/** Lowercased, accent-free word tokens without stopwords. */
+/**
+ * Light plural reduction for Portuguese and English, so "contratos" matches "contrato" and "acoes" matches "acao".
+ * It is not a full stemmer: words that are not plurals ("status", "lapis", "class") are left alone where possible.
+ */
+export function stemPlural(token) {
+  if (token.length < 4) return token;
+  if (token.endsWith("oes")) return `${token.slice(0, -3)}ao`;
+  if (token.endsWith("ies")) return `${token.slice(0, -3)}y`;
+  if (token.endsWith("ais")) return `${token.slice(0, -3)}al`;
+  if (token.endsWith("s") && !/(ss|us|is)$/.test(token)) return token.slice(0, -1);
+  return token;
+}
+
+/** Lowercased, accent-free word tokens without stopwords, plurals reduced to one form. */
 export function tokenize(text) {
   return String(text ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 1 && !STOPWORDS.has(token));
+    .filter((token) => token.length > 1 && !STOPWORDS.has(token))
+    .map(stemPlural)
+    .filter((token) => !STOPWORDS.has(token));
 }
 
 function termCounts(tokens) {
