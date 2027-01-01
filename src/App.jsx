@@ -1756,13 +1756,14 @@ export function App() {
         }
 
         // Pedido genérico de edição ("Melhore isso."): pergunta o que mudar antes de o modelo reescrever o texto.
+        const CLARIFY_TEXTS = ["pt", "en", "es"].map((lang) => t("app.canvasClarifyVague", {}, lang));
         const lastCanvasReply = [...(latestChatRef.current?.canvasMessages || [])].reverse().find((m) => m.role === "assistant")?.text;
-        if (hasExistingDoc && files.length === 0 && isVagueEdit(promptText) && lastCanvasReply !== t("app.canvasClarifyVague")) {
+        if (hasExistingDoc && files.length === 0 && isVagueEdit(promptText) && !CLARIFY_TEXTS.includes(lastCanvasReply)) {
           updateChatById(targetChatId, (prev) => ({
             ...prev,
             canvasMessages: [
               ...(prev.canvasMessages || []),
-              { id: `cmsg-a-${Date.now()}`, role: "assistant", text: t("app.canvasClarifyVague"), timestamp: Date.now() },
+              { id: `cmsg-a-${Date.now()}`, role: "assistant", text: t("app.canvasClarifyVague", {}, replyLang), timestamp: Date.now() },
             ],
           }));
           soundEngine.play("receive");
