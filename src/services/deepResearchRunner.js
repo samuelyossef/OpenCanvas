@@ -3,7 +3,7 @@
 // goes through callGeminiTextAPI (Gemini or OpenRouter, whichever the user picked).
 import { runDeepResearch } from "./deepResearch.js";
 import { RESEARCH_LIMITS } from "../lib/deepResearchPlan.js";
-import { DOC_KEY_PREFIX, documentFileNames, documentFindings, followUpPassages } from "../lib/ragDocuments.js";
+import { DOC_KEY_PREFIX, documentFileNames, documentFindings, followUpPassages, documentAnswers } from "../lib/ragDocuments.js";
 import { DOCUMENT_CITATION_RULE } from "../lib/canvasDocumentText.js";
 import { t } from "../i18n/index.js";
 import { reduceResearchSteps, finishResearchSteps } from "../lib/researchSteps.js";
@@ -137,6 +137,10 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
     },
 
     worker: async ({ subquestion, question }) => {
+      // The attached documents answer it on their own: no web search and no model call; the passages are the findings.
+      if (documentAnswers(documentIndex, subquestion)) {
+        return { findings: documentFindings(documentIndex, subquestion) };
+      }
       const result = await callText({ prompt: workerPrompt({ subquestion, question }), search: true, researchRole: "worker", signal });
       const summary = stripCitationMarkers(result.text).slice(0, 1200);
       const passages = passagesBySource(result.text);

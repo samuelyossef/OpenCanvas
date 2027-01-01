@@ -186,3 +186,16 @@ test("pesquisa pausada devolve o plano para o cartão do chat, sem texto de resp
   assert.equal(result.plan.mode, "broad");
   assert.ok(result.plan.subquestions.length >= 1);
 });
+
+test("trabalhador: documento que responde dispensa a busca web e a chamada ao modelo", async () => {
+  const { buildDocumentIndex } = await import("../lib/ragDocuments.js");
+  const documentIndex = await buildDocumentIndex([
+    { source: { fileName: "contrato.pdf", page: 2 }, origin: "ocr", lines: [{ text: "Multa por atraso de 10% ao mês", score: 0.9 }] },
+  ]);
+  let calls = 0;
+  const deps = createResearchDeps({ callText: async () => { calls += 1; return { text: "x" }; }, callDecisions: async () => null, documentIndex });
+  const { findings } = await deps.worker({ subquestion: "Qual a multa por atraso?", question: "Qual a multa por atraso?" });
+  assert.equal(calls, 0);
+  assert.ok(findings.length > 0);
+  assert.match(findings[0].label, /contrato\.pdf/);
+});
