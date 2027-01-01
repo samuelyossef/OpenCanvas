@@ -1,0 +1,25 @@
+// Reads one answer of a Decisions response. null means "not answered" (refusal, missing or
+// unexpected shape), which callers must not read as "no". Pure: runs in Node.
+
+const answerOf = (answer, type) => (answer && (!answer.type || answer.type === type) ? answer : null);
+const numberOr = (value, fallback = null) => (Number.isFinite(value) ? value : fallback);
+
+/** Without `confidence` (optional in the API), the probability of the winner stands in for it. */
+function confidenceOf(answer, key) {
+  const values = Object.values(answer.probabilities || {}).filter(Number.isFinite);
+  return numberOr(answer.confidence, numberOr(answer.probabilities?.[key], values.length ? Math.max(...values) : null));
+}
+
+export function readNoul(answer) {
+  return numberOr(answerOf(answer, "noul")?.noul);
+}
+
+export function readChoice(answer) {
+  const read = answerOf(answer, "choice");
+  return typeof read?.choice === "string" && read.choice ? { choice: read.choice, confidence: confidenceOf(read, read.choice) } : null;
+}
+
+export function readScore(answer) {
+  const read = answerOf(answer, "score");
+  return Number.isFinite(read?.score) ? { score: read.score, confidence: confidenceOf(read) } : null;
+}

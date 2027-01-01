@@ -17,8 +17,9 @@ import { geminiHeaders, getOpenRouterApiKey } from "../config/apiKey.js";
 import { isOpenRouterActive } from "../config/modelPrefs.js";
 import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { withUserInstructions } from "../config/userInstructions.js";
-import { openRouterDecisions, openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
-import { toDecisionsQuestions } from "./openrouterDecisions.js";
+import { openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
+import { decide } from "./decisions.js";
+import { readChoice, readNoul, readScore } from "../lib/decisionAnswers.js";
 import { buildDecisionsText } from "./decisionsInput.js";
 import { fetchCatalog, supportsResponseFormat, supportsStructured, supportsVoice } from "./openrouterCatalog.js";
 import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
@@ -91,110 +92,41 @@ export const DECISION_QUESTIONS = {
       false_description: "Conversational reply, quick answer, or workspace status check.",
     },
   },
-  wants_structured_table: {
-    type: "noul",
-    instructions: "Does the request ask for a side-by-side comparison, matrix, or structured tabular breakdown of non-literary data?",
-    criteria: {
-      true_description: "Analytical comparison, benchmark, schedule, or structured dataset breakdown.",
-      false_description: "Poems, stories, casual chat, or narrative explanations.",
-    },
-  },
 };
 
-/** Converts responses from any provider into the object the App already consumes. */
-function normalizeDecisionAnswers(answers) {
-  if (!answers) return null;
-  const intentConfidence = Number(answers.intent?.confidence || 0);
-  const complexityScore = Number(answers.complexity?.score ?? 1);
-  const complexityConfidence = Number(answers.complexity?.confidence || 0);
-  const needsLiveWeb = Number(answers.needs_live_web?.noul || 0) >= 0.72;
-  const openInCanvas = Number(answers.open_in_canvas?.noul || 0) >= 0.68;
-  const wantsStructuredTable = Number(answers.wants_structured_table?.noul || 0) >= 0.75;
+/** Turns a Decisions result into the object the App consumes. What was not answered stays unset, so local rules apply. */
+function normalizeDecisionAnswers({ answers, model }) {
+  const intent = readChoice(answers.intent);
+  const skill = readChoice(answers.skill);
+  const complexity = readScore(answers.complexity);
+  const needsLiveWeb = readNoul(answers.needs_live_web);
+  const openInCanvas = readNoul(answers.open_in_canvas);
+  if ([intent, skill, complexity, needsLiveWeb, openInCanvas].every((read) => read === null)) return null;
 
+  const intentConfidence = intent?.confidence ?? 0;
+  const complexityConfidence = complexity?.confidence ?? 0;
   return {
-    intent: answers.intent?.choice || "chat",
+    intent: intent?.choice,
     intentConfidence,
-    selectedSkill:
-      answers.skill?.choice &&
-      answers.skill.choice !== "none" &&
-      Number(answers.skill?.confidence || 0) >= 0.6
-        ? answers.skill.choice
-        : null,
-    complexityScore,
+    selectedSkill: skill && skill.choice !== "none" && skill.confidence >= 0.6 ? skill.choice : null,
+    complexityScore: complexity?.score,
     complexityConfidence,
-    needsLiveWeb,
-    openInCanvas,
-    wantsStructuredTable,
-    summaryBadge: `Decision 1 (${Math.round(Math.max(intentConfidence, complexityConfidence) * 100)}%)`,
+    needsLiveWeb: needsLiveWeb >= 0.72,
+    openInCanvas: openInCanvas >= 0.68,
+    summaryBadge: `${model.split("/").pop()} (${Math.round(Math.max(intentConfidence, complexityConfidence) * 100)}%)`,
   };
 }
 
 /**
- * Evaluates in a single parallel forward pass (with 0 output tokens via gemini-decision-1):
- * - intent (choice): chat | document | image
- * - skill (choice): the modular skill best suited on demand
- * - complexity (score 0..3): nível de profundidade analítica
- * - needs_live_web (noul): necessidade de pesquisa na web em tempo real
- * - open_in_canvas (noul): suitability for opening as an artifact in the Canvas
- * - wants_structured_table (noul): whether a comparison or structured data would benefit from a table
- * Supports text + multimodal attachments (images and PDFs) and silently returns null
- * when the /decisions endpoint is not available in the environment.
+ * Routes a chat request (intent, skill, complexity, web and Canvas) with the Decisions API.
+ * Attachments go in by name only (see decisionsInput.js). Returns null when there is no answer,
+ * and the local rules decide.
  */
-export function callGeminiDecisionsAPI(args) {
-  return traced("decisions", "Decisions (Gemini)", () => callGeminiDecisionsAPIImpl(args), {
-    anexos: attachmentMeta(args?.files),
-  });
-}
-
-async function callGeminiDecisionsAPIImpl({ prompt, files = [], signal }) {
-  // Só texto: os anexos entram pelo nome (ver decisionsInput.js). Sem texto e sem anexo não há o que avaliar.
-  const summaryText = buildDecisionsText(prompt, files.map((f) => f.name));
-  if (!summaryText) return null;
-
-  // With a key and a model chosen in the Decisions tab, OpenRouter takes over; if it fails, it falls back to the local rules.
-  const decisionsPrefs = getFunctionPrefs("decisions");
-  if (isOpenRouterActive(getOpenRouterApiKey()) && decisionsPrefs.model) {
-    try {
-      const { answers } = await openRouterDecisions({
-        model: decisionsPrefs.model,
-        fallbacks: decisionsPrefs.fallbacks || [],
-        state: summaryText,
-        questions: toDecisionsQuestions(DECISION_QUESTIONS),
-        routing: getOpenRouterPrefs().routing,
-        signal,
-      });
-      return normalizeDecisionAnswers(answers);
-    } catch (err) {
-      // An invalid key (401) and cancellation stop the flow: they do not fall back to the local rules.
-      if (err?.name === "AbortError" || err?.status === 401) throw err;
-      return null;
-    }
-  }
-
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/decisions`,
-      {
-        method: "POST",
-        headers: geminiHeaders(),
-        body: JSON.stringify({
-          model: "gemini-decision-1",
-          input: summaryText,
-          questions: DECISION_QUESTIONS,
-        }),
-        signal,
-      }
-    );
-
-    if (!response.ok) {
-      logEvent({ level: "warn", category: "decisions", message: `Decisions (Gemini) respondeu ${response.status}`, details: { status: response.status } });
-      return null;
-    }
-    const data = await response.json();
-    return normalizeDecisionAnswers(data?.answers);
-  } catch {
-    return null;
-  }
+export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
+  const state = buildDecisionsText(prompt, files.map((f) => f.name));
+  if (!state) return null;
+  const result = await decide({ task: "routing", state, questions: DECISION_QUESTIONS, signal });
+  return result && normalizeDecisionAnswers(result);
 }
 
 /** The error a failed text call throws, with the provider's message. */

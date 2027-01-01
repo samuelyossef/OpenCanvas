@@ -5,31 +5,7 @@ import {
   decisionCandidates,
   isRetryableDecisionStatus,
   toDecisionsQuestions,
-  toDecisionsState,
 } from "./openrouterDecisions.js";
-
-const PNG_BASE64 = "iVBORw0KGgo=";
-
-test("keeps a single text block as a string", () => {
-  assert.equal(toDecisionsState([{ type: "text", text: "Olá" }]), "Olá");
-});
-
-test("converts text, image and PDF into OpenRouter parts", () => {
-  const state = toDecisionsState([
-    { type: "text", text: "Resuma" },
-    { type: "image", inline_data: { mime_type: "image/png", data: PNG_BASE64 } },
-    { type: "document", inline_data: { mime_type: "application/pdf", data: "JVBERi0=" } },
-  ]);
-  assert.deepEqual(state, [
-    "Resuma",
-    { type: "image_url", image_url: { url: `data:image/png;base64,${PNG_BASE64}` } },
-    { type: "file", file: { filename: "anexo.pdf", file_data: "data:application/pdf;base64,JVBERi0=" } },
-  ]);
-});
-
-test("discards attachments without data and keeps only the text", () => {
-  assert.equal(toDecisionsState([{ type: "text", text: "Oi" }, { type: "image", inline_data: {} }]), "Oi");
-});
 
 test("converts noul criteria from true_description/false_description to true/false", () => {
   const questions = toDecisionsQuestions({

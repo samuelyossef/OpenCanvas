@@ -856,7 +856,7 @@ test("Decisions sem roteamento explícito leva as preferências de privacidade s
   storage.set(OR_KEY, "sk-or-test");
   try {
     await openRouterDecisions({ model: "google/gemini-decision-2", state: "x", questions: {} }); // preenchimento de coluna
-    await makeCoverageCheck({ hasOpenRouterKey: true })({ subquestions: [{ id: "q1", text: "Prazo?", findings: [] }] });
+    await makeCoverageCheck({ call: (args) => openRouterDecisions({ ...args, model: "google/gemini-decision-2" }) })({ subquestions: [{ id: "q1", text: "Prazo?", findings: [] }] });
   } finally {
     globalThis.fetch = realFetch;
     storage.delete(PREFS_KEY);

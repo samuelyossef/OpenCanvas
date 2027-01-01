@@ -40,6 +40,11 @@ test("com Decisions, a complexidade manda", async () => {
   assert.equal(await deps.decide({ question: "Capital da Austrália?" }), "broad");
 });
 
+test("Decisions sem nota de complexidade: vale a regra local", async () => {
+  const deps = createResearchDeps({ callText: async () => ({ text: "x" }), callDecisions: async () => ({ intent: "chat" }) });
+  assert.equal(await deps.decide({ question: "Compare PostgreSQL e MySQL para leituras simultâneas." }), "compare");
+});
+
 test("localModeFor: pergunta longa vai para comparação", () => {
   assert.equal(localModeFor("palavra ".repeat(30)), "compare");
   assert.equal(localModeFor("Quanto é dois mais dois?"), "simple");

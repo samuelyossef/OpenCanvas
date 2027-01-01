@@ -43,7 +43,7 @@ In **Settings > Models and routers**, paste a key from [openrouter.ai/keys](http
 | Canvas | `POST /api/v1/chat/completions` | Asks for JSON; fallbacks without structured output are removed before sending. |
 | Image | `POST /api/v1/images` | Editing only with models that accept reference images (maximum 16). |
 | Voice | `POST /api/v1/audio/speech` | Voice and format are checked against the voice catalog; PCM is played as WAV. |
-| Decisions | `POST /api/v1/decisions` | Primary and up to 3 fallbacks; without a model, Decisions stays on Gemini. |
+| Decisions | `POST /api/v1/decisions` | Primary and up to 3 fallbacks; without a model, Decisions uses `typesafe/jev-1.16`, then `google/gemini-decision-2`. |
 
 - **Catalog:** models come from the official OpenRouter catalogs and are cached for the session. Saving or removing the key reloads the catalog. A model that has disappeared from the catalog appears as unavailable, and the function asks for another choice.
 - **Routing:** under *Advanced routing* you set the order, sorting, allowed or ignored providers, data collection, ZDR, and a price cap (Chat and Canvas only). Image, voice, and Decisions never receive `max_price` or `require_parameters`.

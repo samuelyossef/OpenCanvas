@@ -179,8 +179,6 @@ export function ModelsRoutersPanel({ initialProvider = "gemini" }) {
                 <h3 className="text-sm font-semibold text-neutral-900">{t("models.decisions")}</h3>
                 <p className="mt-1 max-w-xl text-xs leading-relaxed text-neutral-500">
                   {t("models.decisionsHelp")}
-                  (gemini-decision-1). Conversas simples nunca a usam. Desligada, o roteamento é sempre por
-                  regras locais.
                 </p>
               </div>
               <button
