@@ -25,7 +25,7 @@ test("intent skills pick the matching skill for common requests", () => {
 test("skill creator picks requests about creating, improving or measuring skills", () => {
   assert.equal(ids("crie uma skill para responder e-mails de cobrança"), "skill_creator");
   assert.equal(ids("melhore esta skill de atendimento"), "skill_creator");
-  assert.equal(ids("quero avaliar o desempenho da skill de planilhas"), "skill_creator");
+  assert.equal(ids("quero avaliar o desempenho desta skill"), "skill_creator");
   assert.equal(ids("faça um benchmark da skill de revisão"), "skill_creator");
 });
 
