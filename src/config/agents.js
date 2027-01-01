@@ -10,7 +10,7 @@ export const DEFAULT_AGENTS_MD = `# AGENTS.md — espaço.branco
 
 ## Regras para Desenvolvimento e APIs Gemini
 - Utilize exclusivamente o SDK oficial atual (\`@google/genai\` em JS/TS ou \`google-genai\` em Python). Nunca utilize bibliotecas legadas (\`@google/generative-ai\`).
-- Priorize a família Gemini 4 (\`gemini-4-hydrogen\`, \`gemini-4-neon\`, \`gemini-4-carbon\`) e \`gemini-decision-1\` para roteamento sem custo de tokens de saída.
+- Priorize a família Gemini 4 (\`gemini-4-hydrogen\`, \`gemini-4-neon\`, \`gemini-4-carbon\`) e \`gemini-decision-2\` para roteamento sem custo de tokens de saída.
 
 ## Segurança e Governança de Agentes
 - Buscas e leituras podem ser executadas autonomamente.

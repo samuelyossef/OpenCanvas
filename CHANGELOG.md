@@ -12,6 +12,10 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 - **Deep data analysis skill:** data quality, statistics, trends, segments, anomalies and recommendations from a spreadsheet or dataset. Its answer in the chat may have short tables and a chart.
 - **Data charts skill:** chooses and writes bar, line, area and pie charts from the data in the conversation, and reads charts sent as an image or PDF.
 
+### Changed
+
+- **Gemini Decision 2:** with Gemini active, Decisions uses `gemini-decision-2` instead of `gemini-decision-1`. The routing cuts for skill, web, Canvas and image are unchanged and not yet recalibrated for the new model.
+
 ### Fixed
 
 - **Privacy in Decisions:** column filling and the Deep Research coverage check now send the saved OpenRouter routing preferences, including zero data retention and no data collection.

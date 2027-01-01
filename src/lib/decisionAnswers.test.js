@@ -19,3 +19,10 @@ test("lê a resposta e, sem confidence, calcula pelas probabilidades", () => {
   assert.deepEqual(readScore({ score: 1.84, probabilities: { 1: 0.15, 2: 0.85 } }), { score: 1.84, confidence: 0.85 });
   assert.deepEqual(readScore({ score: 2 }), { score: 2, confidence: null });
 });
+
+// Gemini Decision 2 reports a spread-aware confidence for scores. The 0.65 cut was made for the top-level probability.
+test("na nota, a confiança é a probabilidade do nível mais provável nos dois modelos", () => {
+  const answer = { type: "score", score: 1.12, confidence: 0.73, probabilities: { 0: 0.03, 1: 0.83, 2: 0.15 } };
+  assert.deepEqual(readScore(answer), { score: 1.12, confidence: 0.83 });
+  assert.deepEqual(readScore({ score: 2, confidence: 0.4 }), { score: 2, confidence: 0.4 });
+});

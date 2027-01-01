@@ -22,7 +22,13 @@ export function readChoice(answer) {
   return typeof read?.choice === "string" && read.choice ? { choice: read.choice, confidence: confidenceOf(read, read.choice) } : null;
 }
 
+/**
+ * confidence is the probability of the most likely level when the probabilities come: Gemini Decision 2
+ * reports a spread-aware `confidence` instead, on another scale than the app's cut was made for.
+ */
 export function readScore(answer) {
   const read = answerOf(answer, "score");
-  return Number.isFinite(read?.score) ? { score: read.score, confidence: confidenceOf(read) } : null;
+  if (!Number.isFinite(read?.score)) return null;
+  const levels = Object.values(read.probabilities || {}).filter(Number.isFinite);
+  return { score: read.score, confidence: levels.length ? Math.max(...levels) : numberOr(read.confidence) };
 }

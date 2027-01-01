@@ -107,7 +107,7 @@ test("roteamento: o que não foi respondido fica sem valor, e nada respondido va
   assert.equal(partial.intent, "document");
   assert.equal(partial.complexityScore, undefined);
   assert.equal(partial.needsLiveWeb, false);
-  assert.equal(partial.summaryBadge, "gemini-decision-1 (90%)");
+  assert.equal(partial.summaryBadge, "gemini-decision-2 (90%)");
   assert.equal(await route({ intent: { type: "refusal" } }), null);
 });
 
