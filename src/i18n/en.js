@@ -590,6 +590,7 @@ export default {
   "composio.connected": "Connected",
   "composio.noKey": "Save your Composio key to see the apps.",
   "composio.opened": "We opened the authorization page for {app}. When you come back to this tab, the list refreshes.",
+  "composio.returned": "You came back from the authorization of {app}. The list below shows whether the connection was completed.",
   "composio.popupBlocked": "The browser blocked the window. Open this link: {url}",
   "composio.err.missingKey": "Save your Composio key in Settings first.",
   "composio.err.invalidKey": "Composio rejected the key. Check that it is the project key (ak_...).",

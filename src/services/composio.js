@@ -1,5 +1,6 @@
 import { getComposioApiKey, getComposioUserId } from "../config/apiKey.js";
 import { t } from "../i18n/index.js";
+import { buildComposioCallbackUrl } from "../lib/composioReturn.js";
 
 const ENDPOINT = "/api/composio";
 
@@ -109,7 +110,7 @@ export const authorizeComposioToolkit = (toolkit, { authConfigId, ...options } =
     "authorize",
     {
       toolkit,
-      callbackUrl: globalThis.location?.href,
+      callbackUrl: globalThis.location?.href ? buildComposioCallbackUrl(globalThis.location.href, toolkit) : undefined,
       ...(authConfigId ? { authConfigs: { [toolkit]: authConfigId } } : {}),
     },
     options,

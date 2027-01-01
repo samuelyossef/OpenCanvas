@@ -590,6 +590,7 @@ export default {
   "composio.connected": "Conectada",
   "composio.noKey": "Guarda tu clave de Composio para ver las apps.",
   "composio.opened": "Abrimos la página de autorización de {app}. Al volver a esta pestaña, la lista se actualiza.",
+  "composio.returned": "Volviste de la autorización de {app}. La lista muestra si la conexión se completó.",
   "composio.popupBlocked": "El navegador bloqueó la ventana. Abre este enlace: {url}",
   "composio.err.missingKey": "Guarda primero tu clave de Composio en Configuración.",
   "composio.err.invalidKey": "Composio rechazó la clave. Comprueba que sea la clave de proyecto (ak_...).",

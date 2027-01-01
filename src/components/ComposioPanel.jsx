@@ -7,6 +7,7 @@ import { authorizeComposioToolkit, isComposioAuthConfigId, listComposioToolkits 
 import { getComposioAuthConfigId, setComposioAuthConfigId } from "../config/composioAuthConfigs";
 import { cn } from "../lib/utils";
 import { getAppsChatEnabled, setAppsChatEnabled } from "../config/composioPrefs";
+import { readComposioReturn, stripComposioReturn } from "../lib/composioReturn";
 
 const SEARCH_DELAY_MS = 300;
 const SECONDARY =
@@ -83,6 +84,13 @@ function AppCatalog({ onStatus }) {
   const [version, setVersion] = useState(0);
   const request = useRef(0);
   const waitingForAuth = useRef(false);
+  // Set when the page was opened by the return from an app's authorization; read once, then removed from the URL.
+  const [returnedApp] = useState(() => readComposioReturn(window.location.href));
+
+  useEffect(() => {
+    if (!returnedApp) return;
+    window.history.replaceState(window.history.state, "", stripComposioReturn(window.location.href));
+  }, [returnedApp]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), SEARCH_DELAY_MS);
@@ -205,6 +213,12 @@ function AppCatalog({ onStatus }) {
           </button>
         </div>
       </div>
+
+      {returnedApp && (
+        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
+          {t("composio.returned", { app: returnedApp })}
+        </p>
+      )}
 
       {needsConfig && (
         <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
