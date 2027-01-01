@@ -8,6 +8,10 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 - **Skills for common tasks:** five new skills load on demand when the message asks for them: spreadsheets (planilhas), formal documents (atas, cartas, propostas), presentation outlines, text proofreading, and faithful translation. They appear in Settings and can be turned off one by one.
 
+### Fixed
+
+- **Original PDF from a citation:** a citation that names a file a little differently from the attached PDF (case, accents, no extension) now opens that PDF at the cited page, instead of saying the original is not stored. With a single PDF in the conversation, any name for it opens that PDF.
+
 ## [1.1.0] - 2027-01-01
 
 ### Added
