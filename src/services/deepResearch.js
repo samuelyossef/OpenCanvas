@@ -13,6 +13,7 @@ import {
   RESEARCH_LIMITS,
   setSubquestionResult,
   spendGenerative,
+  hardCap,
 } from "../lib/deepResearchPlan.js";
 import { buildSourceList, citedSources, validateCitations } from "../lib/citations.js";
 
@@ -69,11 +70,21 @@ async function writeReport({ plan, deps, signal }) {
       text: String(f.text ?? "").slice(0, MAX_FINDING_CHARS),
     }));
 
-  const spent = spendGenerative(plan);
+  let spent = spendGenerative(plan);
   const draft = await deps.synthesize({ question: plan.question, findings: numbered, signal });
   throwIfAborted(signal);
 
-  const checked = validateCitations(draft, new Set(sources.map((s) => s.n)));
+  const validNumbers = new Set(sources.map((s) => s.n));
+  let checked = validateCitations(draft, validNumbers);
+  // Reflexion: a text that cites a source that does not exist gets one revision, if the call budget allows it.
+  // The revision is kept only when it has fewer invalid citations than the draft.
+  if (checked.invalid.length > 0 && deps.revise && spent.usage.generative < hardCap(spent.mode)) {
+    spent = spendGenerative(spent);
+    const revised = await deps.revise({ question: plan.question, draft, invalid: checked.invalid, validNumbers: [...validNumbers].sort((a, b) => a - b), signal });
+    throwIfAborted(signal);
+    const again = validateCitations(revised, validNumbers);
+    if (again.invalid.length < checked.invalid.length) checked = again;
+  }
   return {
     mode: spent.mode,
     text: checked.text,
