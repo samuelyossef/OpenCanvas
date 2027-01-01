@@ -30,7 +30,7 @@ import { spreadsheetSummary } from "../lib/spreadsheetSummary.js";
 import { sheetQueryNote } from "../lib/sheetQuery.js";
 import { attachmentBody } from "../lib/attachmentBody.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD, pickIntentSkill } from "../config/agents.js";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, resolveChatSkillId } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
 import { buildThinkingConfig, needsTask, thinkingLevelForRole } from "../lib/requestMode.js";
@@ -459,18 +459,14 @@ async function callGeminiTextAPIImpl({
   const activeTools = [];
   const activeBadges = [];
   // On-demand selection (progressive disclosure) of the most suitable SKILL.md
-  const resolvedSkillId = basic
-    ? null
-    : research && enabledSkills.research_agent !== false
-      ? "research_agent"
-      : hasTabularOrStructuredData && enabledSkills.data_analyst !== false
-      ? "data_analyst"
-      : decisionInsights?.selectedSkill && enabledSkills[decisionInsights.selectedSkill] !== false
-      ? decisionInsights.selectedSkill
-      : /\b(gemini|ai studio|@google\/genai|decisions api|nano banana)\b/i.test(prompt || "") &&
-        enabledSkills.gemini_dev_expert !== false
-      ? "gemini_dev_expert"
-      : pickIntentSkill(prompt, enabledSkills)?.id ?? null;
+  const resolvedSkillId = resolveChatSkillId({
+    basic,
+    research,
+    hasTabularData: hasTabularOrStructuredData,
+    prompt,
+    enabledSkills,
+    decisionSkill: decisionInsights?.selectedSkill ?? null,
+  });
 
   const activeSkill = resolvedSkillId
     ? AGENT_SKILLS.find((s) => s.id === resolvedSkillId)
