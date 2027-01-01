@@ -7,6 +7,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 ### Added
 
 - **Skills for common tasks:** five new skills load on demand when the message asks for them: spreadsheets (planilhas), formal documents (atas, cartas, propostas), presentation outlines, text proofreading, and faithful translation. They appear in Settings and can be turned off one by one.
+- **Finance and accounting skill:** a new skill loads when the message asks about month-end close, journal entries, reconciliations, financial statements, variance analysis or SOX testing. It works only with the data the user pastes or uploads; it does not reach an ERP or bank. It is adapted from the finance skills of Anthropic's knowledge-work-plugins (Apache License 2.0) and appears in Settings.
 
 ### Fixed
 

@@ -459,6 +459,7 @@ export default {
   "agents.desc.presentation": "Cria o roteiro de apresentações slide a slide: uma ideia por slide e notas para o apresentador.",
   "agents.desc.proofread": "Corrige ortografia, gramática e clareza mantendo a voz e o sentido do autor.",
   "agents.desc.translation": "Traduz com fidelidade, preservando formatação, nomes, código e links.",
+  "agents.desc.finance": "Apoia fechamento, lançamentos, conciliações, demonstrativos, análise de variações e testes SOX com os dados que você fornecer.",
   "notif.cat.responses.label": "Respostas concluídas",
   "notif.cat.responses.desc": "Quando a IA termina de gerar uma resposta.",
   "notif.cat.activity.label": "Atividade do Canvas e do projeto",
