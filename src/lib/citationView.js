@@ -76,7 +76,7 @@ const wordsOf = (s) => new Set(fold(s).match(/\p{L}{4,}/gu) || []);
 const numbersOf = (s) => new Set(String(s).match(/\d(?:[\d.,]*\d)?/g) || []);
 
 /** How well a passage backs a claim: a shared number counts more than a shared word. */
-function overlap(claim, passage) {
+export function overlap(claim, passage) {
   const words = wordsOf(passage);
   const numbers = numbersOf(passage);
   let score = 0;

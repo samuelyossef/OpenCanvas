@@ -311,6 +311,8 @@ export function sanitizeChatsForStorage(chats) {
       isDocument: m.isDocument,
       canvasTitle: m.canvasTitle,
       sources: m.sources,
+      // Which citations the sources back (see citationCheck.js).
+      citationChecks: m.citationChecks,
       // Attached documents of this answer: follow-up questions and "open page" need them after a reload.
       documentKey: m.documentKey,
       pdfPages: m.pdfPages,

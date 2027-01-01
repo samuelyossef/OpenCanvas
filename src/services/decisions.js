@@ -21,6 +21,8 @@ const TASKS = {
   routing: { timeoutMs: 1500 },
   coverage: { timeoutMs: 8000 },
   search: { timeoutMs: 3000 },
+  // Runs after the answer is on screen, so nobody waits for it.
+  citations: { timeoutMs: 8000 },
   column: { timeoutMs: 15000, manual: true },
 };
 
@@ -53,7 +55,7 @@ function askOpenRouter({ state, questions, signal, timeoutMs }) {
 }
 
 /**
- * task: "routing" | "search" | "coverage" | "column". questions use the Gemini format.
+ * task: "routing" | "search" | "citations" | "coverage" | "column". questions use the Gemini format.
  * Returns { answers, model, provider, usage }, or null when there is no useful answer.
  * Cancellation and a rejected key (401) are errors.
  */

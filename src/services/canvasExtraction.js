@@ -206,7 +206,8 @@ export async function findDocumentPassages(documentKeys, question, { rewrite = n
  * Sources for the document citations of an answer: the pages that were read, with the passage that backs
  * each claim. `files` are the attachments of this send; `documentKeys` are the stored document they became
  * and the earlier ones a follow-up question searched. `sources` are the web or research sources of the answer.
- * Returns { text, sources }: the text comes back without citations of pages the document does not have.
+ * Returns { text, sources, passages }: the text comes back without citations of pages the document does not have,
+ * and passages are the document pages that were read.
  */
 export async function documentSourcesFor({ text, files = [], documentKeys = [], sources: given = [] }) {
   const stored = await Promise.all(
@@ -238,6 +239,7 @@ export async function documentSourcesFor({ text, files = [], documentKeys = [], 
   const sources = documentCitationSources(checked, { passages, firstIndex });
   return {
     text: checked,
+    passages,
     // Each source gets the stored document it comes from, the most recent first.
     sources: stored.reduce(
       (list, { key, chunks }) => locateSources(list, { documentKey: key, files: chunks.map((c) => c.fileName) }),

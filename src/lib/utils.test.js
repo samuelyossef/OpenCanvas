@@ -27,3 +27,10 @@ test("saudação, agradecimento e resposta curta não gastam uma chamada", () =>
 test("um anexo passa pelo roteamento mesmo sem texto", () => {
   assert.equal(needsRouting("", [{ name: "a.pdf" }]), true);
 });
+
+test("a conferência das citações continua na mensagem depois de recarregar", async () => {
+  const { sanitizeChatsForStorage } = await import("./utils.js");
+  const citationChecks = [{ claim: "prazo30dias", sources: [1], state: "confirmed" }];
+  const [chat] = sanitizeChatsForStorage([{ messages: [{ id: "m", role: "assistant", text: "x", citationChecks }] }]);
+  assert.deepEqual(chat.messages[0].citationChecks, citationChecks);
+});
