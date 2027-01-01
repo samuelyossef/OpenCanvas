@@ -1,5 +1,6 @@
 // Helpers for the Deep Research evaluation (dev page). Pure: the page wires the model calls.
 import { hardCap } from "../lib/deepResearchPlan.js";
+import { localModeFor } from "./deepResearchRunner.js";
 
 /** Model used for the first evaluation run, chosen by Sam. */
 export const EVAL_MODEL = "deepseek/deepseek-v4.1-flash-1214";
@@ -52,4 +53,17 @@ export function summarize(rows) {
     invalidCitations: done.reduce((sum, r) => sum + r.invalidCitations, 0),
     calls: rows.reduce((sum, r) => sum + r.calls, 0),
   };
+}
+
+/**
+ * Offline check, no model: the local mode rule (used when Decisions cannot answer) against the expected mode
+ * of each question. "broad" has no local rule, so a broad question counts as a match when it gets "compare".
+ */
+export function offlineModeReport(questions = []) {
+  const rows = questions.map((q) => {
+    const got = localModeFor(q.text);
+    const expected = q.mode === "broad" ? "compare" : q.mode;
+    return { id: q.id, expected: q.mode, got, match: got === expected };
+  });
+  return { total: rows.length, matches: rows.filter((r) => r.match).length, mismatches: rows.filter((r) => !r.match) };
 }
