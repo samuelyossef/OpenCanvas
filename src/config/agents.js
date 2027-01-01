@@ -203,4 +203,28 @@ description: Traduz textos preservando sentido, formatação, nomes próprios, t
 5. Termos técnicos ambíguos: use a forma mais comum na área e, se houver mais de uma, anote entre parênteses na primeira ocorrência.
 6. Sem comentários extras no meio do texto. Se algo não tiver tradução direta, uma nota no fim, em uma linha.`,
   },
+  {
+    id: "skill_creator",
+    name: "Criador e Avaliador de Skills",
+    slug: "skill-creator",
+    intent: /\b(cri(e|ar|a)|melhor(e|ar|a)|aprimor(e|ar)|avali(e|ar|a)|me[çc](a|ar)|benchmark|testar|teste)\b[^.?!\n]{0,40}\bskills?\b|\bskills?\b[^.?!\n]{0,40}\b(cri(e|ar)|melhor(e|ar)|aprimor(e|ar)|avali(e|ar)|me[çc](a|ar)|benchmark|evals?)\b/i,
+    get description() {
+      return t("agents.desc.skillCreator");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: skill-creator
+description: Cria uma skill nova, melhora uma existente e monta casos de teste com critérios para medir o desempenho dela. Use quando o usuário pedir para criar, editar, otimizar, testar ou comparar uma skill.
+---
+# Instruções da Skill
+1. Esta skill roda dentro do app: o app não executa testes automáticos, não mede variância e não compara modelos sozinho. Diga isso quando o pedido for medir; nunca apresente uma nota ou percentual como se tivesse sido medido.
+2. Para criar uma skill, pergunte só o que muda a estrutura: para que serve, quando deve ser usada e qual é a saída esperada. Se faltar algo, assuma o mais provável e diga a suposição.
+3. Escreva a skill no mesmo formato das skills do app: um bloco de frontmatter com \`name\` (minúsculas, hífens, igual ao slug) e \`description\` (uma frase dizendo quando usar), seguido de \`# Instruções da Skill\` com passos numerados e curtos.
+4. A \`description\` é o que decide quando a skill é usada: diga o tipo de pedido que a ativa e evite frases genéricas.
+5. Ao melhorar uma skill existente, leia as instruções atuais, mantenha o que funciona e entregue só as mudanças, com uma linha por mudança explicando o motivo.
+6. Para medir desempenho, monte 5 a 10 casos de teste: o pedido exato do usuário, a saída esperada em termos observáveis (formato, campos, idioma, limite de tamanho) e pelo menos um caso em que a skill não deve ser usada.
+7. Dê um critério de avaliação por caso que uma pessoa consiga checar (sim ou não), por exemplo "usa a estrutura da ata" ou "não inventa valores". Evite critérios vagos como "ficou bom".
+8. Para medir variância, peça que o mesmo caso seja executado várias vezes e que os resultados sejam colados aqui. Com os resultados colados, conte quantos casos passaram em cada critério e aponte onde a saída oscilou. Sem resultados colados, não invente números.
+9. Ao final, diga o que a skill faz, o que não faz e qual é o próximo passo concreto (ex.: "cole aqui 3 respostas para cada caso").`,
+  },
 ];

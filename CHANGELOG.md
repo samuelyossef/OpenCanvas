@@ -7,6 +7,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 ### Added
 
 - **Skills for common tasks:** five new skills load on demand when the message asks for them: spreadsheets (planilhas), formal documents (atas, cartas, propostas), presentation outlines, text proofreading, and faithful translation. They appear in Settings and can be turned off one by one.
+- **Skill creator:** a new skill helps create a skill, improve an existing one and build test cases to measure it. The app does not run those tests or measure variance by itself; results pasted in the chat are counted.
 
 ### Fixed
 
