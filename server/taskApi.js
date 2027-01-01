@@ -29,6 +29,16 @@ function readHistory(history) {
     .map((m) => ({ role: m.role, content: m.text.slice(0, 4000) }));
 }
 
+/** Only the on/off flag of each skill id comes from the person; the skill text is read from the catalog. */
+function readEnabledSkills(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([id, on]) => id.length <= 64 && typeof on === "boolean")
+      .slice(0, 100),
+  );
+}
+
 function readConfig(body) {
   const provider = body.provider === "openrouter" ? "openrouter" : "gemini";
   const model = String(body.model || "");
@@ -42,6 +52,7 @@ function readConfig(body) {
     userId: USER_ID_PATTERN.test(userId) ? userId : "",
     agentsMd: String(body.agentsMd || "").slice(0, MAX_EXTRA),
     instructions: String(body.instructions || "").slice(0, MAX_EXTRA),
+    enabledSkills: readEnabledSkills(body.enabledSkills),
   };
 }
 

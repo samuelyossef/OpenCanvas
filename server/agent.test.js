@@ -77,3 +77,44 @@ test("the runner turns thinking on only for a task, and passes it to the model",
   }
   assert.deepEqual(seen, [false, true]);
 });
+
+test("background tasks see the skills that are on, and may only read them", async () => {
+  const seen = { tools: [], system: "", files: [] };
+  const store = createTaskStore(join(dir, "skills.db"));
+  const checkpointer = SqliteSaver.fromConnString(join(dir, "skills-cp.db"));
+  opened.push(() => {
+    store.close();
+    checkpointer.db.close();
+  });
+  class Probe extends BaseChatModel {
+    _llmType() {
+      return "fake";
+    }
+    bindTools(tools) {
+      seen.tools = tools.map((tool) => tool.name);
+      return this;
+    }
+    async _generate(messages) {
+      seen.system = messages.find((m) => m._getType() === "system")?.text ?? "";
+      return { generations: [{ message: new AIMessage("ok"), text: "ok" }] };
+    }
+  }
+  const runner = createRunner({
+    store,
+    checkpointer,
+    makeModel: () => new Probe({}),
+    makeApps: () => ({ search: async () => ({ results: [] }) }),
+  });
+  const config = { provider: "gemini", model: "fake", userId: "ob_test_user_1", enabledSkills: { translation: false } };
+  const { id } = store.create({ prompt: "oi", config });
+  runner.start(id, keys);
+  await runner.idle();
+
+  assert.equal(store.get(id).status, "done");
+  assert.ok(seen.tools.includes("read_file"), "the model can open a SKILL.md");
+  assert.ok(seen.tools.includes("app_write"));
+  assert.ok(!seen.tools.includes("write_file"), "the model cannot write files");
+  assert.ok(!seen.tools.includes("task"), "no subagents");
+  assert.match(seen.system, /spreadsheet-builder/);
+  assert.doesNotMatch(seen.system, /translation/, "a skill that is off is not listed");
+});

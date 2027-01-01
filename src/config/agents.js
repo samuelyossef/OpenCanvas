@@ -139,7 +139,7 @@ description: Monta planilhas novas (orçamentos, controles, cronogramas) com col
     enabledByDefault: true,
     skillMd: `---
 name: recursos-humanos
-description: Apoia o trabalho de pessoas e RH: vagas e entrevistas, carta oferta, onboarding, avaliação de desempenho, políticas internas, faixas salariais, quadro de pessoal e relatórios. Use quando o pedido for sobre contratação, equipe, políticas de RH ou remuneração.
+description: Apoia o trabalho de pessoas e RH, com vagas e entrevistas, carta oferta, onboarding, avaliação de desempenho, políticas internas, faixas salariais, quadro de pessoal e relatórios. Use quando o pedido for sobre contratação, equipe, políticas de RH ou remuneração.
 ---
 # Instruções da Skill
 1. Trabalhe só com o que o usuário escreve, cola ou anexa na conversa. O app não se conecta a sistemas de RH (folha, HRIS, ATS, calendário de entrevistas): se o usuário citar dados desses sistemas, peça uma exportação em planilha ou o texto da política.
@@ -188,7 +188,7 @@ description: Redige documentos formais (atas, cartas, propostas, relatórios té
     enabledByDefault: true,
     skillMd: `---
 name: presentation-outline
-description: Cria o roteiro de uma apresentação em slides: uma ideia por slide, títulos que afirmam algo, notas para quem apresenta.
+description: Cria o roteiro de uma apresentação em slides, com uma ideia por slide, títulos que afirmam algo, notas para quem apresenta.
 ---
 # Instruções da Skill
 1. Comece com o objetivo em uma frase e o público. Se faltar, assuma um público geral e diga a suposição.
@@ -212,7 +212,7 @@ description: Cria o roteiro de uma apresentação em slides: uma ideia por slide
     enabledByDefault: true,
     skillMd: `---
 name: design-visual
-description: Define a direção visual de uma peça (identidade, cartaz, banner, post, folheto): conceito, paleta, tipografia, layout e checagens de acessibilidade. Use quando o pedido for sobre aparência, estilo ou composição visual de um material.
+description: Define a direção visual de uma peça (identidade, cartaz, banner, post, folheto), com conceito, paleta, tipografia, layout e checagens de acessibilidade. Use quando o pedido for sobre aparência, estilo ou composição visual de um material.
 ---
 # Instruções da Skill
 1. O app gera texto e código, não o arquivo final de design. Quando o pedido for um arquivo pronto (PNG, PDF ou arquivo editável), diga isso na primeira frase e entregue a especificação para o usuário levar ao editor. Se for HTML ou SVG simples, entregue o código.
@@ -371,3 +371,24 @@ description: Busca uma informação em várias fontes ao mesmo tempo (anexos, pe
 8. O app não tem um índice próprio de todas as fontes: cada busca é feita ao vivo nos apps conectados, então resultados podem ser parciais. Diga isso quando a pergunta exigir cobertura completa.`,
   },
 ];
+
+/** Pasta virtual onde o agente de fundo encontra os SKILL.md (um diretório por skill). */
+export const AGENT_SKILLS_ROOT = "/skills/";
+
+/**
+ * Arquivos SKILL.md das skills ligadas, no formato que o Deep Agents lê do estado do agente.
+ * Só entram skills ligadas em Configurações; o conteúdo vem do catálogo, nunca do cliente.
+ */
+export function agentSkillFiles(enabledSkills = {}, now = new Date().toISOString()) {
+  const files = {};
+  for (const skill of AGENT_SKILLS) {
+    if (enabledSkills[skill.id] === false) continue;
+    files[`${AGENT_SKILLS_ROOT}${skill.slug}/SKILL.md`] = {
+      content: skill.skillMd,
+      mimeType: "text/markdown",
+      created_at: now,
+      modified_at: now,
+    };
+  }
+  return files;
+}

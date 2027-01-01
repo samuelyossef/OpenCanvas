@@ -29,7 +29,10 @@ export const toHistory = (messages = []) =>
     .map((m) => ({ role: m.role, text: String(m.text).slice(0, 4000) }));
 
 /** The provider and model of the Chat preference, plus what the agent needs to follow the person's rules. */
-export function buildTaskBody(prompt, { agentsMd = "", history = [], modelChoice = getDefaultChatModel() } = {}) {
+export function buildTaskBody(
+  prompt,
+  { agentsMd = "", history = [], modelChoice = getDefaultChatModel(), enabledSkills = {} } = {}
+) {
   let choice;
   if (isOpenRouterActive(getOpenRouterApiKey())) {
     const { model, fallbacks } = getFunctionPrefs("chat");
@@ -44,6 +47,7 @@ export function buildTaskBody(prompt, { agentsMd = "", history = [], modelChoice
     ...choice,
     userId: getComposioApiKey() ? getComposioUserId() : "",
     agentsMd,
+    enabledSkills,
     instructions: [languageDirective(), buildUserInstructionsPart()?.text].filter(Boolean).join("\n\n"),
   };
 }
