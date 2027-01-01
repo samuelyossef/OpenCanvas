@@ -16,6 +16,20 @@ export const DEFAULT_AGENTS_MD = `# AGENTS.md — espaço.branco
 - Buscas e leituras podem ser executadas autonomamente.
 - Ações que escrevem fora do app exigem aprovação explícita do usuário (Human-in-the-Loop).`;
 
+/**
+ * Escolhe a skill habilitada cujo padrão de intenção combina com a mensagem.
+ * Retorna null quando nenhuma serve; a ordem do catálogo define a prioridade.
+ */
+export function pickIntentSkill(prompt, enabledSkills = {}) {
+  const text = String(prompt || "");
+  if (!text.trim()) return null;
+  return (
+    AGENT_SKILLS.find(
+      (skill) => skill.intent && enabledSkills[skill.id] !== false && skill.intent.test(text),
+    ) || null
+  );
+}
+
 /** Catálogo de Skills modulares (SKILL.md) carregadas sob demanda (Progressive Disclosure) */
 export const AGENT_SKILLS = [
   {
@@ -85,5 +99,108 @@ description: Redação editorial de alta legibilidade pronta para edição colab
 # Instruções da Skill
 1. Abra o documento com um título claro em \`# Título\`.
 2. Mantenha parágrafos coesos, transições fluidas e vocabulário preciso.`,
+  },
+
+  {
+    id: "spreadsheet_builder",
+    name: "Montador de Planilhas",
+    slug: "spreadsheet-builder",
+    intent: /\b(planilha|planilhas|excel|xlsx|csv|or[cç]amento|cronograma|controle financeiro|tabela de (controle|custos|pre[cç]os))\b/i,
+    get description() {
+      return t("agents.desc.spreadsheet");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: spreadsheet-builder
+description: Monta planilhas novas (orçamentos, controles, cronogramas) com colunas tipadas e fórmulas claras, prontas para abrir no Canvas.
+---
+# Instruções da Skill
+1. Antes de montar, defina as colunas: nome curto, tipo (texto, número, data, moeda, percentual) e uma linha de exemplo. Pergunte só se faltar um dado que muda a estrutura.
+2. Entregue a tabela em Markdown com uma linha de cabeçalho. Uma planilha por bloco; não misture duas tabelas no mesmo bloco.
+3. Valores numéricos sem símbolo de moeda ou percentual dentro da célula; o formato fica no cabeçalho, ex.: "Valor (R$)".
+4. Quando houver cálculo, mostre a fórmula em uma coluna ou em nota curta (ex.: "Total = Quantidade × Preço") e use o mesmo cálculo em todas as linhas.
+5. Totais ficam numa linha final marcada "Total". Não invente dados: use "—" onde a informação não foi dada.
+6. Depois da tabela, escreva no máximo três frases com o que a planilha contém e o que o usuário precisa preencher.`,
+  },
+  {
+    id: "formal_document",
+    name: "Documentos Formais",
+    slug: "formal-document",
+    intent: /\b(ata|contrato|proposta comercial|carta|of[ií]cio|memorando|relat[oó]rio t[eé]cnico|procura[cç][aã]o|termo de|documento formal|curr[ií]culo|cv)\b/i,
+    get description() {
+      return t("agents.desc.document");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: formal-document
+description: Redige documentos formais (atas, cartas, propostas, relatórios técnicos, termos) com estrutura padrão e campos para preencher, prontos para exportar ou editar no Canvas.
+---
+# Instruções da Skill
+1. Identifique o tipo de documento e use a estrutura padrão dele: ata (data, participantes, pauta, decisões, encaminhamentos); carta ou ofício (local e data, destinatário, assunto, corpo, despedida, assinatura); proposta (contexto, escopo, entregas, prazo, valor, condições); relatório técnico (resumo, método, resultados, conclusões, anexos).
+2. Use títulos \`#\` para o documento e \`##\` para as seções. Listas numeradas para passos e decisões; tabela só quando houver comparação ou dados paralelos.
+3. Dados que você não tem ficam entre colchetes, ex.: [NOME DO CONTRATANTE], [DATA]. Nunca invente nomes, valores, CNPJ, datas ou assinaturas.
+4. Linguagem formal e objetiva, frases curtas, sem jargão desnecessário. Mantenha o idioma pedido pelo usuário.
+5. Termine com uma lista curta "Antes de usar" com o que precisa ser conferido por um responsável (valores, prazos, cláusulas legais).`,
+  },
+  {
+    id: "presentation_outline",
+    name: "Roteiro de Apresentações",
+    slug: "presentation-outline",
+    intent: /\b(apresenta[cç][aã]o|apresenta[cç][oõ]es|slides?|slide deck|pitch|powerpoint|pptx|keynote)\b/i,
+    get description() {
+      return t("agents.desc.presentation");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: presentation-outline
+description: Cria o roteiro de uma apresentação em slides: uma ideia por slide, títulos que afirmam algo, notas para quem apresenta.
+---
+# Instruções da Skill
+1. Comece com o objetivo em uma frase e o público. Se faltar, assuma um público geral e diga a suposição.
+2. Monte o roteiro como lista numerada de slides. Cada slide tem: **Título** (uma frase que afirma algo, não só um tema), até 5 tópicos curtos e "Nota do apresentador" com 1 a 3 frases.
+3. Estrutura padrão: abertura (problema ou contexto), 3 a 6 slides de conteúdo, um slide de evidência ou exemplo, conclusão com pedido ou próximo passo.
+4. Sem parágrafos nos slides. Números e fontes entram só se o usuário forneceu ou se a pesquisa trouxe com link.
+5. Ao final, diga quantos slides são e a duração estimada (cerca de 1 minuto por slide).`,
+  },
+  {
+    id: "proofreading",
+    name: "Revisor de Texto",
+    slug: "proofreading",
+    intent: /\b(revis(e|ar|a|ão|ao)|corrig(e|ir|a)|corre[cç][aã]o|gram[aá]tica|ortografia|proofread|proofreading|typos?|erros? de (portugu[eê]s|escrita))\b/i,
+    get description() {
+      return t("agents.desc.proofread");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: proofreading
+description: Revisa ortografia, gramática, pontuação e clareza de um texto mantendo a voz e a intenção do autor.
+---
+# Instruções da Skill
+1. Corrija ortografia, concordância, regência, pontuação e acentuação no idioma do texto. Não mude o sentido nem o tom sem pedido.
+2. Não reescreva frases que já estão corretas. Prefira a menor mudança que resolve o problema.
+3. Entregue primeiro o texto revisado completo. Depois, uma lista "Alterações" com no máximo 10 itens, no formato "original → corrigido (motivo em 3 a 6 palavras)".
+4. Se houver dúvida real de sentido, não escolha sozinho: marque o trecho com [?] e explique a dúvida em uma linha.
+5. Se o pedido for só avaliar, devolva apenas a lista de problemas encontrados, com a frase de cada um, sem o texto inteiro.`,
+  },
+  {
+    id: "translation",
+    name: "Tradutor Fiel",
+    slug: "translation",
+    intent: /\b(traduz|traduza|traduzir|tradu[cç][aã]o|translate|translation)\b/i,
+    get description() {
+      return t("agents.desc.translation");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: translation
+description: Traduz textos preservando sentido, formatação, nomes próprios, termos técnicos e links, no idioma pedido.
+---
+# Instruções da Skill
+1. Identifique o idioma de origem e o de destino. Se o destino não foi dito, use o idioma da mensagem do usuário.
+2. Traduza o sentido e o tom, não palavra por palavra. Use expressões naturais do idioma de destino.
+3. Mantenha sem tradução: nomes próprios, marcas, código, URLs, nomes de arquivos e siglas consagradas.
+4. Preserve a estrutura: títulos, listas, tabelas, numeração e parágrafos do original.
+5. Termos técnicos ambíguos: use a forma mais comum na área e, se houver mais de uma, anote entre parênteses na primeira ocorrência.
+6. Sem comentários extras no meio do texto. Se algo não tiver tradução direta, uma nota no fim, em uma linha.`,
   },
 ];

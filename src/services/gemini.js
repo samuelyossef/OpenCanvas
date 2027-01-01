@@ -28,7 +28,7 @@ import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { attachmentBody } from "../lib/attachmentBody.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "../config/agents.js";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, pickIntentSkill } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
 import { buildThinkingConfig, needsTask, thinkingLevelForRole } from "../lib/requestMode.js";
@@ -459,7 +459,7 @@ async function callGeminiTextAPIImpl({
       : /\b(gemini|ai studio|@google\/genai|decisions api|nano banana|agente|agent)\b/i.test(prompt || "") &&
         enabledSkills.gemini_dev_expert !== false
       ? "gemini_dev_expert"
-      : null;
+      : pickIntentSkill(prompt, enabledSkills)?.id ?? null;
 
   const activeSkill = resolvedSkillId
     ? AGENT_SKILLS.find((s) => s.id === resolvedSkillId)
