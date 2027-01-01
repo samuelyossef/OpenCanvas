@@ -6,7 +6,7 @@ import { readChoice, readNoul, readScore, ROUTING_THRESHOLDS } from "../lib/deci
 import { shouldGenerateImage } from "../lib/intentRouting.js";
 import { getFileDescriptor, isDocumentWorthy } from "../lib/utils.js";
 
-/** gemini-decision-1 is what the app uses today: the others are compared against it. */
+/** gemini-decision-1 is what the app used before gemini-decision-2: the others are compared against it. */
 export const EVAL_MODELS = ["google/gemini-decision-1", "google/gemini-decision-2", "typesafe/jev-1.16", "liquid/d1.3"];
 
 export const EVAL_QUESTIONS = [

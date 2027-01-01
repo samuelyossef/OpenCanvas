@@ -9,7 +9,7 @@ import { toDecisionsQuestions } from "./openrouterDecisions.js";
 import { fetchBuffered, fetchWithAttemptTimeout } from "./requestAttempt.js";
 import { t } from "../i18n/index.js";
 
-const GEMINI_MODEL = "gemini-decision-1";
+const GEMINI_MODEL = "gemini-decision-2";
 const URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/decisions";
 /** Used with OpenRouter when no model is chosen in the Decisions tab. */
 export const OPENROUTER_MODEL = "typesafe/jev-1.16";

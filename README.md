@@ -6,7 +6,7 @@ Editorial and conversational workspace built with React and Gemini models. Clean
 
 ## Features
 
-- Chat with automatic model routing (the Decisions API `gemini-decision-1` picks the model and the response format).
+- Chat with automatic model routing (the Decisions API `gemini-decision-2` picks the model and the response format).
 - Canvas for documents, with quick actions and export to Markdown and CSV.
 - Table extraction and display in Markdown.
 - Image generation and editing (Nano Banana family) and text-to-speech (TTS).

@@ -1,8 +1,11 @@
 // Reads one answer of a Decisions response. null means "not answered" (refusal, missing or
 // unexpected shape), which callers must not read as "no". Pure: runs in Node.
 
-/** Cuts applied to the routing answers. The evaluation page (/?eval=decisions) sweeps them. */
-export const ROUTING_THRESHOLDS = { skill: 0.6, web: 0.72, canvas: 0.68, image: 0.78 };
+/**
+ * Cuts applied to the routing answers, measured on gemini-decision-2 and jev-1.16 with the evaluation page
+ * (/?eval=decisions). complexity is the confidence the Auto mode needs to follow the score.
+ */
+export const ROUTING_THRESHOLDS = { skill: 0.9, web: 0.72, canvas: 0.53, image: 0.78, complexity: 0.75 };
 
 const answerOf = (answer, type) => (answer && (!answer.type || answer.type === type) ? answer : null);
 const numberOr = (value, fallback = null) => (Number.isFinite(value) ? value : fallback);
@@ -22,7 +25,13 @@ export function readChoice(answer) {
   return typeof read?.choice === "string" && read.choice ? { choice: read.choice, confidence: confidenceOf(read, read.choice) } : null;
 }
 
+/**
+ * confidence is the probability of the most likely level when the probabilities come: Gemini Decision 2
+ * reports a spread-aware `confidence` instead, and the app's cut was measured on the probability.
+ */
 export function readScore(answer) {
   const read = answerOf(answer, "score");
-  return Number.isFinite(read?.score) ? { score: read.score, confidence: confidenceOf(read) } : null;
+  if (!Number.isFinite(read?.score)) return null;
+  const levels = Object.values(read.probabilities || {}).filter(Number.isFinite);
+  return { score: read.score, confidence: levels.length ? Math.max(...levels) : numberOr(read.confidence) };
 }
