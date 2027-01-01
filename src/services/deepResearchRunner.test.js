@@ -11,6 +11,11 @@ test("nota de complexidade do Decisions vira modo de pesquisa", () => {
   assert.equal(modeFromComplexity(undefined), "simple");
 });
 
+test("nota decimal do Decisions vai para o modo mais próximo", () => {
+  const expected = [[1.3, "simple"], [1.49, "simple"], [1.5, "compare"], [1.84, "compare"], [2.01, "compare"], [2.49, "compare"], [2.5, "broad"]];
+  for (const [score, mode] of expected) assert.equal(modeFromComplexity(score), mode, `nota ${score}`);
+});
+
 test("marcadores [n] do trabalhador são removidos do resumo", () => {
   assert.equal(stripCitationMarkers("O prazo é 30 dias [1] e a multa [2]."), "O prazo é 30 dias e a multa.");
 });
