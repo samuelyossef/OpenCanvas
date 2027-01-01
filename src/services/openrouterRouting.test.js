@@ -213,3 +213,22 @@ test("runWithModelFallback without isCompatible tries all candidates until one w
   assert.deepEqual(requested, ["a", "b"]);
   assert.equal(outcome.result, "ok");
 });
+
+test("runWithModelFallback stops the chain when an error asks to stop", async () => {
+  const tried = [];
+  const stop = Object.assign(new Error("rate limited twice"), { status: 429, stopFallback: true });
+  const seen = [];
+  await assert.rejects(
+    runWithModelFallback({
+      modelIds: ["a", "b", "c"],
+      request: async (id) => {
+        tried.push(id);
+        throw id === "a" ? Object.assign(new Error("first"), { status: 429 }) : stop;
+      },
+      onAttempt: (event) => seen.push(event),
+    }),
+    (err) => err === stop
+  );
+  assert.deepEqual(tried, ["a", "b"]);
+  assert.equal(seen.at(-1).nextCandidate, null);
+});

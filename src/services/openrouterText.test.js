@@ -800,13 +800,30 @@ test("list [primary, f1, f2]: 429 and 503 go through the order, each attempt app
   assert.match(routes[1], /Tried f1 \(503\), moved to f2/);
 });
 
-test("with all failing, the app tries each model once and stops at the end of the list", async () => {
+test("two 429 in a row stop the chain: the app does not keep hitting the rate limit on the rest of the list", async () => {
   configure({ openRouterKey: "sk-test" });
   installFetch((call) => jsonResponse({ error: { code: 429, message: `limite em ${call.body.model}` } }));
-  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1", "f2"] });
+  const routes = [];
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, {
+    fallbacks: ["f1", "f2"],
+    onRoute: (label) => routes.push(label),
+  });
   assert.equal(response.status, 429);
-  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1", "f2"]);
-  assert.equal(response.headers.get("x-openrouter-model"), "f2");
+  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1"]);
+  assert.equal(response.headers.get("x-openrouter-model"), "f1");
+  assert.match(routes.at(-1), /Tried f1 \(429\), there are no more models in the list/);
+  assert.match(await response.text(), /limite em f1/);
+});
+
+test("a single 429 still moves on to the next model, which can answer", async () => {
+  configure({ openRouterKey: "sk-test" });
+  installFetch((call) => {
+    if (call.body.model === "principal") return jsonResponse({ error: { code: 429, message: "limite" } });
+    return jsonResponse(openRouterResponse("de f1", "f1"));
+  });
+  const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1", "f2"] });
+  assert.equal((await response.json()).candidates[0].content.parts[0].text, "de f1");
+  assert.deepEqual(chatCalls().map((c) => c.body.model), ["principal", "f1"]);
 });
 
 test("network drop on the primary moves to the next model and appears in the trace", async () => {
