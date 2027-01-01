@@ -90,25 +90,35 @@ test("desligado ou sem chave não chama; o preenchimento de coluna é um clique 
   assert.equal((await run({ keys: false })).sent.length, 0);
 });
 
-test("roteamento: o que não foi respondido fica sem valor, e nada respondido vale como sem decisão", async () => {
+/** Routes a request through gemini.js with the given Decisions answers. */
+async function route(answers) {
   const { callGeminiDecisionsAPI } = await import("./gemini.js");
-  const route = async (answers) => {
-    storage.clear();
-    storage.set("espaco-branco:gemini-api-key", "AIza-test");
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = async () => new Response(JSON.stringify({ answers }));
-    try {
-      return await callGeminiDecisionsAPI({ prompt: "Escreva um relatório" });
-    } finally {
-      globalThis.fetch = realFetch;
-    }
-  };
+  storage.clear();
+  storage.set("espaco-branco:gemini-api-key", "AIza-test");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ answers }));
+  try {
+    return await callGeminiDecisionsAPI({ prompt: "Escreva um relatório" });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+test("roteamento: o que não foi respondido fica sem valor, e nada respondido vale como sem decisão", async () => {
   const partial = await route({ intent: { choice: "document", probabilities: { document: 0.9 } }, complexity: { type: "refusal" } });
   assert.equal(partial.intent, "document");
   assert.equal(partial.complexityScore, undefined);
   assert.equal(partial.needsLiveWeb, false);
   assert.equal(partial.summaryBadge, "gemini-decision-2 (90%)");
   assert.equal(await route({ intent: { type: "refusal" } }), null);
+});
+
+test("cortes da avaliação: a skill pede 0,90 de confiança e o Canvas abre a partir de 0,53", async () => {
+  const read = (confidence, noul) => route({ skill: { choice: "editorial_writer", confidence }, open_in_canvas: { noul } });
+  const below = await read(0.89, 0.52);
+  assert.deepEqual([below.selectedSkill, below.openInCanvas], [null, false]);
+  const at = await read(0.9, 0.53);
+  assert.deepEqual([at.selectedSkill, at.openInCanvas], ["editorial_writer", true]);
 });
 
 // Headers arrive at once and the body never does; like fetch, the stream errors when the signal aborts.

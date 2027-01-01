@@ -2,6 +2,7 @@
 import { OFFICE_FORMATS } from "./fileFormats.js";
 import { t } from "../i18n/index.js";
 import { versionsForStorage } from "./canvasVersions.js";
+import { ROUTING_THRESHOLDS } from "./decisionAnswers.js";
 
 
 
@@ -152,7 +153,7 @@ export function selectGeminiTextModel(
   }
 
   // Roteamento calibrado via Decisions API
-  if (decisionInsights?.complexityScore !== undefined && decisionInsights.complexityConfidence >= 0.65) {
+  if (decisionInsights?.complexityScore !== undefined && decisionInsights.complexityConfidence >= ROUTING_THRESHOLDS.complexity) {
     const normalized = decisionInsights.complexityScore / 3;
     if (normalized >= 0.82) {
       return {

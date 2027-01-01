@@ -14,7 +14,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Changed
 
-- **Gemini Decision 2:** with Gemini active, Decisions uses `gemini-decision-2` instead of `gemini-decision-1`. The routing cuts for skill, web, Canvas and image are unchanged and not yet recalibrated for the new model.
+- **Gemini Decision 2:** with Gemini active, Decisions uses `gemini-decision-2` instead of `gemini-decision-1`. The routing cuts were recalibrated on the 90 evaluation cases, for both providers: a skill now needs 0.90 confidence (was 0.60), the Canvas opens from 0.53 (was 0.68), and the Auto mode follows the complexity score from 0.75 confidence (was 0.65). Web and image are unchanged.
 
 ### Fixed
 
