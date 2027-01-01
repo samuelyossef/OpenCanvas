@@ -231,6 +231,9 @@ function routeLabel({ modelId, status, nextCandidate }) {
   return t("svc.tried", { model: modelId, why, next });
 }
 
+/** Rate limits (429) in one chat request before the app stops trying other models. */
+export const MAX_RATE_LIMITS_PER_REQUEST = 2;
+
 /** OpenRouter Retry-After, in seconds, capped at 3 s: a short pause before the next candidate. */
 const MAX_RETRY_AFTER_MS = 3000;
 const DEFAULT_429_PAUSE_MS = 1000;
@@ -392,6 +395,9 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
     }
     return Response.json(fromOpenRouter(json));
   };
+  // A rate limit (429) is per account, so the next model usually gets one too. After
+  // MAX_RATE_LIMITS_PER_REQUEST of them the chain stops and the user gets the clear message.
+  let rateLimits = 0;
   try {
     const { result } = await runWithModelFallback({
       modelIds,
@@ -404,6 +410,10 @@ export async function openRouterGenerate(payload, model, signal, opts = {}) {
         try {
           return await sendChat(modelId, [], lean);
         } catch (error) {
+          if (error?.status === 429) {
+            rateLimits += 1;
+            if (rateLimits >= MAX_RATE_LIMITS_PER_REQUEST) error.stopFallback = true;
+          }
           if (error?.status !== 400) throw error;
           // 400 pode vir da forma do corpo (models, reasoning, require_parameters). Repete o mesmo
           // model once without those fields; if it still fails, the runner moves to the next one.

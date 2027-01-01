@@ -77,11 +77,39 @@ function pdfjsWasm() {
   };
 }
 
+// PaddleOCR.js runs its inference in a Web Worker, which loads onnxruntime-web's WASM files at run time.
+// Without `wasmPaths` it fetches them from a CDN, so the files are served from the app's own origin
+// (dev and build) and the worker uses the same onnxruntime-web version as the page. The asyncify and
+// jspi variants are left out: the default backend does not use them.
+const ORT_WASM_FILES = /^ort-wasm-simd-threaded(\.jsep)?\.(wasm|mjs)$/;
+function ortWasm() {
+  const dir = fileURLToPath(new URL("./node_modules/onnxruntime-web/dist/", import.meta.url));
+  const files = readdirSync(dir).filter((file) => ORT_WASM_FILES.test(file));
+  const mime = (name) => (name.endsWith(".wasm") ? "application/wasm" : "text/javascript");
+  return {
+    name: "ort-wasm",
+    configureServer(server) {
+      server.middlewares.use("/ort", (req, res, next) => {
+        const name = files.find((file) => `/${file}` === (req.url || "").split("?")[0]);
+        if (!name) return next();
+        res.setHeader("Content-Type", mime(name));
+        res.end(readFileSync(dir + name));
+      });
+    },
+    generateBundle() {
+      for (const name of files) {
+        this.emitFile({ type: "asset", fileName: `ort/${name}`, source: readFileSync(dir + name) });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     pdfjsWasm(),
+    ortWasm(),
     vercelApiDev("/api/composio", "/api/composio.js"),
   ],
   // The agent API lives in the local server (`node server/index.js`).

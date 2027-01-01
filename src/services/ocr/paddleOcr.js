@@ -8,6 +8,15 @@
 const DET_MODEL = "PP-OCRv6_tiny_det";
 const REC_MODEL = "PP-OCRv6_tiny_rec";
 
+/**
+ * Where the onnxruntime-web WASM files are served: the app's own `ort/` folder (vite.config.js copies them
+ * into dev and build). Keeps the worker off the CDN and on the same version as the page.
+ */
+export function ortWasmDir(baseUrl = "/") {
+  const base = String(baseUrl || "/");
+  return `${base.endsWith("/") ? base : `${base}/`}ort/`;
+}
+
 let enginePromise = null;
 
 /** Creates the OCR engine once and reuses it. A failed start is not cached, so a retry can work. */
@@ -19,6 +28,7 @@ export function loadOcrEngine() {
         textDetectionModelName: DET_MODEL,
         textRecognitionModelName: REC_MODEL,
         worker: true,
+        ortOptions: { wasmPaths: ortWasmDir(import.meta.env?.BASE_URL) },
       });
     })().catch((err) => {
       enginePromise = null;

@@ -122,6 +122,11 @@ export async function runWithModelFallback({ modelIds, request, isCompatible, si
       if (isAbortError(err)) throw err;
       const status = err?.status;
       if (status === 401) throw err;
+      // The caller asked to stop here (e.g. repeated rate limits): the list is not walked to the end.
+      if (err?.stopFallback) {
+        onAttempt?.({ modelId, status, message: err?.message || "", nextCandidate: null });
+        throw err;
+      }
       // No HTTP response (network drop, invalid JSON) also moves on to the next model.
       if (!Number.isFinite(status) || isRetryableStatus(status)) {
         lastError = err;
