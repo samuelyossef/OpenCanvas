@@ -459,6 +459,7 @@ export default {
   "agents.desc.presentation": "Writes slide-by-slide presentation outlines: one idea per slide and speaker notes.",
   "agents.desc.proofread": "Fixes spelling, grammar and clarity while keeping the author’s voice and meaning.",
   "agents.desc.translation": "Translates faithfully, keeping formatting, names, code and links.",
+  "agents.desc.skillCreator": "Creates a new skill, improves an existing one and builds test cases to measure it (the app does not run them automatically).",
   "notif.cat.responses.label": "Completed replies",
   "notif.cat.responses.desc": "When the AI finishes generating a reply.",
   "notif.cat.activity.label": "Canvas and project activity",
