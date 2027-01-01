@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOC_KEY_PREFIX, buildDocumentIndex, documentFileNames, documentFindings, passagesAcross, pinpointLine } from "./ragDocuments.js";
+import { DOC_KEY_PREFIX, buildDocumentIndex, documentAnswers, documentFileNames, documentFindings, passagesAcross, pinpointLine } from "./ragDocuments.js";
 
 const pages = [
   { source: { fileName: "contrato.pdf", page: 2 }, origin: "ocr", lines: [{ text: "Multa por atraso de 10% ao mês", score: 0.9 }] },
@@ -243,4 +243,12 @@ test("sem palavra que case, os trechos vêm espalhados pelo documento, incluindo
   const picked = passagesAcross([ix], "receita de bolo de chocolate");
   assert.ok(picked.some((p) => p.text.includes("cofre fica no armário azul")), "o fim do documento devia entrar");
   assert.ok(picked.length <= 6);
+});
+
+test("documentAnswers: o documento responde quando o trecho tem a maior parte das palavras", async () => {
+  const index = await buildDocumentIndex(pages);
+  assert.equal(documentAnswers(index, "Qual a multa por atraso?"), true);
+  assert.equal(documentAnswers(index, "Quais as tendências de IA em pequenos negócios?"), false);
+  assert.equal(documentAnswers(index, "multa"), false, "uma palavra só não basta");
+  assert.equal(documentAnswers(null, "multa por atraso"), false);
 });
