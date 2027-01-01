@@ -4,6 +4,10 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **Skills for common tasks:** five new skills load on demand when the message asks for them: spreadsheets (planilhas), formal documents (atas, cartas, propostas), presentation outlines, text proofreading, and faithful translation. They appear in Settings and can be turned off one by one.
+
 ## [1.1.0] - 2027-01-01
 
 ### Added
