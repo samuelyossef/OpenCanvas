@@ -241,7 +241,7 @@ export async function runResearchForChat({
 
   steps = finishResearchSteps(steps, !result.cancelled);
   onSteps(steps);
-  if (result.cancelled) return { cancelled: true };
+  if (result.cancelled) return { cancelled: true, plan: result.plan || null };
   return {
     text: result.text,
     sources: toAppSources(result.sources),

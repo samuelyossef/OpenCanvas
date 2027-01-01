@@ -78,7 +78,7 @@ export function AppActionCard({ action, onDecide }) {
   );
 }
 
-export function ResearchPlanCard({ plan, onResume, isGenerating }) {
+export function ResearchPlanCard({ plan, onResume, onCancel, isGenerating }) {
   const subquestions = plan?.subquestions || [];
   if (subquestions.length === 0) return null;
   const unfinished = subquestions.filter((q) => q.status !== "done").length;
@@ -88,16 +88,30 @@ export function ResearchPlanCard({ plan, onResume, isGenerating }) {
         <span className="font-medium text-neutral-900">
           {t("research.plan.title", { count: subquestions.length })}
         </span>
-        {unfinished > 0 && onResume && (
-          <button
-            type="button"
-            disabled={isGenerating}
-            onClick={onResume}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RotateCcw className="size-3" />
-            {t("research.resume")}
-          </button>
+        {unfinished > 0 && (
+          <div className="flex items-center gap-1.5">
+            {onCancel && (
+              <button
+                type="button"
+                disabled={isGenerating}
+                onClick={onCancel}
+                className="cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t("apps.cancel")}
+              </button>
+            )}
+            {onResume && (
+              <button
+                type="button"
+                disabled={isGenerating}
+                onClick={onResume}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RotateCcw className="size-3" />
+                {t("research.resume")}
+              </button>
+            )}
+          </div>
         )}
       </div>
       <ol className="space-y-1">
@@ -129,6 +143,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   onDismissCanvasPrompt,
   onChooseWorkbookMode,
   onResumeResearch,
+  onCancelResearch,
   onAppAction,
   onAgentAction,
   onCopy,
@@ -437,6 +452,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             plan={message.researchPlan}
             isGenerating={isGenerating}
             onResume={onResumeResearch ? () => onResumeResearch(message) : null}
+            onCancel={onCancelResearch ? () => onCancelResearch(message) : null}
           />
         )}
 

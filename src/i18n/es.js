@@ -478,6 +478,8 @@ export default {
   "research.status.done": "completada",
   "research.status.failed": "fallida",
   "research.confirm": "Investigación amplia: {count} búsquedas en paralelo, con un límite fijo de llamadas de texto. ¿Continuar?",
+  "research.paused": "Plan listo. Revisa las subpreguntas y pulsa Reanudar investigación para ejecutar las búsquedas.",
+  "research.cancelled": "Investigación cancelada.",
   "research.progress.mode": "Investigación en modo {mode}",
   "research.progress.plan": "Plan con {count} subpreguntas",
   "research.progress.workers": "Buscando {count} subpreguntas en paralelo",
