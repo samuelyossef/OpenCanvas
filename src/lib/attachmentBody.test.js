@@ -31,6 +31,16 @@ test("the first window always goes in, even with no matching words", () => {
   assert.ok(r.body.length <= 24000);
 });
 
+test("with no matching words, the body still fills the limit from the start", () => {
+  const text = longText().repeat(6);
+  for (const question of ["", "resuma", "Qual o total de vendas da região Sul em março?"]) {
+    const r = attachmentBody(text, question, 24000);
+    assert.ok(r.body.length > 20000, `only ${r.body.length} chars sent for "${question}"`);
+    assert.ok(r.body.length <= 24000, `body too long: ${r.body.length}`);
+    assert.ok(r.body.startsWith(text.slice(0, 200)));
+  }
+});
+
 test("left-out parts are marked and reading order is kept", () => {
   const text = longText();
   const r = attachmentBody(text, "cofre Âmbar", 24000);
