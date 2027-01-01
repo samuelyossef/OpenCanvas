@@ -123,6 +123,35 @@ description: Monta planilhas novas (orçamentos, controles, cronogramas) com col
 5. Totais ficam numa linha final marcada "Total". Não invente dados: use "—" onde a informação não foi dada.
 6. Depois da tabela, escreva no máximo três frases com o que a planilha contém e o que o usuário precisa preencher.`,
   },
+  // Adaptada de human-resources (Anthropic, Apache License 2.0): ver THIRD_PARTY_NOTICES.md.
+  // Vem antes de formal_document para que "carta de oferta" caia aqui, não na carta genérica.
+  {
+    id: "hr_people",
+    name: "Pessoas e RH",
+    slug: "recursos-humanos",
+    intent: /\b(recrutamento|recrutar|candidatos?|entrevistas? (de emprego|com candidatos?|para a vaga)|vaga de (emprego|trabalho)|abrir (uma )?vaga|nova vaga|carta (de )?oferta|oferta de emprego|proposta de contrata[cç][aã]o|onboarding|integra[cç][aã]o de (novos?|nova)|novo(a)? (funcion[aá]rio|colaborador|contratado)|avalia[cç][aã]o de desempenho|autoavalia[cç][aã]o|pol[ií]ticas? (de|da|do) (f[eé]rias|benef[ií]cios|despesas|viagem|home office|trabalho remoto|rh|pessoal)|pedido de f[eé]rias|benef[ií]cios? (da|de|dos) (empresa|funcion[aá]rios?|colaboradores?|equipe)|faixas? salariais?|banda salarial|compensa[cç][aã]o (salarial|da equipe|de equipe)|equidade salarial|headcount|quadro de pessoal|turnover|rotatividade|organograma|rh|recursos humanos|people ops)\b/i,
+    get description() {
+      return t("agents.desc.hr");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: recursos-humanos
+description: Apoia o trabalho de pessoas e RH: vagas e entrevistas, carta oferta, onboarding, avaliação de desempenho, políticas internas, faixas salariais, quadro de pessoal e relatórios. Use quando o pedido for sobre contratação, equipe, políticas de RH ou remuneração.
+---
+# Instruções da Skill
+1. Trabalhe só com o que o usuário escreve, cola ou anexa na conversa. O app não se conecta a sistemas de RH (folha, HRIS, ATS, calendário de entrevistas): se o usuário citar dados desses sistemas, peça uma exportação em planilha ou o texto da política.
+2. Identifique o fluxo: vaga e entrevistas, carta oferta, onboarding, avaliação de desempenho, política, faixas salariais, relatório de pessoas ou planejamento de quadro. Se o pedido couber em mais de um, faça primeiro o que o usuário pediu.
+3. Pergunte só o que muda o resultado (cargo, nível, local, data de início, faixa salarial). Se faltar um dado, use [COLCHETES] e nunca invente nome, salário, benefício, data ou cláusula.
+4. Entrevistas: monte um roteiro por competências, com uma pergunta por competência, o que observar em uma boa resposta e uma escala de 1 a 4 para registrar. Use as etapas: triagem, entrevista, avaliação e oferta.
+5. Carta oferta: mostre a remuneração total (base, bônus, participação ou ações, benefícios), data de início, jornada, local, gestor direto e prazo de aceite. Marque que o RH ou o jurídico deve revisar antes de enviar.
+6. Onboarding: faça um checklist por período (antes do primeiro dia, primeira semana, primeiro mês), com acessos necessários, uma pessoa de apoio sugerida e a agenda da primeira semana.
+7. Avaliação de desempenho: estruture autoavaliação, avaliação do gestor e pontos para calibração. Cada ponto cita um comportamento observado e o impacto, nunca traço de personalidade. Não rotule pessoas por idade, gênero, raça, religião, origem, saúde, gravidez, orientação sexual ou vida privada.
+8. Política interna: responda só com o texto da política que o usuário colou. Se o texto não cobre a pergunta, diga isso e sugira a quem perguntar. Não invente regra de férias, benefício ou licença.
+9. Faixas salariais e compensação: compare com a faixa interna e com o dado de mercado fornecido. Sem dado de mercado, diga que a comparação está incompleta. Analise por cargo e nível, não por pessoa. Sinalize diferenças sem motivo aparente como ponto de revisão de equidade.
+10. Relatórios de pessoas (quadro, rotatividade, tempo de contratação): calcule só com os números colados e mostre a fórmula em uma linha. Não mostre grupos com menos de 5 pessoas, para não identificar ninguém.
+11. Dados pessoais: use só o necessário. Não repita CPF, salário individual ou dados de saúde em respostas que não precisam deles. Contratação, promoção e desligamento são decisões da empresa, com o RH e, quando houver risco legal, com o jurídico. Não dê parecer jurídico.
+12. Formato: Markdown com título, tabela para comparar ou listar, checklist para processo, e ao fim uma lista "Antes de usar" com o que o RH precisa conferir.`,
+  },
   {
     id: "formal_document",
     name: "Documentos Formais",

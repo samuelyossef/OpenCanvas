@@ -462,6 +462,7 @@ export default {
   "agents.desc.pdfViewer": "Localiza e confere trechos de PDFs por página e prepara marcações e campos de formulário para você aplicar num leitor de PDF. O app não anota, não assina nem preenche o arquivo.",
   "agents.desc.finance": "Apoia fechamento, lançamentos, conciliações, demonstrativos, análise de variações e testes SOX com os dados que você fornecer.",
   "agents.desc.skillCreator": "Cria uma skill nova, melhora uma existente e monta casos de teste para medi-la (o app não roda os testes sozinho).",
+  "agents.desc.hr": "Apoia contratação, entrevistas, cartas oferta, onboarding, avaliações, políticas, faixas salariais e relatórios de pessoas, só com o que você informa.",
   "notif.cat.responses.label": "Respostas concluídas",
   "notif.cat.responses.desc": "Quando a IA termina de gerar uma resposta.",
   "notif.cat.activity.label": "Atividade do Canvas e do projeto",
