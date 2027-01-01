@@ -467,7 +467,7 @@ async function callGeminiTextAPIImpl({
       ? "data_analyst"
       : decisionInsights?.selectedSkill && enabledSkills[decisionInsights.selectedSkill] !== false
       ? decisionInsights.selectedSkill
-      : /\b(gemini|ai studio|@google\/genai|decisions api|nano banana|agente|agent)\b/i.test(prompt || "") &&
+      : /\b(gemini|ai studio|@google\/genai|decisions api|nano banana)\b/i.test(prompt || "") &&
         enabledSkills.gemini_dev_expert !== false
       ? "gemini_dev_expert"
       : pickIntentSkill(prompt, enabledSkills)?.id ?? null;

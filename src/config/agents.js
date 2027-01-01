@@ -372,6 +372,9 @@ description: Busca uma informação em várias fontes ao mesmo tempo (anexos, pe
   },
 ];
 
+/** Todas as skills desligadas: para chamadas internas (Deep Research, resumo) que têm instruções próprias. */
+export const NO_AGENT_SKILLS = Object.freeze(Object.fromEntries(AGENT_SKILLS.map((skill) => [skill.id, false])));
+
 /** Pasta virtual onde o agente de fundo encontra os SKILL.md (um diretório por skill). */
 export const AGENT_SKILLS_ROOT = "/skills/";
 
