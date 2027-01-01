@@ -4,6 +4,7 @@ import React, { lazy, Suspense, useEffect, useState } from "react";
 import { X } from "lucide-react";
 
 import { t } from "../i18n";
+import { pickOriginalFile } from "../lib/originalDocument.js";
 import { loadAttachedPdfFiles, loadOcrLines } from "../services/canvasExtraction.js";
 
 const PDFViewer = lazy(() => import("./extend/pdf-viewer"));
@@ -34,7 +35,7 @@ export default function OriginalDocumentPanel({ target, onClose }) {
     setNotFound(false);
   }, [target]);
 
-  const file = fileName ? files?.find((f) => f.name === fileName) : files?.[0];
+  const file = files ? pickOriginalFile(files, fileName) : null;
 
   useEffect(() => {
     if (!file) return undefined;
@@ -69,7 +70,8 @@ export default function OriginalDocumentPanel({ target, onClose }) {
   }, [onClose]);
 
   const hasClaim = Boolean(target.quote || target.claim);
-  const isTargetFile = !target.fileName || file?.name === target.fileName;
+  // The cited page is the one shown when the name differs from the stored file (see pickOriginalFile).
+  const isTargetFile = !target.fileName || file?.name === target.fileName || files?.length === 1;
 
   return (
     <aside
