@@ -1,6 +1,6 @@
 // Document search for Deep Research: OCR pages become chunks, chunks go into a BM25 index,
 // and each subquestion gets the best matching passages as findings. Pure: no browser APIs.
-import { buildBm25Index, searchBm25 } from "./bm25.js";
+import { buildBm25Index, searchBm25, tokenize } from "./bm25.js";
 import { chunkPages } from "./ragChunks.js";
 import { formatSourceLine } from "./citations.js";
 
@@ -18,6 +18,24 @@ export async function buildDocumentIndex(pages) {
   const chunks = await chunkPages(pages);
   if (chunks.length === 0) return null;
   return { index: buildBm25Index(chunks), chunks };
+}
+
+/** Share of the subquestion's words that the best passage has, from 0 to 1. Scale-free, unlike the BM25 score. */
+export const DOCUMENT_ANSWER_SHARE = 0.6;
+
+/**
+ * True when the attached documents answer the subquestion on their own: the best passage holds most of its
+ * words. Then the worker skips the web search. Needs at least two words, so one common word never counts.
+ */
+export function documentAnswers(documentIndex, subquestion = "") {
+  if (!documentIndex) return false;
+  const terms = [...new Set(tokenize(subquestion))];
+  if (terms.length < 2) return false;
+  const best = searchBm25(documentIndex.index, subquestion, 1)[0];
+  if (!best) return false;
+  const words = new Set(tokenize(best.chunk.text));
+  const hits = terms.filter((t) => words.has(t)).length;
+  return hits / terms.length >= DOCUMENT_ANSWER_SHARE;
 }
 
 /** Findings for one subquestion from the document index. Empty when nothing matches. */
