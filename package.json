@@ -1,7 +1,7 @@
 {
   "name": "espaco-branco",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "espaço.branco: editorial and conversational workspace with Gemini (BYOK).",
   "type": "module",
   "license": "MIT",
