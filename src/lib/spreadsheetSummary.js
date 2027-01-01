@@ -35,6 +35,10 @@ export function cellNumber(value) {
   return /^-?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : null;
 }
 
+/** Colunas de tempo ou de código (mês, ano, id...): não se somam, porque o total não significa nada. */
+const TIME_OR_CODE = /\b(mes|ano|data|dia|trimestre|semestre|id|codigo|cod|cep|telefone|numero|num)\b/;
+const plain = (s) => String(s).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 }));
 
 function sheetSummary(name, rows) {
@@ -48,14 +52,15 @@ function sheetSummary(name, rows) {
   });
   const lines = [`Aba "${name}": ${data.length} linhas.`];
 
-  for (const col of columns.filter((c) => c.numeric)) {
+  const measures = columns.filter((c) => c.numeric && !TIME_OR_CODE.test(plain(c.title)));
+  for (const col of measures) {
     const nums = col.numbers.filter((n) => n !== null);
     const sum = nums.reduce((a, b) => a + b, 0);
     lines.push(`- ${col.title}: soma ${fmt(sum)}, média ${fmt(sum / nums.length)}, mínimo ${fmt(Math.min(...nums))}, máximo ${fmt(Math.max(...nums))}.`);
   }
 
   // Grupos: colunas de texto com poucos valores distintos, e até duas colunas numéricas somadas por grupo.
-  const numericCols = columns.filter((c) => c.numeric).slice(0, 2);
+  const numericCols = measures.slice(0, 2);
   for (const col of columns.filter((c) => !c.numeric)) {
     const distinct = new Set(col.values.filter((v) => v !== ""));
     if (distinct.size < 2 || distinct.size > 15) continue;
@@ -69,7 +74,8 @@ function sheetSummary(name, rows) {
       groups.set(key, g);
     });
     lines.push(`Por ${col.title}:`);
-    for (const [key, g] of [...groups.entries()].sort((a, b) => b[1].count - a[1].count)) {
+    const ordered = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    for (const [key, g] of ordered) {
       const sums = numericCols.map((nc, j) => `${nc.title} ${fmt(g.sums[j])}`).join(", ");
       lines.push(`- ${key}: ${g.count} linhas${sums ? `, ${sums}` : ""}`);
     }

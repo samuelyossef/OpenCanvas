@@ -46,3 +46,13 @@ test("o resumo respeita o limite de caracteres", () => {
   const out = spreadsheetSummary(`## Planilha: Vendas\n${bigSheet(300)}`, { maxChars: 120 });
   assert.ok(out.length <= 121);
 });
+
+test("colunas de mês ou código não são somadas, e os grupos vêm em ordem", () => {
+  const lines = ["Filial,Mes,Receita"];
+  for (let i = 0; i < 240; i += 1) lines.push(`Filial ${(i % 3) + 1},${(i % 12) + 1},${(i % 3 + 1) * 100}`);
+  const out = spreadsheetSummary(`## Planilha: Vendas\n${lines.join("\n")}`);
+  assert.doesNotMatch(out, /Mes: soma/);
+  assert.match(out, /Receita: soma/);
+  assert.match(out, /- Filial 1: 80 linhas, Receita 8000/);
+  assert.ok(out.indexOf("Filial 1:") < out.indexOf("Filial 2:") && out.indexOf("Filial 2:") < out.indexOf("Filial 3:"));
+});

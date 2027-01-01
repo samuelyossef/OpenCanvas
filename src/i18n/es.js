@@ -66,6 +66,7 @@ export default {
   "app.canvasNoChange": "El modelo no devolvió el documento, así que el Canvas no cambió.",
   "app.canvasJsonRetry": "Tu última respuesta no era un JSON válido. Responde de nuevo solo con el objeto JSON {\"resposta\": \"...\", \"documento\": \"...\" | null}, sin texto alrededor.",
   "app.canvasEditNotApplied": "El modelo no devolvió una edición legible, así que el Canvas no cambió. Vuelve a intentar la petición.",
+  "app.canvasClarifyVague": "¿Qué quieres mejorar: tono, claridad, extensión u otro punto? Dímelo y ajusto el texto.",
   "app.canvasTurnFailed": "El documento no cambió: {message}",
   "canvas.pdfPagesMissing": "El PDF original no está guardado en este navegador. Adjunta el archivo de nuevo para ver sus páginas.",
   "pdf.openOriginal": "Ver original",
