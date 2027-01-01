@@ -5,6 +5,9 @@
 /** Size of each window when a long text is split. Small enough to keep a sentence whole in most cases. */
 export const ATTACHMENT_WINDOW_CHARS = 2000;
 
+/** Characters kept free per window for the newline and the "[…]" mark that joins the windows. */
+const JOIN_RESERVE = 6;
+
 const STOP_WORDS = new Set([
   "qual", "quais", "onde", "como", "quando", "quanto", "quantas", "quantos", "para", "pelo", "pela", "sobre",
   "esta", "este", "isso", "essa", "esse", "uma", "umas", "uns", "que", "com", "dos", "das", "nos", "nas",
@@ -47,10 +50,10 @@ export function attachmentBody(text = "", question = "", limit = 24000, windowCh
   let used = windows[0].length;
   for (const i of order) {
     if (chosen.has(i)) continue;
-    if (scores[i] === 0) break;
-    if (used + windows[i].length > limit) continue;
+    // Each added window can also bring a newline and a "[…]" mark (at most 6 characters) into the body.
+    if (used + windows[i].length + JOIN_RESERVE > limit) continue;
     chosen.add(i);
-    used += windows[i].length;
+    used += windows[i].length + JOIN_RESERVE;
   }
 
   const parts = [];
