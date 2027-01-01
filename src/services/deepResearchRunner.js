@@ -46,9 +46,9 @@ export function passagesBySource(text) {
 /** Maps Decisions complexity (0 to 3) to a research mode. Simple questions stay on the one-call path. */
 export function modeFromComplexity(score) {
   const n = Number(score);
-  if (!Number.isFinite(n) || n <= 1) return "simple";
-  if (n === 2) return "compare";
-  return "broad";
+  // The score is continuous (1.84, not 2), so each mode takes the values nearest to its level.
+  if (!Number.isFinite(n) || n < 1.5) return "simple";
+  return n < 2.5 ? "compare" : "broad";
 }
 
 /** Words that ask for a comparison, a survey or a trend. Used only when Decisions cannot answer. */

@@ -20,6 +20,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 - **Data with a topic:** a finance, HR or translation request with a spreadsheet attached loads the skill of that topic instead of the generic data analyst.
 - **Proofreading and PDF reader skills:** "corrija este texto" loads the proofreading skill, requests about code do not, and words such as "significa" and "abril" no longer load the PDF reader.
 - **Skills in the Canvas:** a skill no longer competes with the reply format that the Canvas needs.
+- **Deep Research mode:** a decimal complexity score (such as 1.3) now goes to the nearest mode instead of the broad one, which makes the most calls.
 
 ## [1.2.0] - 2027-01-01
 
