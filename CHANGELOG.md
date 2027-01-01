@@ -13,6 +13,12 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 - **People and HR skill:** a new skill helps with hiring (interview plans, offer letters), onboarding, performance review structure, internal policies, pay bands, and people reports. It works only with what the user types or attaches; the app does not connect to HR systems. Adapted from the Human Resources plugin by Anthropic (Apache License 2.0); see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 - **Unified search skill:** a skill for questions that span several sources (attachments, web and connected apps). It cites the source of each point and says when a connected app is missing. Adapted from Anthropic's enterprise-search plugin (Apache-2.0); see THIRD_PARTY_NOTICES.md.
 
+- **Visual design skill:** a new skill defines the visual direction of a piece (identity, poster, banner, post, flyer): concept, palette with contrast checks, typography, layout and image notes. It delivers a specification or simple code, not the final design file. Written for the app from the ideas of Anthropic's `canvas-design` skill (Apache-2.0); see THIRD_PARTY_NOTICES.md.
+
+### Changed
+
+- **Document, slide and spreadsheet skills:** long documents are drafted section by section and checked as a reader would; presentation outlines suggest one layout and one visual per slide; spreadsheets keep inputs apart from formulas. Each skill says that the app does not create the .docx, .pptx or .xlsx file. Ideas taken from Anthropic's `docx`, `pptx`, `xlsx` and `doc-coauthoring` skills; see THIRD_PARTY_NOTICES.md.
+
 ### Fixed
 
 - **Original PDF from a citation:** a citation that names a file a little differently from the attached PDF (case, accents, no extension) now opens that PDF at the cited page, instead of saying the original is not stored. With a single PDF in the conversation, any name for it opens that PDF.
