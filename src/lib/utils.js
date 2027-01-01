@@ -85,7 +85,7 @@ export function getFileDescriptor(file) {
 
 /**
  * Roteador inteligente de modelos de texto (Choosing a Model + Decisions API):
- * - Uses the calibrated complexity score (0..3) from gemini-decision-1 when available.
+ * - Uses the calibrated complexity score (0..3) from Decisions when available.
  * - Ajusta thinkingLevel (LOW, MEDIUM, HIGH, XHIGH) conforme complexidade, perfil e Research.
  * - Applies Model Pairing to incremental Canvas edits to reduce latency and cost.
  * - Keeps fallbackApiModel ("gemini-3-flash-preview") for environments with a restricted key.
@@ -151,14 +151,14 @@ export function selectGeminiTextModel(
     };
   }
 
-  // Roteamento calibrado via Decisions API (gemini-decision-1, 0 tokens de saída)
+  // Roteamento calibrado via Decisions API
   if (decisionInsights?.complexityScore !== undefined && decisionInsights.complexityConfidence >= 0.65) {
     const normalized = decisionInsights.complexityScore / 3;
     if (normalized >= 0.82) {
       return {
         apiModel: "gemini-4-carbon",
         fallbackApiModel: "gemini-3-flash-preview",
-        resolvedLabel: "Auto · Carbon (Decision 1)",
+        resolvedLabel: "Auto · Carbon (Decisions)",
         thinkingLevel: "XHIGH",
       };
     }
@@ -166,7 +166,7 @@ export function selectGeminiTextModel(
       return {
         apiModel: "gemini-4-neon",
         fallbackApiModel: "gemini-3-flash-preview",
-        resolvedLabel: "Auto · Neon (Decision 1)",
+        resolvedLabel: "Auto · Neon (Decisions)",
         thinkingLevel: "HIGH",
       };
     }
@@ -174,14 +174,14 @@ export function selectGeminiTextModel(
       return {
         apiModel: "gemini-3.5-flash-lite",
         fallbackApiModel: "gemini-3-flash-preview",
-        resolvedLabel: "Auto · Lite (Decision 1)",
+        resolvedLabel: "Auto · Lite (Decisions)",
         thinkingLevel: "LOW",
       };
     }
     return {
       apiModel: "gemini-4-hydrogen",
       fallbackApiModel: "gemini-3-flash-preview",
-      resolvedLabel: "Auto · Hydrogen (Decision 1)",
+      resolvedLabel: "Auto · Hydrogen (Decisions)",
       thinkingLevel: "MEDIUM",
     };
   }

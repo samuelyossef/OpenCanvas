@@ -4,7 +4,7 @@ import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { getOpenRouterApiKey } from "../config/apiKey.js";
 import { logEvent } from "../lib/activityLog.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
-import { fetchWithAttemptTimeout } from "./requestAttempt.js";
+import { fetchBuffered, fetchWithAttemptTimeout, isNetworkFailure } from "./requestAttempt.js";
 import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
 import { DEFAULT_ROUTING, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog.js";
@@ -619,7 +619,7 @@ export async function openRouterSpeech({ model, input, voice, responseFormat = "
  * attempted here, in order. 401 and cancellation stop the chain; if all fail, the last error is returned.
  */
 // routing defaults to the saved preferences, so a caller cannot drop ZDR or data collection by omission.
-export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing = getOpenRouterPrefs().routing, signal }) {
+export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing = getOpenRouterPrefs().routing, signal, timeoutMs }) {
   if (!model) throw new Error(t("svc.chooseDecisionsModel"));
   const modelIds = decisionCandidates(model, fallbacks);
   const provider = providerFor(routing);
@@ -635,19 +635,23 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
     const body = { model: modelId, state, questions };
     if (Object.keys(provider).length) body.provider = provider;
     try {
-      const res = await fetch(URL_DECISIONS, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
-        body: JSON.stringify(body),
-        signal,
-      });
+      const res = await fetchWithAttemptTimeout(
+        fetchBuffered,
+        URL_DECISIONS,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${getOpenRouterApiKey()}` },
+          body: JSON.stringify(body),
+        },
+        { signal, timeoutMs }
+      );
       if (!res.ok) throw await openRouterError(res);
       const json = await res.json();
       if (!json?.answers) throw new Error(t("svc.noDecisions"));
       if (tentativas.length) {
         logEvent({ category: "decisions", message: `Decisions respondeu com ${json.model || modelId} depois de ${tentativas.length} falha(s)`, details: { tentativas } });
       }
-      return { model: json.model || modelId, answers: json.answers };
+      return { model: json.model || modelId, answers: json.answers, usage: json.usage };
     } catch (err) {
       if (err?.name === "AbortError") throw err;
       const status = err?.status;
@@ -657,7 +661,8 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
         keyError.status = 401;
         throw keyError;
       }
-      if (isRetryableDecisionStatus(status)) {
+      // A dropped connection or a timeout also moves to the next model.
+      if (isNetworkFailure(err) || isRetryableDecisionStatus(status)) {
         lastError = err;
         tentativas.push({ modelo: modelId, status: status ?? null });
         const proximo = modelIds[modelIds.indexOf(modelId) + 1];

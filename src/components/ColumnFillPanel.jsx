@@ -1,13 +1,14 @@
 import { t } from "../i18n";
 import { useMemo, useRef, useState } from "react";
 
-import { getFunctionPrefs } from "../config/openrouterPrefs";
+import { getGeminiApiKey, getOpenRouterApiKey } from "../config/apiKey";
+import { isOpenRouterActive } from "../config/modelPrefs";
 import { logEvent } from "../lib/activityLog.js";
 import { addColumn, createPlan, evaluateCell, findTable } from "../services/columnFill";
-import { openRouterDecisions } from "../services/openrouter";
+import { decide } from "../services/decisions";
 
 /**
- * Panel to fill a new Canvas column (Markdown table) using the OpenRouter Decisions API.
+ * Panel to fill a new Canvas column (Markdown table) using the Decisions API of the active provider.
  * Evaluation runs row by row; the Canvas only changes when the user clicks "Apply to Canvas".
  */
 // Linhas avaliadas ao mesmo tempo: rápido sem disparar 429 em série.
@@ -40,7 +41,10 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
       return;
     }
 
-    const prefs = getFunctionPrefs("decisions") || {};
+    if (!isOpenRouterActive(getOpenRouterApiKey()) && !getGeminiApiKey()) {
+      setError(t("key.addGeminiFirst"));
+      return;
+    }
     const controller = new AbortController();
     abortRef.current = controller;
     setColumnName(plan.columnName);
@@ -51,10 +55,11 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
     logEvent({
       category: "preencher",
       message: `${t("fill.started", { n: table.rows.length })}`,
-      details: { linhas: table.rows.length, colunas: table.headers.length, modelo: prefs.model, reserva: prefs.fallbacks || [] },
+      details: { linhas: table.rows.length, colunas: table.headers.length },
     });
 
     const collected = [];
+    let cost = 0;
     try {
       // Rows run in small parallel groups; results keep the row order.
       const ordered = new Array(table.rows.length);
@@ -68,12 +73,12 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
             state,
             plan,
             signal: controller.signal,
-            decide: (args) =>
-              openRouterDecisions({
-                model: prefs.model,
-                fallbacks: prefs.fallbacks || [],
-                ...args,
-              }),
+            decide: async (args) => {
+              const result = await decide({ task: "column", ...args });
+              if (!result) throw new Error(t("svc.noDecisions"));
+              cost += result.usage?.cost || 0;
+              return result;
+            },
           });
           setProgress((p) => ({ done: p.done + 1, total: table.rows.length }));
         }
@@ -87,7 +92,7 @@ export default function ColumnFillPanel({ content, onApply, onClose }) {
       logEvent({
         category: "preencher",
         message: `${t("fill.done", { n: collected.length })}`,
-        details: { linhas: collected.length, confirmadas, duracaoMs: Date.now() - preencherInicio },
+        details: { linhas: collected.length, confirmadas, modelo: collected[0]?.model, custo: cost, duracaoMs: Date.now() - preencherInicio },
       });
     } catch (err) {
       setStatus("idle");

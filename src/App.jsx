@@ -1239,10 +1239,7 @@ export function App() {
             // The plan is shown in the chat as a card; the run continues only when the person resumes it.
             approve: async () => Boolean(options.resumePlan),
             documentIndex,
-            checkCoverage: makeCoverageCheck({
-              hasOpenRouterKey: Boolean(getOpenRouterApiKey()),
-              signal: controller.signal,
-            }),
+            checkCoverage: makeCoverageCheck({ signal: controller.signal }),
             resume: options.resumePlan || null,
             onStatus: (label) => setAgentLiveStatus(label),
             onSteps: (steps) => setLiveResearchSteps(steps),
@@ -1372,8 +1369,8 @@ export function App() {
               ? [
                   {
                     type: "decision",
-                    title: `Decisions API (0 tokens saída): intenção "${decisionInsights.intent}" · complexidade ${decisionInsights.complexityScore}/3`,
-                    detail: `web=${decisionInsights.needsLiveWeb ? "sim" : "não"} · canvas=${decisionInsights.openInCanvas ? "sim" : "não"} · tabela=${decisionInsights.wantsStructuredTable ? "sim" : "não"}`,
+                    title: `Decisions API: intenção "${decisionInsights.intent ?? "—"}" · complexidade ${decisionInsights.complexityScore ?? "—"}/3`,
+                    detail: `web=${decisionInsights.needsLiveWeb ? "sim" : "não"} · canvas=${decisionInsights.openInCanvas ? "sim" : "não"}`,
                   },
                 ]
               : []),

@@ -127,7 +127,7 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
     decide: async ({ question }) => {
       try {
         const insights = await callDecisions({ prompt: question, signal });
-        if (insights) return modeFromComplexity(insights.complexityScore);
+        if (insights?.complexityScore != null) return modeFromComplexity(insights.complexityScore);
       } catch (err) {
         if (err?.name === "AbortError") throw err;
       }

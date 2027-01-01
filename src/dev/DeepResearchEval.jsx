@@ -48,7 +48,7 @@ export function DeepResearchEval() {
         callDecisions: ({ prompt, signal }) => callGeminiDecisionsAPI({ prompt, files: [], signal }),
         approve: ({ plan }) =>
           window.confirm(`Plano com ${plan.subquestions.length} subperguntas (modo amplo). Aprovar esta execução?`),
-        checkCoverage: makeCoverageCheck({ hasOpenRouterKey: true, signal: controller.signal }),
+        checkCoverage: makeCoverageCheck({ signal: controller.signal }),
         signal: controller.signal,
       });
       cancelled = Boolean(result?.cancelled);

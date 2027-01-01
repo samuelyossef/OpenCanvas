@@ -1,11 +1,9 @@
 // Coverage check for Deep Research: does the gathered evidence answer each subquestion?
-// Uses a Decisions model on OpenRouter when the user has a key. Otherwise, or when the call fails,
-// it falls back to a plain rule: a subquestion with no finding is missing.
-import { openRouterDecisions } from "./openrouter.js";
-import { toDecisionsQuestions } from "./openrouterDecisions.js";
+// Asks Decisions on the active provider. A subquestion with no answer follows a plain rule:
+// it is missing when it has no finding.
+import { readNoul } from "../lib/decisionAnswers.js";
+import { decide } from "./decisions.js";
 
-export const COVERAGE_MODEL = "typesafe/jev-1.16";
-export const COVERAGE_FALLBACKS = ["google/gemini-decision-2"];
 /** A subquestion counts as answered when the model gives at least this probability. */
 export const COVERAGE_THRESHOLD = 0.5;
 const MAX_STATE_CHARS = 12000;
@@ -45,26 +43,24 @@ export function coverageState(subquestions) {
 
 /**
  * Builds the coverage function for runResearchForChat.
- * options: { hasOpenRouterKey, call (defaults to openRouterDecisions), signal }
- * Errors other than cancellation and a rejected key fall back to the rule.
+ * options: { call (defaults to decide), signal }
+ * Cancellation and a rejected key are passed on.
  */
-export function makeCoverageCheck({ hasOpenRouterKey, call = openRouterDecisions, signal } = {}) {
+export function makeCoverageCheck({ call = decide, signal } = {}) {
   return async ({ subquestions }) => {
-    if (!hasOpenRouterKey || subquestions.length === 0) return missingByRule(subquestions);
-    try {
-      const { answers } = await call({
-        model: COVERAGE_MODEL,
-        fallbacks: COVERAGE_FALLBACKS,
-        state: coverageState(subquestions),
-        questions: toDecisionsQuestions(coverageQuestions(subquestions)),
-        signal,
-      });
-      return subquestions
-        .filter((q) => Number(answers?.[q.id]?.noul ?? 0) < COVERAGE_THRESHOLD)
-        .map((q) => q.id);
-    } catch (err) {
-      if (err?.name === "AbortError" || err?.status === 401) throw err;
-      return missingByRule(subquestions);
-    }
+    if (subquestions.length === 0) return [];
+    const result = await call({
+      task: "coverage",
+      state: coverageState(subquestions),
+      questions: coverageQuestions(subquestions),
+      signal,
+    });
+    const byRule = new Set(missingByRule(subquestions));
+    return subquestions
+      .filter((q) => {
+        const probability = readNoul(result?.answers?.[q.id]);
+        return probability === null ? byRule.has(q.id) : probability < COVERAGE_THRESHOLD;
+      })
+      .map((q) => q.id);
   };
 }

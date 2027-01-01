@@ -1,4 +1,5 @@
 import { t } from "../i18n/index.js";
+import { readChoice } from "../lib/decisionAnswers.js";
 // Fills a column row by row with the OpenRouter Decisions API.
 // The pure functions (plan, reading and writing the Markdown table, verdict) import nothing network-related,
 // so they run under `node --test`. The decision call is injected by the caller (ColumnFillPanel).
@@ -58,7 +59,7 @@ export function verdictFor(confidence, threshold = DEFAULT_CONFIDENCE_THRESHOLD)
 
 /**
  * Evaluates a row. `decide` receives { state, questions, signal } and returns { answers, model }
- * (o retorno de openRouterDecisions). Cancelamento propaga como AbortError.
+ * (the result of decide). Cancelamento propaga como AbortError.
  */
 export async function evaluateCell({ state, plan, decide, signal }) {
   let result;
@@ -68,9 +69,9 @@ export async function evaluateCell({ state, plan, decide, signal }) {
     if (err?.name === "AbortError") throw err;
     throw new Error(t("svc.evalFailed", { msg: err?.message || t("svc.unknownError") }), { cause: err });
   }
-  const answer = result?.answers?.value;
-  const confidence = Number(answer?.confidence ?? 0);
-  const label = answer?.choice ? plan.options[answer.choice] : undefined;
+  const answer = readChoice(result?.answers?.value);
+  const confidence = answer?.confidence ?? 0;
+  const label = answer ? plan.options[answer.choice] : undefined;
   const value = label ?? t("svc.unclassified");
   return {
     value,

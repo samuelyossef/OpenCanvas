@@ -2,26 +2,6 @@
 import { MAX_FALLBACKS } from "./openrouterRouting.js";
 
 /**
- * Converts the blocks built for the Gemini Decisions API (`input`) into OpenRouter `state`.
- * A single text block becomes a string; text with attachments becomes a list of parts.
- */
-export function toDecisionsState(inputBlocks) {
-  const blocks = Array.isArray(inputBlocks) ? inputBlocks : [];
-  const parts = blocks
-    .map((block) => {
-      if (block?.type === "text") return String(block.text || "");
-      const { mime_type = "", data = "" } = block?.inline_data || {};
-      if (!mime_type || !data) return null;
-      const url = `data:${mime_type};base64,${data}`;
-      if (block.type === "image") return { type: "image_url", image_url: { url } };
-      if (block.type === "document") return { type: "file", file: { filename: "anexo.pdf", file_data: url } };
-      return null;
-    })
-    .filter((part) => part !== null && part !== "");
-  return parts.length === 1 && typeof parts[0] === "string" ? parts[0] : parts;
-}
-
-/**
  * Perguntas no formato do Gemini usam `true_description`/`false_description`; a Decisions API do
  * OpenRouter espera `true`/`false` nas mesmas perguntas do tipo noul.
  */
