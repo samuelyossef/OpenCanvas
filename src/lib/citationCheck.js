@@ -2,8 +2,9 @@
 // the result back for each citation on screen. Pure: the request is in services/citationChecking.js.
 import { claimBefore, overlap, splitCitations, withDocumentCitations } from "./citationView.js";
 
-/** Longest text of one source, or of the sources of one sentence together, that is sent to be judged. */
+/** Longest text of one source, and of the sources of one sentence together, that is sent to be judged. */
 export const EVIDENCE_MAX_CHARS = 4000;
+const GROUP_MAX_CHARS = 3 * EVIDENCE_MAX_CHARS;
 /** A shorter piece of a sentence does not identify it (see citationState). */
 const MIN_SUFFIX_KEY = 8;
 
@@ -31,7 +32,7 @@ function evidenceOf(source, claim, passages) {
 /**
  * One entry per cited sentence: { claim, key, sources: [index], passage, complete }. Sources cited by the same
  * sentence are judged together. `passage` is null when none of them has text; `complete` is false when one
- * of them has none, because that one may be what backs the sentence.
+ * of them has none, or had to be cut to fit with the others, because what was left out may back the sentence.
  */
 export function citationGroups(text, sources = [], passages = []) {
   const cited = withDocumentCitations(text, sources);
@@ -47,12 +48,14 @@ export function citationGroups(text, sources = [], passages = []) {
   return [...groups.values()].map(({ claim, key, found }) => {
     const evidence = [...found.values()].map((source) => evidenceOf(source, claim, passages));
     const read = evidence.filter(Boolean);
+    // Each source keeps its own part, so a long one never pushes the next out.
+    const share = Math.min(EVIDENCE_MAX_CHARS, Math.floor(GROUP_MAX_CHARS / (read.length || 1)));
     return {
       claim,
       key,
       sources: [...found.keys()],
-      passage: read.length ? read.join("\n").slice(0, EVIDENCE_MAX_CHARS) : null,
-      complete: read.length === evidence.length,
+      passage: read.length ? read.map((part) => part.slice(0, share)).join("\n") : null,
+      complete: read.length === evidence.length && read.every((part) => part.length <= share),
     };
   });
 }

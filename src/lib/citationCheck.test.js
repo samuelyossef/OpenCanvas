@@ -54,3 +54,14 @@ test("o estado é achado pela frase que o cartão mostra: item de lista, negrito
   assert.equal(citationState(checks, 2, "O prazo de entrega é de 30 dias"), "unchecked", "outra fonte");
   assert.equal(citationState(checks, 2, "reais"), "unchecked", "pedaço curto não identifica a frase");
 });
+
+test("fontes juntas não se cortam: a segunda entra inteira; se precisar cortar, não vira alarme", () => {
+  const long = "texto de enchimento ".repeat(300);
+  const [two] = citationGroups("O prazo de entrega é de 30 dias [1][2].", [web(1, long), web(2, "Prazo de 30 dias.")]);
+  assert.match(two.passage, /Prazo de 30 dias/);
+  assert.equal(two.complete, true);
+  const many = [1, 2, 3, 4, 5].map((i) => web(i, `${long} fim ${i}`));
+  const [five] = citationGroups("O prazo de entrega é de 30 dias [1][2][3][4][5].", many);
+  assert.equal(five.complete, false);
+  assert.ok(five.passage.length <= 12100);
+});
