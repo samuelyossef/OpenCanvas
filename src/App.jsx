@@ -50,7 +50,7 @@ import { allowsChartInChat, CHART_NOT_ALLOWED_RULE } from "./lib/chartIntent.js"
 import { isToolUseStep, needsTask } from "./lib/requestMode.js";
 import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
 import { isBrokenCanvasReply, parseCanvasReply } from "./lib/canvasTurn";
-import { CANVAS_CLARIFY_RULE } from "./lib/canvasClarify";
+import { CANVAS_CLARIFY_RULE, isVagueEdit } from "./lib/canvasClarify";
 import "./lib/fileExtraction";
 import {
   WORKBOOK_MIME_TYPE,
@@ -1749,6 +1749,20 @@ export function App() {
             canvasMessages: [
               ...(prev.canvasMessages || []),
               { id: `cmsg-a-${Date.now()}`, role: "assistant", text: chatText, timestamp: Date.now() },
+            ],
+          }));
+          soundEngine.play("receive");
+          return;
+        }
+
+        // Pedido genérico de edição ("Melhore isso."): pergunta o que mudar antes de o modelo reescrever o texto.
+        const lastCanvasReply = [...(latestChatRef.current?.canvasMessages || [])].reverse().find((m) => m.role === "assistant")?.text;
+        if (hasExistingDoc && files.length === 0 && isVagueEdit(promptText) && lastCanvasReply !== t("app.canvasClarifyVague")) {
+          updateChatById(targetChatId, (prev) => ({
+            ...prev,
+            canvasMessages: [
+              ...(prev.canvasMessages || []),
+              { id: `cmsg-a-${Date.now()}`, role: "assistant", text: t("app.canvasClarifyVague"), timestamp: Date.now() },
             ],
           }));
           soundEngine.play("receive");
