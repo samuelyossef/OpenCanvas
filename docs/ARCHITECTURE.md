@@ -21,7 +21,7 @@ The published site contains only the web app and the Composio proxy. The local s
 | Folder | Contents |
 | --- | --- |
 | `App.jsx` | Root component, the send and edit flows. It is large, so search it rather than reading it whole. New logic goes in `lib/` or `services/`. |
-| `services/` | Provider clients and orchestration: Gemini (`gemini.js`), OpenRouter (`openrouter*.js`), Decisions (`decisions.js`, the only caller in the app, and `decisionsInput.js`; `decisionsEval.js` scores the cases of `evals/` on the dev page `/?eval=decisions`), Deep Research (`deepResearch*.js`), Composio (`composio*.js`), OCR (`ocr/`), quotas and column fill. |
+| `services/` | Provider clients and orchestration: Gemini (`gemini.js`), OpenRouter (`openrouter*.js`), Decisions (`decisions.js`, the only caller in the app, and `decisionsInput.js`; `decisionsEval.js`, `citationEval.js`, `columnEval.js` and others score the cases of `evals/` on the dev page `/?eval=decisions`), Deep Research (`deepResearch*.js`), Composio (`composio*.js`), OCR (`ocr/`), quotas and column fill. |
 | `lib/` | Pure helpers with tests: file parsing (`dataParsers.js`, `fileExtraction.js`, `pdfText.js`), citations, RAG chunks and document store (`ragChunks.js`, `ragDocuments.js`, `bm25.js`), Canvas workbook, spreadsheet edits and versions, research steps, conversation memory, notifications. |
 | `config/` | Key storage (`apiKey.js`), model preferences, OpenRouter preferences, user instructions, constants. |
 | `i18n/` | Interface strings in English (`en.js`), Portuguese (`pt.js`) and Spanish (`es.js`), and the language hook. |

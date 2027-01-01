@@ -5,6 +5,7 @@ import {
   createCanvasWorkbook,
   workbookBufferToTables,
 } from "../lib/canvasSpreadsheet";
+import { t } from "../i18n";
 import ColumnFillPanel from "./ColumnFillPanel";
 import { XlsxViewerPreview } from "./extend/xlsx-viewer";
 
@@ -110,7 +111,7 @@ export default function CanvasSpreadsheetView({
             onClick={() => setColumnPanelOpen(true)}
             className="rounded-md px-3 py-1 text-sm text-neutral-700 hover:bg-neutral-100"
           >
-            Preencher coluna
+            {t("fill.title")}
           </button>
         </div>
       )}

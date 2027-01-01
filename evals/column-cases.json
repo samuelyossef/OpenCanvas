@@ -1,0 +1,317 @@
+{
+  "sets": [
+    {
+      "id": "urgencia",
+      "rule": "Urgência: Baixa/Média/Alta",
+      "type": "choice",
+      "headers": [
+        "Chamado",
+        "Descrição"
+      ],
+      "rows": [
+        {
+          "cells": [
+            "101",
+            "O sistema de vendas caiu e ninguém consegue faturar."
+          ],
+          "expected": "Alta"
+        },
+        {
+          "cells": [
+            "102",
+            "Suspeita de invasão: senhas foram alteradas sem pedido."
+          ],
+          "expected": "Alta"
+        },
+        {
+          "cells": [
+            "103",
+            "Payment gateway returns errors for every customer."
+          ],
+          "expected": "Alta"
+        },
+        {
+          "cells": [
+            "104",
+            "O servidor de arquivos apagou a folha de pagamento que vence hoje."
+          ],
+          "expected": "Alta"
+        },
+        {
+          "cells": [
+            "105",
+            "O relatório mensal sai com uma coluna desalinhada; o prazo é na semana que vem."
+          ],
+          "expected": "Média"
+        },
+        {
+          "cells": [
+            "106",
+            "Um usuário não consegue imprimir, mas usa a impressora da sala ao lado."
+          ],
+          "expected": "Média"
+        },
+        {
+          "cells": [
+            "107",
+            "La búsqueda tarda casi un minuto en responder."
+          ],
+          "expected": "Média"
+        },
+        {
+          "cells": [
+            "108",
+            "O app fecha sozinho de vez em quando em um dos celulares."
+          ],
+          "expected": "Média"
+        },
+        {
+          "cells": [
+            "109",
+            "Sugestão: trocar a cor do botão de salvar."
+          ],
+          "expected": "Baixa"
+        },
+        {
+          "cells": [
+            "110",
+            "Dúvida sobre como mudar a foto do perfil."
+          ],
+          "expected": "Baixa"
+        },
+        {
+          "cells": [
+            "111",
+            "Typo in the footer of the help page."
+          ],
+          "expected": "Baixa"
+        },
+        {
+          "cells": [
+            "112",
+            "Gostaria de um tema escuro no futuro."
+          ],
+          "expected": "Baixa"
+        },
+        {
+          "cells": [
+            "113",
+            "Nadie puede iniciar sesión desde las ocho de la mañana."
+          ],
+          "expected": "Alta"
+        },
+        {
+          "cells": [
+            "114",
+            "Pedido de um adesivo com o logotipo para a recepção."
+          ],
+          "expected": "Baixa"
+        }
+      ]
+    },
+    {
+      "id": "reembolso",
+      "rule": "Reembolso: a pessoa está pedindo o dinheiro de volta?",
+      "type": "yesno",
+      "headers": [
+        "Pedido",
+        "Mensagem"
+      ],
+      "rows": [
+        {
+          "cells": [
+            "1",
+            "Quero meu dinheiro de volta, o produto chegou quebrado."
+          ],
+          "expected": true
+        },
+        {
+          "cells": [
+            "2",
+            "Please refund the second charge, I only ordered once."
+          ],
+          "expected": true
+        },
+        {
+          "cells": [
+            "3",
+            "Cancelem e devolvam o valor no mesmo cartão."
+          ],
+          "expected": true
+        },
+        {
+          "cells": [
+            "4",
+            "No me sirvió; quiero que me devuelvan lo que pagué."
+          ],
+          "expected": true
+        },
+        {
+          "cells": [
+            "5",
+            "Fui cobrado duas vezes, estornem uma das cobranças."
+          ],
+          "expected": true
+        },
+        {
+          "cells": [
+            "6",
+            "I would rather get my money back than a replacement."
+          ],
+          "expected": true
+        },
+        {
+          "cells": [
+            "7",
+            "Chegou tudo certo, obrigado!"
+          ],
+          "expected": false
+        },
+        {
+          "cells": [
+            "8",
+            "Quando o meu pedido será entregue?"
+          ],
+          "expected": false
+        },
+        {
+          "cells": [
+            "9",
+            "Quero trocar o tamanho da camiseta, sem cancelar a compra."
+          ],
+          "expected": false
+        },
+        {
+          "cells": [
+            "10",
+            "Can you send me the invoice for this order?"
+          ],
+          "expected": false
+        },
+        {
+          "cells": [
+            "11",
+            "O produto veio com defeito; podem mandar outro?"
+          ],
+          "expected": false
+        },
+        {
+          "cells": [
+            "12",
+            "¿Cuál es la política de reembolso? Todavía no compré."
+          ],
+          "expected": false
+        },
+        {
+          "cells": [
+            "13",
+            "Já recebi o estorno, está tudo resolvido."
+          ],
+          "expected": false
+        },
+        {
+          "cells": [
+            "14",
+            "Gostei tanto que vou comprar mais um."
+          ],
+          "expected": false
+        }
+      ]
+    },
+    {
+      "id": "sentimento",
+      "rule": "Satisfação: muito insatisfeito/insatisfeito/neutro/satisfeito/muito satisfeito",
+      "type": "score",
+      "headers": [
+        "Cliente",
+        "Comentário"
+      ],
+      "rows": [
+        {
+          "cells": [
+            "A",
+            "Péssimo. Nunca mais compro aqui e vou avisar todo mundo."
+          ],
+          "expected": 1
+        },
+        {
+          "cells": [
+            "B",
+            "Worst service I have ever had, completely useless."
+          ],
+          "expected": 1
+        },
+        {
+          "cells": [
+            "C",
+            "Demorou mais do que o prometido e fiquei incomodado."
+          ],
+          "expected": 2
+        },
+        {
+          "cells": [
+            "D",
+            "The app works, but it is slower than I hoped and it annoys me."
+          ],
+          "expected": 2
+        },
+        {
+          "cells": [
+            "E",
+            "Recebi o pedido ontem."
+          ],
+          "expected": 3
+        },
+        {
+          "cells": [
+            "F",
+            "El paquete llegó. Aún no lo he abierto."
+          ],
+          "expected": 3
+        },
+        {
+          "cells": [
+            "G",
+            "Bom produto, atendeu o que eu precisava."
+          ],
+          "expected": 4
+        },
+        {
+          "cells": [
+            "H",
+            "Gostei, só podia ter uma embalagem melhor."
+          ],
+          "expected": 4
+        },
+        {
+          "cells": [
+            "I",
+            "Maravilhoso! Superou tudo que eu esperava, virei fã."
+          ],
+          "expected": 5
+        },
+        {
+          "cells": [
+            "J",
+            "Absolutely fantastic, the best purchase of the year."
+          ],
+          "expected": 5
+        },
+        {
+          "cells": [
+            "K",
+            "Fui enganado, o produto é uma fraude e ninguém responde."
+          ],
+          "expected": 1
+        },
+        {
+          "cells": [
+            "L",
+            "Excelente en todo, lo recomiendo sin dudar."
+          ],
+          "expected": 5
+        }
+      ]
+    }
+  ]
+}
