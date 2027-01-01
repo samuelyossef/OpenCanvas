@@ -19,7 +19,7 @@ The interface is in English, Portuguese and Spanish. Change the language in the 
 Type in the composer at the bottom and press send.
 
 - **Attachments:** drag or pick a file with the attach button. Supported files include PDF, Word, Excel, CSV, Markdown, plain text and images. Scanned pages are read with on-device OCR.
-- **Long documents:** the assistant searches the attached documents for the passages that answer your question, and cites them. Each citation is a numbered reference: hover or tap it to see the source passage, and use **View original** to open the PDF at that page.
+- **Long documents:** the assistant searches the attached documents for the passages that answer your question, and cites them. Each citation is a numbered reference: hover or tap it to see the source passage, and use **View original** to open the PDF at that page. With Decisions on, each reference also says whether the source confirms the sentence; a dashed amber outline means no confirmation was found in that passage.
 - **Model and provider:** the composer remembers the provider and model you last chose. Leave the choice on automatic and the app picks a model for each message through the Decisions API.
 - **Reasoning and agents:** deep reasoning and background agents turn on only when a task needs them.
 - **Web search:** the chat can search the web when the answer needs current information. Sources appear under the answer.

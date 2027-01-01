@@ -402,7 +402,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             </div>
           </div>
         ) : (
-          <CitationProvider sources={citedSources} onOpenPage={hasStoredDocument ? openCitedPage : null}>
+          <CitationProvider sources={citedSources} checks={message.citationChecks} onOpenPage={hasStoredDocument ? openCitedPage : null}>
           {richSegments ? (
             richSegments.map((seg, idx) => {
               if (seg.type === "table") {

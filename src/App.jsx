@@ -31,6 +31,7 @@ import { mergeChatIntoCanvas } from "./lib/canvasHandoff";
 import { summarizeConversation } from "./services/conversationSummary";
 import { rewriteDocumentQuestion } from "./services/documentQuery";
 import { passagesAnswerAlone, rankPassages } from "./services/passageRanking";
+import { checkCitations } from "./services/citationChecking";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import { NotificationsPage } from "./components/NotificationsPage.jsx";
@@ -1349,6 +1350,7 @@ export function App() {
           sources: webSources,
         }).catch(() => ({ text: result.text, sources: webSources }));
         result = { ...result, text: cited.text, sources: cited.sources };
+        const citedPassages = cited.passages ?? [];
 
         const docWorthy =
           Boolean(decisionInsights?.openInCanvas) ||
@@ -1400,6 +1402,16 @@ export function App() {
           messages: [...(prev.messages || []), assistantMsg],
         }));
         soundEngine.play("receive");
+        // Runs after the answer is on screen. It only marks the citations: the text never changes.
+        checkCitations({ text: assistantMsg.text, sources: assistantMsg.sources, passages: citedPassages })
+          .then((citationChecks) => {
+            if (!citationChecks) return;
+            updateChatById(targetChatId, (prev) => ({
+              ...prev,
+              messages: prev.messages.map((m) => (m.id === assistantMsg.id ? { ...m, citationChecks } : m)),
+            }));
+          })
+          .catch(() => {});
         // Só avisa quando a pessoa saiu da aba: com a aba aberta, a resposta já aparece na tela.
         if (typeof document !== "undefined" && document.visibilityState === "hidden") {
           addNotification("Resposta concluída", result.resolvedLabel || "", "success", null, "responses");

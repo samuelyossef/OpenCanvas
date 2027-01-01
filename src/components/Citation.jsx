@@ -7,13 +7,14 @@ import { PreviewCard } from "@base-ui/react/preview-card";
 import { t } from "../i18n";
 import { cn } from "../lib/utils";
 import { citedPlace, claimBefore, describeSource, shownPassage, splitCitations } from "../lib/citationView.js";
+import { citationState } from "../lib/citationCheck.js";
 
-const NO_CITATIONS = { sources: [], onOpenPage: null };
+const NO_CITATIONS = { sources: [], checks: null, onOpenPage: null };
 const CitationContext = createContext(NO_CITATIONS);
 
-/** Sources that the [n] and [file, page] marks of the text inside refer to. */
-export function CitationProvider({ sources, onOpenPage = null, children }) {
-  const value = useMemo(() => ({ sources: sources ?? [], onOpenPage }), [sources, onOpenPage]);
+/** Sources that the [n] and [file, page] marks of the text inside refer to. `checks` is null until they are judged. */
+export function CitationProvider({ sources, checks = null, onOpenPage = null, children }) {
+  const value = useMemo(() => ({ sources: sources ?? [], checks, onOpenPage }), [sources, checks, onOpenPage]);
   return <CitationContext.Provider value={value}>{children}</CitationContext.Provider>;
 }
 
@@ -126,7 +127,7 @@ function highlight(snippet, quote) {
  * An inline numbered source. Hover or focus opens a card with the site or file, the title and the
  * supporting passage highlighted. On touch, the first tap opens the card instead of leaving the page.
  */
-export function Citation({ source, claim = "", onOpenPage = null }) {
+export function Citation({ source, claim = "", check = null, onOpenPage = null }) {
   const [open, setOpen] = useState(false);
   const coarse = useCoarsePointer();
   const info = describeSource(source);
@@ -142,6 +143,8 @@ export function Citation({ source, claim = "", onOpenPage = null }) {
       : t("citation.document")
     : info.title;
   const openPage = info.isDocument && onOpenPage ? () => onOpenPage(citedPlace(source, claim)) : null;
+  const verdict = check ? t(`citation.check.${check}`) : "";
+  const label = t("citation.label", { index: source.index, title: info.isDocument ? `${site}, ${title}` : title });
   const letter = site.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0).toUpperCase() || "?";
 
   return (
@@ -152,7 +155,8 @@ export function Citation({ source, claim = "", onOpenPage = null }) {
           : { render: <button type="button" /> })}
         delay={200}
         closeDelay={100}
-        aria-label={t("citation.label", { index: source.index, title: info.isDocument ? `${site}, ${title}` : title })}
+        aria-label={verdict ? `${label}. ${verdict}` : label}
+        data-check={check ?? undefined}
         data-slot="citation"
         onClick={(event) => {
           if (coarse && !open) {
@@ -171,7 +175,9 @@ export function Citation({ source, claim = "", onOpenPage = null }) {
           "ease-(--chatcn-ease-standard) transition-[color,background-color] duration-150",
           // Extends the hit area to 24 px without changing the line box.
           "after:absolute after:-inset-1 after:content-[''] pointer-coarse:after:-inset-3",
-          "hover:bg-(color:--chatcn-fill-active) hover:text-(color:--chatcn-fg) data-[popup-open]:bg-(color:--chatcn-fill-active) data-[popup-open]:text-(color:--chatcn-fg)"
+          "hover:bg-(color:--chatcn-fill-active) hover:text-(color:--chatcn-fg) data-[popup-open]:bg-(color:--chatcn-fill-active) data-[popup-open]:text-(color:--chatcn-fg)",
+          // Only the alarm changes the reference: a dashed amber outline, so it does not rely on color alone.
+          check === "notFound" && "border border-dashed border-amber-600 text-amber-800"
         )}
       >
         {source.index}
@@ -206,6 +212,16 @@ export function Citation({ source, claim = "", onOpenPage = null }) {
             {snippet && (
               <p className="mt-1 line-clamp-6 text-[0.8125rem]/[1.25rem] text-pretty text-(color:--chatcn-fg-muted)">
                 {highlight(snippet, quote)}
+              </p>
+            )}
+            {verdict && (
+              <p
+                className={cn(
+                  "mt-2 text-[0.75rem]/[1rem] font-medium",
+                  check === "notFound" ? "text-amber-800" : "text-(color:--chatcn-fg-subtle)"
+                )}
+              >
+                {verdict}
               </p>
             )}
             <div className="-mx-1.5 mt-3 -mb-1.5 flex items-center justify-end gap-1 border-t border-(color:--chatcn-border) pt-1.5">
@@ -245,13 +261,12 @@ export function Citation({ source, claim = "", onOpenPage = null }) {
  * `text` in it, so the card finds the full sentence even when part of it is bold.
  */
 export function CitedText({ text, context = text, offset = 0 }) {
-  const { sources, onOpenPage } = useContext(CitationContext);
+  const { sources, checks, onOpenPage } = useContext(CitationContext);
   const parts = useMemo(() => splitCitations(text, sources), [text, sources]);
-  return parts.map((part, i) =>
-    part.source ? (
-      <Citation key={i} source={part.source} claim={claimBefore(context, offset + part.start)} onOpenPage={onOpenPage} />
-    ) : (
-      <React.Fragment key={i}>{part.text}</React.Fragment>
-    )
-  );
+  return parts.map((part, i) => {
+    if (!part.source) return <React.Fragment key={i}>{part.text}</React.Fragment>;
+    const claim = claimBefore(context, offset + part.start);
+    const check = checks ? citationState(checks, part.source.index, claim) : null;
+    return <Citation key={i} source={part.source} claim={claim} check={check} onOpenPage={onOpenPage} />;
+  });
 }

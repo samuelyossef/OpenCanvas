@@ -1,0 +1,355 @@
+{
+ "about": "Invented sentences and passages. supported: the passage backs the sentence. A false alarm is a supported pair marked as not found; the goal is at most 5% of them.",
+ "cases": [
+  {
+   "id": "c-01",
+   "lang": "pt",
+   "supported": true,
+   "claim": "O prazo de entrega é de 30 dias corridos",
+   "passage": "Cláusula 4: a contratada entregará os equipamentos em até 30 (trinta) dias corridos após a assinatura."
+  },
+  {
+   "id": "c-02",
+   "lang": "pt",
+   "supported": false,
+   "claim": "O prazo de entrega é de 45 dias corridos",
+   "passage": "Cláusula 4: a contratada entregará os equipamentos em até 30 (trinta) dias corridos após a assinatura."
+  },
+  {
+   "id": "c-03",
+   "lang": "pt",
+   "supported": true,
+   "claim": "Atrasos geram multa de 10% ao mês",
+   "passage": "O pagamento em atraso sofre acréscimo de dez por cento por mês, calculado pro rata."
+  },
+  {
+   "id": "c-04",
+   "lang": "pt",
+   "supported": false,
+   "claim": "Atrasos geram juros de 1% ao dia",
+   "passage": "O pagamento em atraso sofre acréscimo de dez por cento por mês, calculado pro rata."
+  },
+  {
+   "id": "c-05",
+   "lang": "pt",
+   "supported": true,
+   "claim": "A garantia cobre defeitos de fabricação por dois anos",
+   "passage": "Os produtos têm garantia de 24 meses contra defeitos de fabricação. Mau uso não está coberto."
+  },
+  {
+   "id": "c-06",
+   "lang": "pt",
+   "supported": false,
+   "claim": "A garantia cobre quedas e contato com água",
+   "passage": "Os produtos têm garantia de 24 meses contra defeitos de fabricação. Mau uso não está coberto."
+  },
+  {
+   "id": "c-07",
+   "lang": "pt",
+   "supported": true,
+   "claim": "A receita do Sul foi de 6.750 reais",
+   "passage": "| Região | Unidades | Receita (R$) |\n| Sul | 540 | 6.750 |\n| Sudeste | 380 | 4.750 |"
+  },
+  {
+   "id": "c-08",
+   "lang": "pt",
+   "supported": false,
+   "claim": "A receita do Sudeste superou a do Sul",
+   "passage": "| Região | Unidades | Receita (R$) |\n| Sul | 540 | 6.750 |\n| Sudeste | 380 | 4.750 |"
+  },
+  {
+   "id": "c-09",
+   "lang": "pt",
+   "supported": true,
+   "claim": "A reunião mensal passou para a primeira segunda-feira",
+   "passage": "Ata de março: a diretoria decidiu que a reunião mensal será realizada na primeira segunda-feira de cada mês."
+  },
+  {
+   "id": "c-10",
+   "lang": "pt",
+   "supported": false,
+   "claim": "A diretoria decidiu cancelar a reunião mensal",
+   "passage": "Ata de março: a diretoria decidiu que a reunião mensal será realizada na primeira segunda-feira de cada mês."
+  },
+  {
+   "id": "c-11",
+   "lang": "pt",
+   "supported": true,
+   "claim": "O reembolso de viagem exige nota fiscal",
+   "passage": "Despesas de viagem só são reembolsadas mediante apresentação de nota fiscal em até cinco dias úteis."
+  },
+  {
+   "id": "c-12",
+   "lang": "pt",
+   "supported": false,
+   "claim": "O reembolso de viagem é pago em até cinco dias úteis",
+   "passage": "Despesas de viagem só são reembolsadas mediante apresentação de nota fiscal em até cinco dias úteis."
+  },
+  {
+   "id": "c-13",
+   "lang": "pt",
+   "supported": true,
+   "claim": "Quem entra no meio do ano recebe férias proporcionais",
+   "passage": "Colaboradores admitidos durante o ano têm direito a férias proporcionais aos meses trabalhados."
+  },
+  {
+   "id": "c-14",
+   "lang": "pt",
+   "supported": false,
+   "claim": "O trabalho remoto é permitido três dias por semana",
+   "passage": "Colaboradores admitidos durante o ano têm direito a férias proporcionais aos meses trabalhados."
+  },
+  {
+   "id": "c-15",
+   "lang": "pt",
+   "supported": true,
+   "claim": "O foro escolhido é o da comarca de São Paulo",
+   "passage": "Fica eleito o foro da Comarca de São Paulo para dirimir quaisquer dúvidas oriundas deste contrato."
+  },
+  {
+   "id": "c-16",
+   "lang": "pt",
+   "supported": false,
+   "claim": "As disputas serão resolvidas por arbitragem",
+   "passage": "Fica eleito o foro da Comarca de São Paulo para dirimir quaisquer dúvidas oriundas deste contrato."
+  },
+  {
+   "id": "c-17",
+   "lang": "pt",
+   "supported": true,
+   "claim": "O número de clientes ativos cresceu 18% no trimestre",
+   "passage": "No terceiro trimestre a base de clientes ativos passou de 2.000 para 2.360, alta de 18%."
+  },
+  {
+   "id": "c-18",
+   "lang": "pt",
+   "supported": false,
+   "claim": "O faturamento cresceu 18% no trimestre",
+   "passage": "No terceiro trimestre a base de clientes ativos passou de 2.000 para 2.360, alta de 18%."
+  },
+  {
+   "id": "c-19",
+   "lang": "en",
+   "supported": true,
+   "claim": "The app has no built-in API key",
+   "passage": "Open source demo. The app has no built-in key. Each person uses their own Gemini API key."
+  },
+  {
+   "id": "c-20",
+   "lang": "en",
+   "supported": false,
+   "claim": "The app ships with a free shared API key",
+   "passage": "Open source demo. The app has no built-in key. Each person uses their own Gemini API key."
+  },
+  {
+   "id": "c-21",
+   "lang": "en",
+   "supported": true,
+   "claim": "Published tags are never moved or deleted",
+   "passage": "Never move or delete a published tag. If a release is wrong, release the next version."
+  },
+  {
+   "id": "c-22",
+   "lang": "en",
+   "supported": false,
+   "claim": "A wrong release is fixed by moving its tag",
+   "passage": "Never move or delete a published tag. If a release is wrong, release the next version."
+  },
+  {
+   "id": "c-23",
+   "lang": "en",
+   "supported": true,
+   "claim": "The notification history keeps the last 200 items",
+   "passage": "The full history is on the notifications page, which keeps the last 200 items in your browser."
+  },
+  {
+   "id": "c-24",
+   "lang": "en",
+   "supported": false,
+   "claim": "The notification history is synced to a server",
+   "passage": "The full history is on the notifications page, which keeps the last 200 items in your browser."
+  },
+  {
+   "id": "c-25",
+   "lang": "en",
+   "supported": true,
+   "claim": "Each function can have up to three fallback models",
+   "passage": "Each function chooses its own model and can have up to 3 fallbacks, used in order when the primary fails."
+  },
+  {
+   "id": "c-26",
+   "lang": "en",
+   "supported": false,
+   "claim": "Fallback models are tried when the key is invalid",
+   "passage": "Fallbacks are used when the primary fails with a rate limit or a server error. Authentication errors (401) stop the call and do not try fallbacks."
+  },
+  {
+   "id": "c-27",
+   "lang": "en",
+   "supported": true,
+   "claim": "Web search is billed apart from the model",
+   "passage": "Chat uses the Exa engine, at most 3 searches per request. This is billed separately from the model."
+  },
+  {
+   "id": "c-28",
+   "lang": "en",
+   "supported": false,
+   "claim": "Web search is limited to ten searches per request",
+   "passage": "Chat uses the Exa engine, at most 3 searches per request. This is billed separately from the model."
+  },
+  {
+   "id": "c-29",
+   "lang": "en",
+   "supported": true,
+   "claim": "Unfinished agent tasks wait for the user after a restart",
+   "passage": "The server keeps keys in memory only. After a restart, an unfinished task waits for you to click Continue."
+  },
+  {
+   "id": "c-30",
+   "lang": "en",
+   "supported": false,
+   "claim": "The local server saves the keys to disk",
+   "passage": "The server keeps keys in memory only. After a restart, an unfinished task waits for you to click Continue."
+  },
+  {
+   "id": "c-31",
+   "lang": "en",
+   "supported": true,
+   "claim": "Average response time fell to 1.8 seconds",
+   "passage": "After the migration, the mean time to answer a request dropped from 4.1 s to 1.8 s."
+  },
+  {
+   "id": "c-32",
+   "lang": "en",
+   "supported": false,
+   "claim": "The migration cut infrastructure costs in half",
+   "passage": "After the migration, the mean time to answer a request dropped from 4.1 s to 1.8 s."
+  },
+  {
+   "id": "c-33",
+   "lang": "en",
+   "supported": true,
+   "claim": "Remote staff must use the company VPN",
+   "passage": "Employees working outside the office connect to internal systems only through the corporate VPN."
+  },
+  {
+   "id": "c-34",
+   "lang": "en",
+   "supported": false,
+   "claim": "Remote staff may use any public network without restrictions",
+   "passage": "Employees working outside the office connect to internal systems only through the corporate VPN."
+  },
+  {
+   "id": "c-35",
+   "lang": "es",
+   "supported": true,
+   "claim": "El plazo para devolver un producto es de 14 días",
+   "passage": "El cliente puede devolver cualquier artículo dentro de los catorce días posteriores a la compra."
+  },
+  {
+   "id": "c-36",
+   "lang": "es",
+   "supported": false,
+   "claim": "La devolución de un producto tiene un coste de 5 euros",
+   "passage": "El cliente puede devolver cualquier artículo dentro de los catorce días posteriores a la compra."
+  },
+  {
+   "id": "c-37",
+   "lang": "es",
+   "supported": true,
+   "claim": "La oficina de Madrid abre de lunes a viernes",
+   "passage": "Horario de la sede de Madrid: de lunes a viernes, de 9:00 a 18:00. Sábados y domingos cerrado."
+  },
+  {
+   "id": "c-38",
+   "lang": "es",
+   "supported": false,
+   "claim": "La oficina de Madrid abre también los sábados",
+   "passage": "Horario de la sede de Madrid: de lunes a viernes, de 9:00 a 18:00. Sábados y domingos cerrado."
+  },
+  {
+   "id": "c-39",
+   "lang": "es",
+   "supported": true,
+   "claim": "El presupuesto anual del proyecto es de 120.000 euros",
+   "passage": "Se aprueba una dotación de ciento veinte mil euros para el proyecto durante el ejercicio anual."
+  },
+  {
+   "id": "c-40",
+   "lang": "es",
+   "supported": false,
+   "claim": "El presupuesto del proyecto ya se ha gastado por completo",
+   "passage": "Se aprueba una dotación de ciento veinte mil euros para el proyecto durante el ejercicio anual."
+  },
+  {
+   "id": "c-41",
+   "lang": "pt",
+   "supported": true,
+   "claim": "A assinatura custa 49 reais por mês",
+   "passage": "Pricing: the monthly subscription is R$ 49, billed on the first day of each cycle."
+  },
+  {
+   "id": "c-42",
+   "lang": "pt",
+   "supported": false,
+   "claim": "A assinatura anual tem desconto de 20%",
+   "passage": "Pricing: the monthly subscription is R$ 49, billed on the first day of each cycle."
+  },
+  {
+   "id": "c-43",
+   "lang": "pt",
+   "supported": true,
+   "claim": "Os dados ficam guardados no navegador",
+   "passage": "Conversations and attached PDFs are stored locally in your browser. Clearing the site data removes them."
+  },
+  {
+   "id": "c-44",
+   "lang": "pt",
+   "supported": false,
+   "claim": "Os dados são copiados para a nuvem todas as noites",
+   "passage": "Conversations and attached PDFs are stored locally in your browser. Clearing the site data removes them."
+  },
+  {
+   "id": "c-45",
+   "lang": "en",
+   "supported": true,
+   "claim": "The supplier must give 60 days notice to end the contract",
+   "passage": "A rescisão pelo fornecedor exige aviso prévio de sessenta dias, por escrito."
+  },
+  {
+   "id": "c-46",
+   "lang": "en",
+   "supported": false,
+   "claim": "Either side can end the contract without notice",
+   "passage": "A rescisão pelo fornecedor exige aviso prévio de sessenta dias, por escrito."
+  },
+  {
+   "id": "c-47",
+   "lang": "pt",
+   "supported": true,
+   "claim": "O relatório aponta queda na evasão de alunos",
+   "passage": "A evasão escolar caiu de 12% para 8% entre um ano e outro, segundo o levantamento interno."
+  },
+  {
+   "id": "c-48",
+   "lang": "pt",
+   "supported": true,
+   "claim": "A equipe de suporte responde em até quatro horas",
+   "passage": "SLA de suporte: primeira resposta em no máximo 4h em dias úteis."
+  },
+  {
+   "id": "c-49",
+   "lang": "en",
+   "supported": true,
+   "claim": "Passwords must have at least twelve characters",
+   "passage": "Password policy: minimum length of 12 characters; rotation is not required."
+  },
+  {
+   "id": "c-50",
+   "lang": "es",
+   "supported": true,
+   "claim": "Las vacaciones se piden con un mes de antelación",
+   "passage": "Las solicitudes de vacaciones deben presentarse con al menos treinta días de antelación."
+  }
+ ]
+}
