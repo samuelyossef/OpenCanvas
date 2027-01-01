@@ -26,6 +26,24 @@ test("intent skills pick the matching skill for common requests", () => {
   assert.equal(ids("o que é um fluxo de caixa livre?"), "finance_accounting");
 });
 
+test("skill creator picks requests about creating, improving or measuring skills", () => {
+  assert.equal(ids("crie uma skill para responder e-mails de cobrança"), "skill_creator");
+  assert.equal(ids("melhore esta skill de atendimento"), "skill_creator");
+  assert.equal(ids("quero avaliar o desempenho desta skill"), "skill_creator");
+  assert.equal(ids("faça um benchmark desta skill"), "skill_creator");
+});
+
+test("a skill request that names another skill's topic goes to the creator", () => {
+  assert.equal(ids("avalie a skill de planilhas"), "skill_creator");
+  assert.equal(ids("faça um benchmark da skill de revisão"), "skill_creator");
+  assert.equal(ids("crie uma skill de tradução"), "skill_creator");
+  assert.equal(ids("faça uma planilha de orçamento"), "spreadsheet_builder");
+});
+
+test("a disabled skill creator falls back to the topic skill", () => {
+  assert.equal(ids("avalie a skill de planilhas", { skill_creator: false }), "spreadsheet_builder");
+});
+
 test("ordinary messages pick no intent skill", () => {
   assert.equal(ids("qual é a capital da França?"), null);
   assert.equal(ids("responda em inglês, por favor"), null);
