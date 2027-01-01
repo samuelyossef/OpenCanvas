@@ -65,6 +65,20 @@ test("plain questions about a PDF do not pick the pdf viewer", () => {
   assert.equal(ids("qual o valor total no relatório em PDF?"), null);
 });
 
+test("HR skill picks people requests, and an offer letter goes to it before the generic letter", () => {
+  assert.equal(ids("escreva uma carta oferta para a candidata da vaga de engenheira"), "hr_people");
+  assert.equal(ids("monte um plano de onboarding para a nova contratada"), "hr_people");
+  assert.equal(ids("quais são as políticas de férias da empresa?"), "hr_people");
+  assert.equal(ids("analise as faixas salariais do nível pleno"), "hr_people");
+  assert.equal(ids("calcule o turnover do último trimestre"), "hr_people");
+});
+
+test("HR topics that name a spreadsheet or a formal text keep their own skill", () => {
+  assert.equal(ids("faça uma planilha de faixas salariais"), "spreadsheet_builder");
+  assert.equal(ids("escreva uma ata da reunião da diretoria de ontem"), "formal_document");
+  assert.equal(ids("crie uma skill de recursos humanos"), "skill_creator");
+});
+
 test("disabled skills are never picked", () => {
   assert.equal(ids("faça uma planilha", { spreadsheet_builder: false }), null);
   assert.equal(ids("faça uma planilha", { spreadsheet_builder: true }), "spreadsheet_builder");
