@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createResearchDeps, modeFromComplexity, passagesBySource, plannerPrompt, runResearchForChat, stripCitationMarkers, synthesisPrompt, toAppSources, workerPrompt } from "./deepResearchRunner.js";
+import { createResearchDeps, localModeFor, modeFromComplexity, passagesBySource, plannerPrompt, runResearchForChat, stripCitationMarkers, synthesisPrompt, toAppSources, workerPrompt } from "./deepResearchRunner.js";
 import { buildDocumentIndex } from "../lib/ragDocuments.js";
 
 test("nota de complexidade do Decisions vira modo de pesquisa", () => {
@@ -21,11 +21,23 @@ test("fontes do chat mantêm o formato que a interface já lê", () => {
   ]);
 });
 
-test("sem Decisions, a pesquisa segue no modo comparação", async () => {
+test("sem Decisions, pergunta simples fica simples e pesquisa pede comparação", async () => {
   const deps = createResearchDeps({ callText: async () => ({ text: "x" }), callDecisions: async () => null });
-  assert.equal(await deps.decide({ question: "q" }), "compare");
+  assert.equal(await deps.decide({ question: "Qual é a capital da Austrália?" }), "simple");
+  assert.equal(await deps.decide({ question: "Compare PostgreSQL e MySQL para leituras simultâneas." }), "compare");
   const failing = createResearchDeps({ callText: async () => ({ text: "x" }), callDecisions: async () => { throw new Error("rede"); } });
-  assert.equal(await failing.decide({ question: "q" }), "compare");
+  assert.equal(await failing.decide({ question: "O que significa a sigla PDF?" }), "simple");
+  assert.equal(await failing.decide({ question: "Quais são as principais tendências de IA em pequenos negócios?" }), "compare");
+});
+
+test("com Decisions, a complexidade manda", async () => {
+  const deps = createResearchDeps({ callText: async () => ({ text: "x" }), callDecisions: async () => ({ complexityScore: 3 }) });
+  assert.equal(await deps.decide({ question: "Capital da Austrália?" }), "broad");
+});
+
+test("localModeFor: pergunta longa vai para comparação", () => {
+  assert.equal(localModeFor("palavra ".repeat(30)), "compare");
+  assert.equal(localModeFor("Quanto é dois mais dois?"), "simple");
 });
 
 test("trabalhador sem fonte web vira achado sem link", async () => {

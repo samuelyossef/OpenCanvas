@@ -51,6 +51,16 @@ export function modeFromComplexity(score) {
   return "broad";
 }
 
+/** Words that ask for a comparison, a survey or a trend. Used only when Decisions cannot answer. */
+const COMPARE_OR_SURVEY = /compar|diferen|versus|\bvs\.?\b|\bmelhor|\bpior|pr[oó]s e contras|vantagen|desvantagen|panorama|tend[eê]ncia|mercado|principais|levantamento|quais s[aã]o|avan[cç]os|evid[eê]ncia|boas pr[aá]ticas|riscos/i;
+
+/** Mode without Decisions: a comparison or survey word, or a long question, goes to "compare"; the rest is "simple". */
+export function localModeFor(question = "") {
+  const text = String(question);
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return COMPARE_OR_SURVEY.test(text) || words > 25 ? "compare" : "simple";
+}
+
 export function plannerPrompt({ question, mode, documents = [] }) {
   const limit = RESEARCH_LIMITS[mode].workers;
   return [
@@ -105,14 +115,14 @@ export function synthesisPrompt({ question, findings }) {
 export function createResearchDeps({ callText, callDecisions, signal, documentIndex = null, checkCoverage = null }) {
   return {
     decide: async ({ question }) => {
-      // When Decisions is unavailable, research still runs: "compare" is the safe middle ground.
       try {
         const insights = await callDecisions({ prompt: question, signal });
-        if (!insights) return "compare";
-        return modeFromComplexity(insights.complexityScore);
-      } catch {
-        return "compare";
+        if (insights) return modeFromComplexity(insights.complexityScore);
+      } catch (err) {
+        if (err?.name === "AbortError") throw err;
       }
+      // Decisions unavailable: a local rule decides, so simple questions do not become 17 to 29 sources.
+      return localModeFor(question);
     },
 
     answerSimple: async ({ question }) => {
