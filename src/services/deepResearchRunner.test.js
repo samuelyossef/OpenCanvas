@@ -159,3 +159,18 @@ test("resposta simples sem documento segue só com a pergunta", async () => {
   await deps.answerSimple({ question: "Qual a capital da França?" });
   assert.equal(sent, "Qual a capital da França?");
 });
+
+test("pesquisa pausada devolve o plano para o cartão do chat, sem texto de resposta", async () => {
+  const callText = async () => {
+    return { text: '{"subquestions": ["sub um", "sub dois"]}' };
+  };
+  const result = await runResearchForChat({
+    question: "pesquisa ampla sobre X",
+    callText,
+    callDecisions: async () => ({ complexityScore: 3 }),
+    approve: async () => false,
+  });
+  assert.equal(result.cancelled, true);
+  assert.equal(result.plan.mode, "broad");
+  assert.ok(result.plan.subquestions.length >= 1);
+});
