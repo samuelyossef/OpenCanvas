@@ -69,6 +69,19 @@ test("two attached documents and a comparison load the comparison skill", async 
   assert.equal(result.activeSkill.id, "document_comparison");
 });
 
+test("a comparison or deep analysis that only the attachments reveal runs with reasoning", async () => {
+  const thinking = () => bodies.at(-1).generationConfig.thinkingConfig.thinkingLevel;
+  const csv = () => new File(["mes,valor\njan,10\nfev,20\n"], "vendas.csv", { type: "text/csv" });
+  await callGeminiTextAPI({ prompt: "o que mudou?", files: [new File(["30 dias"], "a.txt"), new File(["60 dias"], "b.txt")] });
+  assert.notEqual(thinking(), "MINIMAL");
+  const deep = await callGeminiTextAPI({ prompt: "procure anomalias", files: [csv()] });
+  assert.equal(deep.activeSkill.id, "deep_data_analysis");
+  assert.notEqual(thinking(), "MINIMAL");
+  const simple = await callGeminiTextAPI({ prompt: "qual mês vendeu mais?", files: [csv()] });
+  assert.equal(simple.activeSkill.id, "data_analyst");
+  assert.equal(thinking(), "MINIMAL");
+});
+
 test("in the Canvas, the skill does not replace the reply format", async () => {
   await callGeminiTextAPI({ prompt: "revise este texto", systemInstruction: "Responda em JSON." });
   assert.match(system(), /O formato de resposta pedido acima continua valendo/);

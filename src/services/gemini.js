@@ -34,7 +34,7 @@ import { AGENT_SKILLS, DEFAULT_AGENTS_MD, pickIntentSkill, resolveChatSkillId } 
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
 import { buildThinkingConfig, needsTask, thinkingLevelForRole } from "../lib/requestMode.js";
-import { chatSkillContext } from "../lib/chatSkillContext.js";
+import { chatSkillContext, isDetailedSkill } from "../lib/chatSkillContext.js";
 import { MAX_EXCERPT_CHARS } from "../lib/citationView.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
@@ -347,6 +347,7 @@ async function callGeminiTextAPIImpl({
   // OpenRouter is text-only here: Gemini's URL Context, Code Execution and Search stay off.
   const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
   const useOtherProvider = useOpenRouter;
+  const skillContext = chatSkillContext(files);
   // Thinking and agent skills run only when the message needs a task (any provider and model, Auto included).
   const taskNeeded = needsTask({
     prompt,
@@ -355,7 +356,10 @@ async function callGeminiTextAPIImpl({
     research,
     isIncrementalEdit,
     hasSystemInstruction: Boolean(systemInstruction),
-    hasIntentSkill: Boolean(pickIntentSkill(skillPrompt, enabledSkills)),
+    // With files attached, a short request ("o que mudou?") may need a detailed skill that the text alone does not show.
+    hasIntentSkill:
+      Boolean(pickIntentSkill(skillPrompt, enabledSkills)) ||
+      isDetailedSkill(resolveChatSkillId({ ...skillContext, prompt: skillPrompt, enabledSkills })),
     decisionComplexity: decisionInsights?.complexityScore ?? 0,
   });
   const basic = !taskNeeded;
@@ -394,7 +398,6 @@ async function callGeminiTextAPIImpl({
       parts: [{ text: item.text }],
     }));
 
-  const skillContext = chatSkillContext(files);
   const hasTabularOrStructuredData = skillContext.hasTabularData;
   const userParts = [];
   // Resumo do que saiu do histórico: vai junto da mensagem atual, para não quebrar a alternância de papéis.
