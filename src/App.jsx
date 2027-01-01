@@ -1153,6 +1153,7 @@ export function App() {
             agentsMd: curAgentsMd,
             history: baseHistory,
             modelChoice: options.model || getDefaultChatModel(),
+            enabledSkills: curSkills,
           }).catch(() => null);
           if (task) {
             updateChatById(targetChatId, (prev) => ({

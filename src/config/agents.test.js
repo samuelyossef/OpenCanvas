@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_SKILLS, pickIntentSkill } from "./agents.js";
+import { AGENT_SKILLS, agentSkillFiles, pickIntentSkill } from "./agents.js";
 
 const ids = (prompt, enabled) => pickIntentSkill(prompt, enabled)?.id ?? null;
 
@@ -103,4 +103,19 @@ test("HR topics that name a spreadsheet or a formal text keep their own skill", 
 test("disabled skills are never picked", () => {
   assert.equal(ids("faça uma planilha", { spreadsheet_builder: false }), null);
   assert.equal(ids("faça uma planilha", { spreadsheet_builder: true }), "spreadsheet_builder");
+});
+
+test("agentSkillFiles gives a SKILL.md for each skill that is on, from the catalog", () => {
+  const files = agentSkillFiles({ translation: false }, "2027-01-01T00:00:00.000Z");
+  assert.equal(files["/skills/translation/SKILL.md"], undefined);
+  const spreadsheet = files["/skills/spreadsheet-builder/SKILL.md"];
+  assert.equal(spreadsheet.mimeType, "text/markdown");
+  assert.equal(spreadsheet.created_at, "2027-01-01T00:00:00.000Z");
+  assert.ok(spreadsheet.content.startsWith("---\nname: spreadsheet-builder\n"));
+  assert.equal(Object.keys(files).length, AGENT_SKILLS.length - 1);
+});
+
+test("agentSkillFiles treats a missing switch as on, as the app does", () => {
+  assert.equal(Object.keys(agentSkillFiles()).length, AGENT_SKILLS.length);
+  assert.equal(Object.keys(agentSkillFiles({ unknown_skill: true })).length, AGENT_SKILLS.length);
 });

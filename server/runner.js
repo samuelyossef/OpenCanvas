@@ -6,6 +6,7 @@ import { createAppTools } from "./appTools.js";
 import { createApps } from "./apps.js";
 import { sanitizeMessage } from "../api/_lib/composioHandler.js";
 import { needsTask } from "../src/lib/requestMode.js";
+import { agentSkillFiles } from "../src/config/agents.js";
 
 /** What the person is asked to approve, with an id so an old screen cannot approve a newer request. */
 function toPending(interrupts) {
@@ -49,7 +50,11 @@ export function createRunner({ store, checkpointer, makeModel = createModel, mak
         signal: controller.signal,
         recursionLimit: 1000, // above the model call limit, which is the real stop
       };
-      let input = { messages: [...(task.config.history ?? []), { role: "user", content: task.prompt }] };
+      // The skills the person left on are files the agent can read; they stay in the checkpoint after this first call.
+      let input = {
+        messages: [...(task.config.history ?? []), { role: "user", content: task.prompt }],
+        files: agentSkillFiles(task.config.enabledSkills),
+      };
       if (decisions) input = new Command({ resume: { decisions } });
       // Continuing after a stop: pick up from the last checkpoint instead of sending the task again.
       else if ((await agent.getState(config)).values?.messages?.length) input = null;
