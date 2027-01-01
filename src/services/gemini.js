@@ -463,6 +463,7 @@ async function callGeminiTextAPIImpl({
     basic,
     research,
     hasTabularData: hasTabularOrStructuredData,
+    hasPdf: files.some((f) => getFileDescriptor(f).category === "pdf"),
     prompt,
     enabledSkills,
     decisionSkill: decisionInsights?.selectedSkill ?? null,

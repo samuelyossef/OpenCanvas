@@ -154,3 +154,11 @@ test("basic chat, Research and spreadsheets keep their priority", () => {
   assert.equal(resolveChatSkillId({ hasTabularData: true, prompt: "Some a coluna de valores" }), "data_analyst");
   assert.equal(resolveChatSkillId({ prompt: "Use a API do Gemini para gerar imagem" }), "gemini_dev_expert");
 });
+
+test("questions about the page of an attached PDF go to the PDF reader", () => {
+  const ask = (prompt, hasPdf) => resolveChatSkillId({ prompt, hasPdf });
+  assert.equal(ask("Em qual página está o contrato de manutenção?", true), "pdf_viewer");
+  assert.equal(ask("o que diz a página 3 do PDF?", true), "pdf_viewer");
+  assert.equal(ask("Em qual página está o contrato de manutenção?", false), "formal_document");
+  assert.equal(ask("resuma este PDF", true), null);
+});
