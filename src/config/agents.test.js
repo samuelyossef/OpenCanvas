@@ -51,8 +51,10 @@ test("unified search picks requests that look across several sources", () => {
   assert.equal(ids("quem sabe sobre o deploy da API?"), "unified_search");
 });
 
-test("unified search yields to the topic skills when both match", () => {
-  assert.equal(ids("busque no drive a planilha de orçamento"), "spreadsheet_builder");
+test("a clear search across sources wins over the topic it names", () => {
+  assert.equal(ids("busque no drive a planilha de orçamento"), "unified_search");
+  assert.equal(ids("procure o contrato no meu e-mail"), "unified_search");
+  assert.equal(ids("faça uma planilha de orçamento"), "spreadsheet_builder");
 });
 
 test("ordinary messages pick no intent skill", () => {
