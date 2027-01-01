@@ -26,6 +26,14 @@ test("intent skills pick the matching skill for common requests", () => {
   assert.equal(ids("o que é um fluxo de caixa livre?"), "finance_accounting");
 });
 
+test("visual design picks requests about the look of a piece", () => {
+  assert.equal(ids("crie a identidade visual de uma cafeteria"), "design_visual");
+  assert.equal(ids("monte um cartaz para o evento de sábado"), "design_visual");
+  assert.equal(ids("escolha uma paleta de cores para o site"), "design_visual");
+  assert.equal(ids("faça um banner para o post do instagram"), "design_visual");
+  assert.equal(ids("crie uma apresentação sobre energia solar"), "presentation_outline");
+});
+
 test("skill creator picks requests about creating, improving or measuring skills", () => {
   assert.equal(ids("crie uma skill para responder e-mails de cobrança"), "skill_creator");
   assert.equal(ids("melhore esta skill de atendimento"), "skill_creator");

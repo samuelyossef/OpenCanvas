@@ -457,6 +457,7 @@ export default {
   "agents.desc.spreadsheet": "Builds new spreadsheets (budgets, trackers, schedules) with typed columns and clear formulas.",
   "agents.desc.document": "Drafts formal documents (minutes, letters, proposals, technical reports) with standard structure.",
   "agents.desc.presentation": "Writes slide-by-slide presentation outlines: one idea per slide and speaker notes.",
+  "agents.desc.design": "Creates the visual direction of a piece (identity, poster, banner, post, flyer): concept, palette, typography, layout and accessibility checks. The app delivers the specification or simple code, not the final design file.",
   "agents.desc.proofread": "Fixes spelling, grammar and clarity while keeping the author’s voice and meaning.",
   "agents.desc.translation": "Translates faithfully, keeping formatting, names, code and links.",
   "agents.desc.pdfViewer": "Finds and checks passages by page in attached PDFs, and prepares marks and form fields for you to apply in a PDF reader. The app does not annotate, sign or fill PDFs itself.",
