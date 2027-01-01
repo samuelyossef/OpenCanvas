@@ -20,6 +20,10 @@ test("intent skills pick the matching skill for common requests", () => {
   assert.equal(ids("crie uma apresentação sobre energia solar"), "presentation_outline");
   assert.equal(ids("revise este texto, por favor"), "proofreading");
   assert.equal(ids("traduza este parágrafo para o inglês"), "translation");
+  assert.equal(ids("faça a conciliação bancária de janeiro"), "finance_accounting");
+  assert.equal(ids("monte os lançamentos contábeis do fechamento"), "finance_accounting");
+  assert.equal(ids("explique a variação orçamentária do trimestre"), "finance_accounting");
+  assert.equal(ids("o que é um fluxo de caixa livre?"), "finance_accounting");
 });
 
 test("skill creator picks requests about creating, improving or measuring skills", () => {
