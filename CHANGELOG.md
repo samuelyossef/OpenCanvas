@@ -4,8 +4,19 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-01
+
+### Added
+
+- **Attachments in the chat (RAG):** the first question about a long document gets the most relevant passages instead of the first 24,000 characters (#168). A follow-up question searches the whole document and spreads the passages across it when no word matches (#171), and a question that names a page uses that page (#161). Questions search up to four documents in the conversation (#164). TXT and Markdown files are indexed in the normal chat (#166).
+- **Question rewrite on empty search:** when the search finds nothing, the model writes new search words once, and they are used only if they find passages (#167). File names in the question no longer block that rewrite (#172).
+- **Deep Research uses attachments:** the planner knows the attachments, the full findings of the document are kept (#163), and the research searches the attached documents (#163, #164).
+
 ### Changed
 
+- **Plurals in local search:** the local search matches plural words in Portuguese and English (#160).
+- **Deep Research sources:** each source keeps only the sentences that cite it (#157).
+- **Reasoning on demand:** the Research planner and searches run with low reasoning in Auto mode, while the synthesis and the models chosen by the user do not change (#165). The background agent runs with reasoning off unless the task needs it (#162).
 - **Background agent without subagents:** background tasks run as one agent by default. Only the app tools (`app_search`, `app_read`, `app_write`) are offered to the model: Deep Agents' `task` delegation and file tools are hidden and refused if called. Every write still waits for approval in the task that asked for it.
 
 ## [1.0.0] - 2026-12-31
