@@ -17,6 +17,9 @@ export default function OriginalDocumentPanel({ target, onClose }) {
   const [src, setSrc] = useState("");
   const [highlight, setHighlight] = useState(null);
   const [notFound, setNotFound] = useState(false);
+  // Share of the window the panel takes on a wide screen; the divider on its left edge changes it.
+  const [widthPct, setWidthPct] = useState(52);
+  const resizeBy = (pct) => setWidthPct((w) => Math.min(75, Math.max(30, pct ?? w)));
 
   useEffect(() => {
     let cancelled = false;
@@ -77,8 +80,32 @@ export default function OriginalDocumentPanel({ target, onClose }) {
     <aside
       aria-label={t("pdf.panelTitle")}
       data-slot="original-document"
-      className="fixed inset-0 z-[45] flex flex-col bg-white lg:static lg:z-auto lg:w-[52%] lg:shrink-0 lg:border-t lg:border-l lg:border-neutral-200"
+      style={{ "--panel-width": `${widthPct}%` }}
+      className="fixed inset-0 z-[45] flex flex-col bg-white lg:relative lg:z-auto lg:w-(--panel-width) lg:shrink-0 lg:border-t lg:border-l lg:border-neutral-200"
     >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t("pdf.resizePanel")}
+        aria-valuemin={30}
+        aria-valuemax={75}
+        aria-valuenow={Math.round(widthPct)}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") resizeBy(widthPct + 2);
+          else if (event.key === "ArrowRight") resizeBy(widthPct - 2);
+          else return;
+          event.preventDefault();
+        }}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (!event.currentTarget.hasPointerCapture?.(event.pointerId)) return;
+          resizeBy(((window.innerWidth - event.clientX) / window.innerWidth) * 100);
+        }}
+        className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize touch-none select-none hover:bg-neutral-300/60 focus-visible:bg-neutral-300/60 focus-visible:outline-none lg:block"
+      />
       <div className="flex shrink-0 items-center gap-3 border-b border-neutral-100 py-2 pr-2 pl-4">
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-medium text-neutral-500">{t("pdf.panelTitle")}</p>

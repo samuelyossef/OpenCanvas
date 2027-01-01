@@ -265,3 +265,16 @@ export function sourceLetter(source) {
   const site = info.isDocument ? info.fileName : info.domain;
   return String(site ?? "").replace(/^[^\p{L}\p{N}]+/u, "").charAt(0).toUpperCase() || "?";
 }
+
+/** A source's passage for the list of sources: one readable text, without table marks or broken lines. */
+export function readableExcerpt(excerpt, claim = "") {
+  // Table cells become " · " between their words; empty cells and bullet dashes go.
+  const cleaned = String(excerpt ?? "")
+    .replace(/\|/g, " · ")
+    .replace(/(?:[ \t]*·[ \t]*(?:-[ \t]*)?)+(?=[\n·]|$)/g, "")
+    .replace(/(?:[ \t]*·[ \t]*)+/g, " · ")
+    .replace(/^[ \t]*-[ \t]+/gm, "");
+  // One sentence: the one that backs the claim. Its neighbours may come from another column of the page.
+  const { quote, snippet } = passageForClaim(cleaned, claim);
+  return quote || snippet || cleaned.replace(/\s+/g, " ").trim();
+}
