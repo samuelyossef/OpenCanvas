@@ -31,6 +31,7 @@ const {
   pcmToWav,
 } = await import("./openrouter.js");
 const { callGeminiTextAPI, callGeminiStructuredCanvasAction, openRouterFailureMessage } = await import("./gemini.js");
+const { makeCoverageCheck } = await import("./deepResearchCoverage.js");
 
 const textPayload = () => ({
   contents: [{ role: "user", parts: [{ text: "Olá" }] }],
@@ -842,4 +843,28 @@ test("401 still stops and does not try the next model", async () => {
   const response = await openRouterGenerate(textPayload(), "principal", undefined, { fallbacks: ["f1"] });
   assert.equal(response.status, 401);
   assert.equal(chatCalls().length, 1);
+});
+
+test("Decisions sem roteamento explícito leva as preferências de privacidade salvas", async () => {
+  const realFetch = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (_url, init) => {
+    sent.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ answers: { q1: { noul: 0.9 } } }));
+  };
+  storage.set(PREFS_KEY, JSON.stringify({ routing: { zdr: true, dataCollection: "deny" } }));
+  storage.set(OR_KEY, "sk-or-test");
+  try {
+    await openRouterDecisions({ model: "google/gemini-decision-2", state: "x", questions: {} }); // preenchimento de coluna
+    await makeCoverageCheck({ hasOpenRouterKey: true })({ subquestions: [{ id: "q1", text: "Prazo?", findings: [] }] });
+  } finally {
+    globalThis.fetch = realFetch;
+    storage.delete(PREFS_KEY);
+    storage.delete(OR_KEY);
+  }
+  assert.equal(sent.length, 2);
+  for (const body of sent) {
+    assert.equal(body.provider?.zdr, true);
+    assert.equal(body.provider?.data_collection, "deny");
+  }
 });
