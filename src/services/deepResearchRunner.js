@@ -117,18 +117,18 @@ export function synthesisPrompt({ question, findings }) {
   ].join("\n\n");
 }
 
-/** Skipping the web needs more than a passage that helps: this probability. Not measured yet. */
+/** Probability from which the documents answer alone and the web is skipped. Not measured yet. */
 const DOCUMENTS_ALONE_CUT = 0.8;
 
 /** True when the passages answer the subquestion without the web. The decision model judges; without its answer, the word rule. */
-async function documentsAnswer(documentIndex, subquestion, rank) {
+async function documentsAnswer(documentIndex, subquestion, documentsAlone) {
   const found = documentFindings(documentIndex, subquestion);
-  if (rank && found.length) {
-    const scores = await Promise.resolve().then(() => rank({ question: subquestion, chunks: found })).catch((err) => {
+  if (documentsAlone && found.length) {
+    const score = await Promise.resolve().then(() => documentsAlone({ question: subquestion, chunks: found })).catch((err) => {
       if (err?.name === "AbortError") throw err;
       return null;
     });
-    if (scores?.some((score) => score !== null)) return scores.some((score) => score >= DOCUMENTS_ALONE_CUT);
+    if (score !== null) return score >= DOCUMENTS_ALONE_CUT;
   }
   return documentAnswers(documentIndex, subquestion);
 }
@@ -138,7 +138,7 @@ async function documentsAnswer(documentIndex, subquestion, rank) {
  * callText({ prompt, search, signal }) -> { text, sources } is the app's text call, bound to the user's model.
  * callDecisions({ prompt, signal }) -> { complexityScore } | null is the app's Decisions call.
  */
-export function createResearchDeps({ callText, callDecisions, signal, documentIndex = null, checkCoverage = null, rank = null }) {
+export function createResearchDeps({ callText, callDecisions, signal, documentIndex = null, checkCoverage = null, documentsAlone = null }) {
   return {
     decide: async ({ question }) => {
       try {
@@ -164,7 +164,7 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
 
     worker: async ({ subquestion, question }) => {
       // The attached documents answer it on their own: no web search and no model call; the passages are the findings.
-      if (await documentsAnswer(documentIndex, subquestion, rank)) {
+      if (await documentsAnswer(documentIndex, subquestion, documentsAlone)) {
         return { findings: documentFindings(documentIndex, subquestion) };
       }
       const result = await callText({ prompt: workerPrompt({ subquestion, question }), search: true, researchRole: "worker", signal });
@@ -240,7 +240,7 @@ export async function runResearchForChat({
   approve,
   documentIndex = null,
   checkCoverage = null,
-  rank = null,
+  documentsAlone = null,
   resume = null,
   onStatus = () => {},
   onSteps = () => {},
@@ -258,7 +258,7 @@ export async function runResearchForChat({
     pushStep({ type: "coverage", missing: ids.length });
     return ids;
   };
-  const deps = createResearchDeps({ callText, callDecisions, signal, documentIndex, checkCoverage: coverageWithSteps, rank });
+  const deps = createResearchDeps({ callText, callDecisions, signal, documentIndex, checkCoverage: coverageWithSteps, documentsAlone });
   let result;
   try {
     result = await runDeepResearch({

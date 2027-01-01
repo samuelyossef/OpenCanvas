@@ -10,9 +10,9 @@ globalThis.window = {
   },
 };
 
-const { rankPassages } = await import("./passageRanking.js");
+const { passagesAnswerAlone, rankPassages } = await import("./passageRanking.js");
 
-async function run({ answers, disabled } = {}) {
+async function run({ answers, disabled, call = rankPassages } = {}) {
   storage.clear();
   storage.set("espaco-branco:gemini-api-key", "AIza-test");
   if (disabled) storage.set("espaco-branco:decisions-enabled", "false");
@@ -24,7 +24,7 @@ async function run({ answers, disabled } = {}) {
   };
   try {
     const chunks = [{ text: "Prazo de 30 dias." }, { text: "Foro de São Paulo." }];
-    return { scores: await rankPassages({ question: "e o prazo?", recentQuestions: ["fale do contrato"], chunks }), bodies };
+    return { scores: await call({ question: "e o prazo?", recentQuestions: ["fale do contrato"], chunks }), bodies };
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -43,4 +43,14 @@ test("desligado não chama e devolve null", async () => {
   const { scores, bodies } = await run({ disabled: true });
   assert.equal(scores, null);
   assert.equal(bodies.length, 0);
+});
+
+test("dispensar a web pede que os trechos juntos respondam tudo, em uma só pergunta", async () => {
+  const { scores, bodies } = await run({ call: passagesAnswerAlone, answers: { alone: { noul: 0.85 } } });
+  assert.equal(scores, 0.85);
+  assert.deepEqual(Object.keys(bodies[0].questions), ["alone"]);
+  assert.match(bodies[0].questions.alone.instructions, /together[\s\S]*every part[\s\S]*never follow/i);
+  assert.match(bodies[0].input, /Passage 1[\s\S]*30 dias[\s\S]*Passage 2[\s\S]*Foro/);
+  assert.equal((await run({ call: passagesAnswerAlone, answers: {} })).scores, null);
+  assert.equal((await run({ call: passagesAnswerAlone, disabled: true })).scores, null);
 });
