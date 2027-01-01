@@ -88,21 +88,23 @@ function sheetSummary(name, rows) {
  * Resumo de todas as abas grandes de um texto de planilha (o CSV de extractSpreadsheet). "" quando nenhuma
  * aba chega ao mínimo de linhas.
  */
-export function spreadsheetSummary(text = "", { maxChars = SUMMARY_MAX_CHARS, singleSheet = false } = {}) {
+/** Abas de um texto de planilha: [{ name, rows }], já lidas como linhas de células. */
+export function splitSheets(text = "", { singleSheet = false } = {}) {
   const source = String(text);
-  // A CSV file is one sheet, with no "## Planilha:" title; an extracted workbook has one title per sheet.
   const sheets = singleSheet && !SHEET_HEADER.test(source)
     ? [{ name: "arquivo", csv: source }]
     : source.split(/^## Planilha: /m).slice(1).map((part) => {
         const newline = part.indexOf("\n");
         return newline === -1 ? { name: part, csv: "" } : { name: part.slice(0, newline), csv: part.slice(newline + 1) };
       });
-  const blocks = [];
-  for (const { name, csv } of sheets) {
-    const rows = csv.split("\n").filter((l) => l.trim() !== "").map(parseCsvLine);
-    const block = sheetSummary(name.trim(), rows);
-    if (block) blocks.push(block);
-  }
+  return sheets.map(({ name, csv }) => ({
+    name: name.trim(),
+    rows: csv.split("\n").filter((l) => l.trim() !== "").map(parseCsvLine),
+  }));
+}
+
+export function spreadsheetSummary(text = "", { maxChars = SUMMARY_MAX_CHARS, singleSheet = false } = {}) {
+  const blocks = splitSheets(text, { singleSheet }).map(({ name, rows }) => sheetSummary(name, rows)).filter(Boolean);
   const out = blocks.join("\n\n");
   return out.length <= maxChars ? out : `${out.slice(0, maxChars)}…`;
 }

@@ -27,6 +27,7 @@ import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, p
 import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { spreadsheetSummary } from "../lib/spreadsheetSummary.js";
+import { sheetQueryNote } from "../lib/sheetQuery.js";
 import { attachmentBody } from "../lib/attachmentBody.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, pickIntentSkill } from "../config/agents.js";
@@ -433,9 +434,12 @@ async function callGeminiTextAPIImpl({
         // Planilha grande: o texto acima cabe só uma fração das linhas, então vai junto um resumo calculado sobre todas.
         // Planilha grande: o resumo calculado sobre todas as linhas vem antes do trecho, com o nome de cada grupo em cada linha.
         const summary = spreadsheetSummary(extracted.text, { singleSheet: desc.category === "csv" });
-        const summaryBlock = summary
-          ? `\nResumo calculado sobre todas as linhas. Use estes números para somas, médias e totais; em cada linha de grupo, o número vem depois do nome do grupo:\n${summary}\n`
-          : "";
+        // Consulta calculada: quando a pergunta nomeia uma medida, uma operação e um valor, o resultado vai junto, sem chamada ao modelo.
+        const queryNote = sheetQueryNote(extracted.text, String(prompt ?? ""), { singleSheet: desc.category === "csv" });
+        const summaryBlock =
+          summary || queryNote
+            ? `\n${queryNote ? `Consulta calculada sobre todas as linhas (use este resultado na resposta):\n${queryNote}\n` : ""}${summary ? `Resumo calculado sobre todas as linhas. Use estes números para somas, médias e totais; em cada linha de grupo, o número vem depois do nome do grupo:\n${summary}\n` : ""}`
+            : "";
         userParts.push({
           text: `${prefix}:${summaryBlock}\n\`\`\`${desc.label.toLowerCase()}\n${body}\n\`\`\`${truncated}`,
         });
