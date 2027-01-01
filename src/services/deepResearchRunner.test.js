@@ -209,3 +209,29 @@ test("trabalhador: documento que responde dispensa a busca web e a chamada ao mo
   assert.ok(findings.length > 0);
   assert.match(findings[0].label, /contrato\.pdf/);
 });
+
+const penaltyDocument = () =>
+  buildDocumentIndex([{ source: { fileName: "contrato.pdf", page: 1 }, origin: "ocr", lines: [{ text: "Multa por atraso de 10% ao mês", score: 0.9 }] }]);
+
+async function workerWith(rank) {
+  let calls = 0;
+  const deps = createResearchDeps({
+    callText: async () => { calls += 1; return { text: "x" }; },
+    callDecisions: async () => null,
+    documentIndex: await penaltyDocument(),
+    rank,
+  });
+  await deps.worker({ subquestion: "Qual a multa por atraso?", question: "q" });
+  return calls;
+}
+
+test("documentos: o Decisions decide se os trechos bastam para dispensar a web", async () => {
+  assert.equal(await workerWith(async ({ chunks }) => chunks.map(() => 0.9)), 0);
+  assert.equal(await workerWith(async ({ chunks }) => chunks.map(() => 0.6)), 1, "ajudar não basta para dispensar a web");
+});
+
+test("documentos: sem resposta do Decisions vale a regra das palavras", async () => {
+  for (const rank of [async () => null, async ({ chunks }) => chunks.map(() => null), async () => { throw new Error("rede"); }]) {
+    assert.equal(await workerWith(rank), 0);
+  }
+});

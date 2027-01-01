@@ -38,6 +38,7 @@ The published site contains only the web app and the Composio proxy. The local s
 
 - Chat and Canvas call Gemini directly, or OpenRouter when the user has a key and chose a model for that function.
 - The Decisions API model `gemini-decision-2` picks the model and response format for a request with no output tokens. Only greetings and thanks skip it; it receives the request, the last two messages of the person and the names of attached files.
+- In attached documents above 24,000 characters, the same API reorders the 20 best BM25 passages of a follow-up question, and the 6 best go to the model. In research with documents, it also decides whether the passages answer a subquestion without the web. Those passages go to the Decisions provider. Without an answer, the word rules decide.
 - Reasoning and agents are turned on only when a task needs them.
 
 ## Keys and data

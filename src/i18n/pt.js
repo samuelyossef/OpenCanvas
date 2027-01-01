@@ -381,7 +381,7 @@ export default {
   "models.heading": "Modelos e roteadores",
   "models.subtitle": "Chaves, modelo de cada função e roteamento. Tudo salva na hora neste navegador.",
   "models.providerHint": "Escolha qual provedor o app usa. Só um fica ligado por vez: o outro fica guardado, com a sua chave.",
-  "models.decisionsHelp": "Usa a Decisions API para decidir formato, pesquisa, Canvas e cobertura da pesquisa, só no provedor ativo. Com OpenRouter e sem modelo escolhido na aba Decisions, usa um modelo padrão. Só saudações e agradecimentos não a usam. Desligada, valem as regras locais; preencher coluna continua usando, porque é um pedido seu.",
+  "models.decisionsHelp": "Usa a Decisions API para decidir formato, pesquisa, Canvas, trechos de documentos longos e cobertura da pesquisa, só no provedor ativo. Com OpenRouter e sem modelo escolhido na aba Decisions, usa um modelo padrão. Só saudações e agradecimentos não a usam. Desligada, valem as regras locais; preencher coluna continua usando, porque é um pedido seu.",
   "models.fallbacksHelp": "Um modelo principal e até três fallbacks para cada função, usados quando há chave do OpenRouter. Sem chave, tudo segue no Gemini. As abas mostram um ponto verde quando a função já tem modelo.",
   "instructions.intro": "Regras permanentes que o modelo segue em todas as conversas, no chat e no Canvas. Ex.: “Sempre me chame de Sam no início de cada resposta”.",
   "instructions.onHint": "Ligado: as instruções abaixo entram em cada chamada.",

@@ -1,11 +1,15 @@
-// Follow-up search with a rewritten question, used only when the document search finds nothing.
+// Follow-up search: BM25 picks the chunks, a decision model may reorder them in long documents, and the
+// question is rewritten when the words find nothing or no chunk looks good.
 // The model turns the conversation into search words; this file decides when that is needed and how
 // the words are checked. Pure: no model call here (services/documentQuery.js makes the call).
 import { searchBm25, tokenize } from "./bm25.js";
-import { documentFileNames, passagesAcross, requestedPage } from "./ragDocuments.js";
+import { candidateChunks, documentFileNames, isLongSet, passagesAcross, passagesFrom, requestedPage } from "./ragDocuments.js";
 
 /** Characters of the document's first text that go into the rewrite prompt, so the model knows its language. */
 export const DOCUMENT_SAMPLE_CHARS = 400;
+/** Chunks the decision model judges in a long set, and the probability from which one "looks good". */
+export const RERANK_CANDIDATES = 20;
+export const PASSAGE_CUT = 0.5;
 /** Longest search string taken from the model. */
 export const REWRITE_MAX_CHARS = 200;
 
@@ -61,25 +65,52 @@ export function cleanSearchTerms(text) {
 
 /**
  * Passages for a follow-up question. When the question finds nothing, `rewrite({ question, sample })` is asked for
- * search words once; they are used only if they find something. Otherwise the question is searched as it is, and
- * passagesAcross falls back to the page the question names or the start of the document. A rewrite that throws
- * is ignored. Returns the same [{ fileName, where, text }] as passagesAcross.
+ * search words once; they are used only if they find something. A rewrite that throws is ignored.
+ * In a long set, `rank({ question, recentQuestions, chunks })` gives each candidate chunk a probability of helping
+ * (null = not answered); the best go first, and when all are below PASSAGE_CUT the rewrite is tried. Without an
+ * answer the BM25 order stays. Returns the same [{ fileName, where, text }] as passagesAcross.
  */
-export async function passagesWithRewrite({ indexes, question = "", recentQuestions = [], rewrite = null }) {
+export async function passagesWithRewrite({ indexes, question = "", recentQuestions = [], rewrite = null, rank = null }) {
   const live = (indexes || []).filter((ix) => ix?.chunks?.length);
   // The file's own name ("manual-longo-teste-2.md") is not the subject: its words match the title, so they would
   // hide that nothing else in the question was found.
   const subject = withoutFileNames(question, live) || question;
-  let searchTerms = subject;
-  if (rewrite && needsRewrite(live, subject)) {
-    const sample = documentSample(live);
+  let rewritten = false;
+  const newWords = async () => {
+    rewritten = true;
     const words = await Promise.resolve()
-      .then(() => rewrite({ question, recentQuestions, sample }))
+      .then(() => rewrite({ question, recentQuestions, sample: documentSample(live) }))
       .then(cleanSearchTerms)
       .catch(() => "");
-    if (words && !needsRewrite(live, words)) searchTerms = words;
+    return words && !needsRewrite(live, words) ? words : "";
+  };
+  let searchTerms = subject;
+  if (rewrite && needsRewrite(live, subject)) searchTerms = (await newWords()) || subject;
+
+  // A page the person named is taken as it is, and a question without a word has nothing to judge.
+  const page = requestedPage(question);
+  if (!rank || !isLongSet(live) || tokenize(subject).length === 0 || (page && hasPage(live, page))) {
+    return passagesAcross(live, question, searchTerms);
   }
-  return passagesAcross(live, question, searchTerms);
+  const judge = async (chunks) => {
+    const scores = await Promise.resolve().then(() => rank({ question, recentQuestions, chunks })).catch(() => null);
+    return scores ? chunks.map((chunk, i) => ({ chunk, score: scores[i] ?? null })) : null;
+  };
+  const candidates = candidateChunks(live, question, searchTerms, RERANK_CANDIDATES);
+  let judged = await judge(candidates);
+  if (!judged) return passagesAcross(live, question, searchTerms);
+  if (rewrite && !rewritten && judged.every(({ score }) => score !== null && score < PASSAGE_CUT)) {
+    const words = await newWords();
+    const fresh = words ? candidateChunks(live, question, words, RERANK_CANDIDATES).filter((c) => !candidates.includes(c)) : [];
+    const more = fresh.length ? await judge(fresh) : null;
+    if (more) {
+      judged = [...more, ...judged];
+      searchTerms = words;
+    }
+  }
+  // Not answered is not "no": it sorts with the passages on the cut. The sort is stable, so ties keep the BM25 order.
+  const best = [...judged].sort((a, b) => (b.score ?? PASSAGE_CUT) - (a.score ?? PASSAGE_CUT)).map(({ chunk }) => chunk);
+  return passagesFrom(best, searchTerms);
 }
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

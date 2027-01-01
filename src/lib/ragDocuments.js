@@ -139,25 +139,44 @@ function passageOf(chunk, searchTerms) {
  * FOLLOW_UP_CHARS (the first chunk always goes in), so every document is searched.
  */
 export function passagesAcross(documentIndexes, question = "", searchTerms = question) {
-  const indexes = (documentIndexes || []).filter((ix) => ix?.chunks?.length);
+  const indexes = withChunks(documentIndexes);
   if (indexes.length === 0) return [];
-  const total = indexes.reduce((sum, ix) => sum + ix.chunks.reduce((s, c) => s + c.text.length, 0), 0);
-  if (total <= WHOLE_DOCUMENT_CHARS) {
+  if (!isLongSet(indexes)) {
     return indexes.flatMap((ix) => ix.chunks.map((chunk) => ({ fileName: chunk.fileName, where: pageLabel(chunk), text: chunk.text })));
   }
-  const lists = indexes.map((ix) => rankedChunks(ix, question, searchTerms));
-  const longest = Math.max(...lists.map((list) => list.length));
+  return passagesFrom(candidateChunks(indexes, question, searchTerms), searchTerms);
+}
+
+const withChunks = (documentIndexes) => (documentIndexes || []).filter((ix) => ix?.chunks?.length);
+
+/** True when the documents together are too long to go whole, so their chunks have to be picked. */
+export function isLongSet(documentIndexes) {
+  const total = withChunks(documentIndexes).reduce((sum, ix) => sum + ix.chunks.reduce((s, c) => s + c.text.length, 0), 0);
+  return total > WHOLE_DOCUMENT_CHARS;
+}
+
+/** Best chunks by the words, taking turns between documents, at most `limit`. */
+export function candidateChunks(documentIndexes, question = "", searchTerms = question, limit = FOLLOW_UP_CHUNKS) {
+  const lists = withChunks(documentIndexes).map((ix) => rankedChunks(ix, question, searchTerms));
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  const picked = [];
+  for (let round = 0; round < longest; round += 1) {
+    for (const list of lists) {
+      if (list[round] && picked.length < limit) picked.push(list[round]);
+    }
+  }
+  return picked;
+}
+
+/** Passages of the chunks, in the order given, within FOLLOW_UP_CHUNKS and FOLLOW_UP_CHARS (the first always goes in). */
+export function passagesFrom(chunks, searchTerms = "") {
   const picked = [];
   let chars = 0;
-  turns: for (let round = 0; round < longest; round += 1) {
-    for (const list of lists) {
-      const chunk = list[round];
-      if (!chunk) continue;
-      if (picked.length >= FOLLOW_UP_CHUNKS) break turns;
-      if (picked.length > 0 && chars + chunk.text.length > FOLLOW_UP_CHARS) break turns;
-      picked.push(chunk);
-      chars += chunk.text.length;
-    }
+  for (const chunk of chunks) {
+    if (picked.length >= FOLLOW_UP_CHUNKS) break;
+    if (picked.length > 0 && chars + chunk.text.length > FOLLOW_UP_CHARS) break;
+    picked.push(chunk);
+    chars += chunk.text.length;
   }
   return picked.map((chunk) => passageOf(chunk, searchTerms));
 }

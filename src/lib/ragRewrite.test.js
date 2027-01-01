@@ -142,3 +142,65 @@ test("passagesWithRewrite: pergunta com o nome do arquivo ainda pede a reescrita
   assert.equal(asked, true, "a reescrita devia ser pedida");
   assert.ok(picked.some((p) => p.text.includes("armário azul")), "o fim do documento devia entrar");
 });
+
+/** A set longer than what goes whole: 12 chunks that match "warranty", and one about something else. */
+async function longSet() {
+  const filler = " This clause goes on with general terms of the agreement between the parties.".repeat(30);
+  const page = (number, text) => ({ source: { fileName: "manual.pdf", page: number }, origin: "ocr", lines: [{ text: text + filler, score: 0.9 }] });
+  const pages = Array.from({ length: 12 }, (_, i) => page(i + 1, `Warranty section ${i + 1}.`));
+  pages.push(page(13, "Refunds are paid in 15 days."));
+  return [await buildDocumentIndex(pages)];
+}
+
+/** rank that scores each chunk with `scoreOf(text)` and records what it was asked. */
+function fakeRank(scoreOf) {
+  const calls = [];
+  const rank = async ({ question, chunks }) => {
+    calls.push({ question, count: chunks.length });
+    return chunks.map((chunk) => scoreOf(chunk.text));
+  };
+  return { rank, calls };
+}
+
+test("long documents: the passages the decision model rates best go first, at most six", async () => {
+  const { rank, calls } = fakeRank((text) => (text.startsWith("Warranty section 11.") ? 0.95 : text.startsWith("Warranty section 9.") ? 0.9 : 0.1));
+  const passages = await passagesWithRewrite({ indexes: await longSet(), question: "warranty", rank });
+  assert.equal(passages.length, 6);
+  assert.match(passages[0].text, /^Warranty section 11\./);
+  assert.match(passages[1].text, /^Warranty section 9\./);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].count > 6 && calls[0].count <= 20);
+});
+
+test("without an answer the BM25 order stays", async () => {
+  const indexes = await longSet();
+  const plain = await passagesWithRewrite({ indexes, question: "warranty" });
+  for (const rank of [async () => null, async () => { throw new Error("401"); }, async ({ chunks }) => chunks.map(() => null)]) {
+    assert.deepEqual(await passagesWithRewrite({ indexes, question: "warranty", rank }), plain);
+  }
+});
+
+test("a short set and a named page are not ranked", async () => {
+  const { rank, calls } = fakeRank(() => 0.9);
+  await passagesWithRewrite({ indexes: await indexOf(), question: "delivery term", rank });
+  const passages = await passagesWithRewrite({ indexes: await longSet(), question: "warranty on page 7", rank });
+  assert.match(passages[0].text, /^Warranty section 7\./);
+  assert.equal(calls.length, 0);
+});
+
+test("when no passage looks good, the question is rewritten and the new passages are judged", async () => {
+  const { rank, calls } = fakeRank((text) => (text.startsWith("Refunds") ? 0.9 : 0.1));
+  const rewrite = async () => "refunds paid days";
+  const passages = await passagesWithRewrite({ indexes: await longSet(), question: "warranty money back", rewrite, rank });
+  assert.match(passages[0].text, /^Refunds are paid/);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].count, 1, "only what was not judged yet");
+});
+
+test("a good passage or no answer at all never triggers the rewrite", async () => {
+  let rewrites = 0;
+  const rewrite = async () => { rewrites += 1; return "refunds"; };
+  await passagesWithRewrite({ indexes: await longSet(), question: "warranty", rewrite, rank: fakeRank(() => 0.6).rank });
+  await passagesWithRewrite({ indexes: await longSet(), question: "warranty", rewrite, rank: fakeRank(() => null).rank });
+  assert.equal(rewrites, 0);
+});
