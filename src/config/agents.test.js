@@ -51,6 +51,20 @@ test("ordinary messages pick no intent skill", () => {
   assert.equal(ids(undefined), null);
 });
 
+test("pdf viewer picks requests to mark, sign, fill or open a PDF", () => {
+  assert.equal(ids("anote os pontos principais deste PDF"), "pdf_viewer");
+  assert.equal(ids("preencha o formulário do PDF anexado"), "pdf_viewer");
+  assert.equal(ids("assine este PDF"), "pdf_viewer");
+  assert.equal(ids("abra o PDF na página 5"), "pdf_viewer");
+  assert.equal(ids("destaque as cláusulas de multa no PDF"), "pdf_viewer");
+});
+
+test("plain questions about a PDF do not pick the pdf viewer", () => {
+  assert.equal(ids("resuma este PDF"), null);
+  assert.equal(ids("o que diz a página 3 do PDF?"), null);
+  assert.equal(ids("qual o valor total no relatório em PDF?"), null);
+});
+
 test("disabled skills are never picked", () => {
   assert.equal(ids("faça uma planilha", { spreadsheet_builder: false }), null);
   assert.equal(ids("faça uma planilha", { spreadsheet_builder: true }), "spreadsheet_builder");
