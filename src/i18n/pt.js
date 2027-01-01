@@ -542,6 +542,8 @@ export default {
   "agents.start": "Começar",
   "agents.empty": "Nenhuma tarefa ainda.",
   "agents.working": "Trabalhando nisso…",
+  "agents.unavailableTitle": "Agente de fundo indisponível",
+  "agents.unavailableText": "O agente de fundo não iniciou, então o chat respondeu no lugar.",
   "agents.searchStep": "Buscou nos apps",
   "agents.approvalTitle": "Esperando sua aprovação",
   "agents.approve": "Aprovar",
