@@ -35,7 +35,7 @@ The Canvas is a full-screen workspace for one document or spreadsheet. Open it f
 
 - **Documents:** edit text directly, or ask the chat for changes. Export to Markdown.
 - **Chat and edits:** the Canvas chat keeps the conversation separate from the edits. Ask a question and the answer stays in the chat; ask for a change and the document is updated.
-- **Spreadsheets:** open spreadsheets such as `.xlsx` and `.csv`, edit cells and format them, and export as CSV. Ask the chat to add columns, compute totals or fill a column from a prompt.
+- **Spreadsheets:** open spreadsheets such as `.xlsx` and `.csv`, edit cells and format them, and export as CSV. Ask the chat to add columns, compute totals or fill a column from a prompt. **Fill column** classifies each row as one of your options, yes or no, or a score; it shows the estimated cost first and leaves uncertain cells for you.
 - **Versions:** each save can be kept as a version. Compare two versions side by side and restore one.
 - **Original document:** when a Canvas document came from a PDF, **View original** opens the PDF beside the text, with the cited passage marked.
 

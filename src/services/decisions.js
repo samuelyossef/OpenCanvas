@@ -5,6 +5,7 @@ import { isDecisionsEnabled, isOpenRouterActive } from "../config/modelPrefs.js"
 import { getFunctionPrefs } from "../config/openrouterPrefs.js";
 import { logEvent } from "../lib/activityLog.js";
 import { openRouterDecisions } from "./openrouter.js";
+import { fetchCatalog } from "./openrouterCatalog.js";
 import { toDecisionsQuestions } from "./openrouterDecisions.js";
 import { fetchBuffered, fetchWithAttemptTimeout } from "./requestAttempt.js";
 import { t } from "../i18n/index.js";
@@ -25,6 +26,22 @@ const TASKS = {
   citations: { timeoutMs: 8000 },
   column: { timeoutMs: 15000, manual: true },
 };
+
+// gemini-decision-2, US$ per input token on the paid tier.
+const GEMINI_PRICE_PER_TOKEN = 0.1 / 1e6;
+
+/** US$ per input token of the Decisions model in use, to estimate a run before it starts. null when unknown. */
+export async function decisionsPrice({ signal } = {}) {
+  if (!isOpenRouterActive(getOpenRouterApiKey())) return GEMINI_PRICE_PER_TOKEN;
+  const model = getFunctionPrefs("decisions").model || OPENROUTER_MODEL;
+  try {
+    const listed = (await fetchCatalog("decisions", { signal })).find((m) => m.id === model)?.pricing?.prompt;
+    // A negative price in the catalog means "variable".
+    return listed != null && Number(listed) >= 0 ? Number(listed) : null;
+  } catch {
+    return null;
+  }
+}
 
 async function askGemini({ state, questions, signal, timeoutMs }) {
   const response = await fetchWithAttemptTimeout(

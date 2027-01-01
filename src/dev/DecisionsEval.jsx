@@ -12,6 +12,7 @@ import { toDecisionsQuestions } from "../services/openrouterDecisions";
 import { needsRouting } from "../lib/utils";
 import { SearchEval } from "./SearchEval";
 import { CitationEval } from "./CitationEval";
+import { ColumnEval } from "./ColumnEval";
 
 const { cases } = casesFile;
 const LANGS = ["pt", "en", "es"];
@@ -160,6 +161,7 @@ export function DecisionsEval() {
 
       <SearchEval />
       <CitationEval />
+      <ColumnEval />
 
       <h2 style={{ fontSize: 16 }}>Casos e rótulos</h2>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>

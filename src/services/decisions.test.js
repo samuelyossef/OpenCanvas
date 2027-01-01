@@ -183,3 +183,21 @@ test("Canvas: pedido longo ou saudação não chama o Decisions", async () => {
     assert.equal(bodies.length, 0);
   }
 });
+
+test("preço por token: fixo no Gemini; no OpenRouter, o do modelo no catálogo ou desconhecido", async () => {
+  const { decisionsPrice } = await import("./decisions.js");
+  const storage = new Map([["espaco-branco:gemini-api-key", "AIza-test"]]);
+  const previous = globalThis.window;
+  globalThis.window = { localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) } };
+  const realFetch = globalThis.fetch;
+  try {
+    assert.equal(await decisionsPrice(), 0.1 / 1e6);
+    storage.set("espaco-branco:openrouter-api-key", "sk-or-test");
+    storage.set("espaco-branco:active-provider", "openrouter");
+    globalThis.fetch = async () => new Response(JSON.stringify({ data: [{ id: "typesafe/jev-1.16", pricing: { prompt: "0.000000042" } }] }));
+    assert.equal(await decisionsPrice(), 0.000000042);
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.window = previous;
+  }
+});
