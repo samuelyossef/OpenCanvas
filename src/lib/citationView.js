@@ -15,16 +15,26 @@ const DOCUMENT = String.raw`\[(?:(?:fontes?|sources?|fuentes?):\s*)?(?:["“]([^
 
 const citationRegex = () => new RegExp(`${NUMBERS}|${DOCUMENT}`, "gi");
 
-/** Citations of a text, in order: { raw, start, end, numbers } or { raw, start, end, fileName, page }. */
+const LINE_NUMBER = /(?:linhas?|lines?|l[íi]neas?)\s*(\d+)/i;
+
+/** Citations of a text, in order: { raw, start, end, numbers } or { raw, start, end, fileName, page, line? }. */
 export function findCitations(text) {
   return [...String(text ?? "").matchAll(citationRegex())].map((m) => {
     const at = { raw: m[0], start: m.index, end: m.index + m[0].length };
     if (m[1]) return { ...at, numbers: m[1].split(",").map(Number) };
-    return { ...at, fileName: (m[2] ?? m[3]).trim(), page: m[4] ? Number(m[4]) : null };
+    const name = m[2] ?? m[3];
+    const line = m[0].slice(m[0].indexOf(name) + name.length).match(LINE_NUMBER);
+    return { ...at, fileName: name.trim(), page: m[4] ? Number(m[4]) : null, ...(line ? { line: Number(line[1]) } : {}) };
   });
 }
 
 const samePage = (source, cite) => source.fileName === cite.fileName && (source.page ?? null) === cite.page;
+const sameLineNumber = (source, cite) => (source.line ?? null) === (cite.line ?? null);
+
+/** The source of a citation: the one of its line, or else one saved for the whole page. */
+const sourceFor = (sources, cite) =>
+  sources.find((s) => samePage(s, cite) && sameLineNumber(s, cite)) ??
+  sources.find((s) => samePage(s, cite) && s.line == null);
 
 /**
  * Splits a text at its citations: [{ text, start }] and [{ source, start }].
@@ -40,7 +50,7 @@ export function splitCitations(text, sources = []) {
   for (const cite of sources.length ? findCitations(raw) : []) {
     const found = cite.numbers
       ? cite.numbers.map((n) => sources.find((s) => s.index === n))
-      : [sources.find((s) => samePage(s, cite))];
+      : [sourceFor(sources, cite)];
     if (!found.every(Boolean)) continue;
     // The space before the marker goes away: the reference has its own margin.
     pushText(cite.start - (raw.slice(last, cite.start).match(/ +$/)?.[0].length ?? 0));
@@ -145,8 +155,33 @@ export function passageForClaim(excerpt, claim) {
   return { snippet, quote };
 }
 
+/** What the card of a source shows: the cited line when the answer named it, else the part that backs the claim. */
+export function shownPassage(source, claim) {
+  return source.quote ? { snippet: source.quote, quote: source.quote } : passageForClaim(source.excerpt, claim);
+}
+
 /**
- * Sources for the document citations of an answer, one per file and page, numbered after `firstIndex - 1`.
+ * The cited line of a page: { excerpt, quote }, with the lines around it in the excerpt. Null when none of
+ * the passages has that line. The quote is the document's own words, so it is found even when the answer is
+ * in another language.
+ */
+function citedLine(passages, line) {
+  for (const passage of passages) {
+    const lines = String(passage.text ?? "").split("\n");
+    const at = passage.lineNumbers ? passage.lineNumbers.indexOf(line) : line - (passage.lineStart ?? 1);
+    // A heading is no passage, and a table row belongs to its whole table: both stay with the page.
+    if (at < 0 || at >= lines.length || /^\s*[#|]/.test(lines[at])) continue;
+    let quote = plain(lines[at].trim());
+    // A short line ("Agent Skills") marks little: the next one goes with it.
+    if (quote.length < MAX_LEAD_CHARS && lines[at + 1]) quote = `${quote} ${plain(lines[at + 1].trim())}`.trim();
+    if (!quote) continue;
+    return { excerpt: lines.slice(Math.max(0, at - 1), at + 3).join("\n"), quote: quote.slice(0, MAX_QUOTE_CHARS).trimEnd() };
+  }
+  return null;
+}
+
+/**
+ * Sources for the document citations of an answer, one per file, page and line, numbered after `firstIndex - 1`.
  * `passages` are the pages that were really read: [{ fileName, page, text }]. With `passages` null (an older
  * message, or a Canvas document) every citation gets a source, without an excerpt.
  */
@@ -158,22 +193,28 @@ export function documentCitationSources(text, { passages = null, firstIndex = 1,
     if (passages && !own.length) continue;
     const claim = claimBefore(text, cite.start);
     const best = own.reduce((a, b) => (a && overlap(claim, a.text) >= overlap(claim, b.text) ? a : b), null);
-    const excerpt = best ? best.text.slice(0, MAX_EXCERPT_CHARS) : null;
-    const known = sources.find((s) => samePage(s, cite));
+    const atLine = cite.line ? citedLine(own, cite.line) : null;
+    const excerpt = (atLine?.excerpt ?? best?.text)?.slice(0, MAX_EXCERPT_CHARS) ?? null;
+    // A line that was not found in the passages is only its page.
+    const place = { ...cite, line: !passages || atLine ? (cite.line ?? null) : null };
+    const known = sources.find((s) => samePage(s, place) && sameLineNumber(s, place));
     if (known) {
       // Another part of the same page backs this claim: both stay in the source.
       if (excerpt && !known.excerpt?.includes(excerpt)) known.excerpt = `${known.excerpt}\n${excerpt}`;
       continue;
     }
     const page = cite.page === null ? "" : `, página ${cite.page}`;
+    const line = place.line ? `, linha ${place.line}` : "";
     sources.push({
       index: firstIndex + sources.length,
-      uri: `doc:${cite.fileName}#${cite.page ?? ""}`,
-      title: `"${cite.fileName}"${page}`,
+      uri: `doc:${cite.fileName}#${cite.page ?? ""}${place.line ? `:${place.line}` : ""}`,
+      title: `"${cite.fileName}"${page}${line}`,
       domain: "documento",
       fileName: cite.fileName,
       page: cite.page,
       excerpt,
+      ...(place.line ? { line: place.line } : {}),
+      ...(atLine ? { quote: atLine.quote } : {}),
       ...extra,
     });
   }
@@ -199,7 +240,7 @@ export function dropUnreadPages(text, passages) {
 export function withDocumentCitations(text, sources = []) {
   const list = sources.map((s, i) => ({ ...s, index: s.index ?? i + 1 }));
   const firstIndex = Math.max(0, ...list.map((s) => s.index)) + 1;
-  const missing = documentCitationSources(text).filter((s) => !list.some((known) => samePage(known, s)));
+  const missing = documentCitationSources(text).filter((s) => !sourceFor(list, s));
   return [...list, ...missing.map((s, i) => ({ ...s, index: firstIndex + i }))];
 }
 
@@ -215,7 +256,7 @@ export function claimForSource(text, sources, source) {
 /** A document source with what its viewer needs to open the cited place: file, page and passage. */
 export function citedPlace(source, claim) {
   const { fileName, page } = describeSource(source);
-  return { ...source, fileName, page, claim, quote: passageForClaim(source.excerpt, claim).quote };
+  return { ...source, fileName, page, claim, quote: shownPassage(source, claim).quote };
 }
 
 /**

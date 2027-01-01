@@ -7,6 +7,7 @@ export default {
   "sources.one": "1 fonte",
   "sources.count": "{n} fontes",
   "sources.domain.sep": "· {domain}",
+  "attachment.open": "Abrir {name}",
   "citation.documentGone": "Este documento não está mais guardado neste navegador. Anexe de novo para abrir a página.",
   "citation.label": "Referência {index}: {title}",
   "citation.page": "Página {page}",

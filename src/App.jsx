@@ -16,6 +16,7 @@ import { CanvasChatAnswer } from "./components/CanvasChatAnswer";
 import { getOcrPages, getOcrSources } from "./services/ocr/ocrAttachments.js";
 import { documentSourcesFor, extractDocumentForCanvas, findDocumentPassages, forgetAttachedDocument, hasPdfFiles, indexTextAttachments, loadAttachedCanvasDocument, prepareAttachedDocument, rememberAttachedFiles, rememberOcrLines } from "./services/canvasExtraction.js";
 import { recentDocumentKeys } from "./lib/ragDocuments.js";
+import { attachmentDocumentKey } from "./lib/attachmentView.js";
 import { DOCUMENT_CITATION_RULE, DOCUMENT_SUMMARY_REQUEST, combineExtractedDocuments, isCanvasDocumentFile, isIndexableTextFile } from "./lib/canvasDocumentText.js";
 import { languageForReply } from "./lib/messageLanguage.js";
 import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.js";
@@ -685,6 +686,19 @@ export function App() {
     [updateChatById, handleOpenOriginal]
   );
 
+  // A file sent in the chat opens its view: a PDF beside the chat, other documents in the Canvas.
+  const handleOpenAttachment = useCallback(
+    (message, attachment) => {
+      const documentKey = attachmentDocumentKey(latestChatRef.current.messages, message.id);
+      if (!documentKey) {
+        toastStore.add({ text: t("citation.documentGone"), tone: "error", duration: 5000 });
+        return;
+      }
+      handleOpenMessageInCanvas(message, { documentKey, fileName: attachment.name });
+    },
+    [handleOpenMessageInCanvas]
+  );
+
   const handleDismissCanvasPrompt = useCallback(
     (messageId) => {
       const currentChatId = latestChatRef.current.id;
@@ -1065,7 +1079,6 @@ export function App() {
         const textDocumentKey = textDocFiles.length ? await indexTextAttachments(textDocFiles).catch(() => null) : null;
         const sentDocumentKey = attachedDoc?.documentKey || textDocumentKey;
         const earlierDocumentKeys = recentDocumentKeys(baseHistory, { exclude: sentDocumentKey });
-        const lastDocumentKey = sentDocumentKey || earlierDocumentKeys[0] || null;
         // When the question finds nothing in those documents, the chat's model may write search words for it (one call).
         const documentPassages = earlierDocumentKeys.length
           ? await findDocumentPassages(earlierDocumentKeys, promptText, {
@@ -1084,7 +1097,7 @@ export function App() {
         const documentPrompt = attachedDoc && !promptText.trim()
           ? DOCUMENT_SUMMARY_REQUEST
           : documentPassages
-          ? `${promptText}\n\nTrechos dos documentos anexados antes (responda com base neles e cite a fonte entre colchetes):\n${documentPassages}`
+          ? `${promptText}\n\nTrechos dos documentos anexados antes (responda com base neles e cite a fonte copiando o rótulo inteiro do trecho entre colchetes, com o nome do arquivo):\n${documentPassages}`
           : promptText;
         const citationNote = attachedDoc && promptText.trim() ? DOCUMENT_CITATION_RULE : "";
 
@@ -1332,7 +1345,7 @@ export function App() {
         const cited = await documentSourcesFor({
           text: result.text,
           files,
-          documentKey: lastDocumentKey || researchDocKey,
+          documentKeys: [sentDocumentKey, ...earlierDocumentKeys, researchDocKey],
           sources: webSources,
         }).catch(() => ({ text: result.text, sources: webSources }));
         result = { ...result, text: cited.text, sources: cited.sources };
@@ -2455,6 +2468,7 @@ ${CANVAS_CLARIFY_RULE}`;
                         key={msg.id}
                         message={msg}
                         onOpenInCanvas={handleOpenMessageInCanvas}
+                        onOpenAttachment={handleOpenAttachment}
                         onDismissCanvasPrompt={handleDismissCanvasPrompt}
                         onChooseWorkbookMode={handleChooseWorkbookMode}
                         onResumeResearch={handleResumeResearch}

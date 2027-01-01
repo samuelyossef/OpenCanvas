@@ -203,13 +203,20 @@ export async function findDocumentPassages(documentKeys, question, { rewrite = n
 
 /**
  * Sources for the document citations of an answer: the pages that were read, with the passage that backs
- * each claim. `files` are the attachments of this send; `documentKey` is the stored document they became,
- * or the earlier one a follow-up question used. `sources` are the web or research sources of the answer.
+ * each claim. `files` are the attachments of this send; `documentKeys` are the stored document they became
+ * and the earlier ones a follow-up question searched. `sources` are the web or research sources of the answer.
  * Returns { text, sources }: the text comes back without citations of pages the document does not have.
  */
-export async function documentSourcesFor({ text, files = [], documentKey = null, sources: given = [] }) {
-  const chunks = (await loadDocumentIndexByKey(documentKey))?.chunks ?? [];
-  const passages = chunks.map((c) => ({ fileName: c.fileName, page: c.page ?? null, text: c.text }));
+export async function documentSourcesFor({ text, files = [], documentKeys = [], sources: given = [] }) {
+  const stored = await Promise.all(
+    [...new Set(documentKeys.filter(Boolean))].map(async (key) => ({
+      key,
+      chunks: (await loadDocumentIndexByKey(key).catch(() => null))?.chunks ?? [],
+    }))
+  );
+  const passages = stored.flatMap(({ chunks }) =>
+    chunks.map((c) => ({ fileName: c.fileName, page: c.page ?? null, text: c.text, lineStart: c.lineStart, lineNumbers: c.lineNumbers }))
+  );
   // Images are not in the stored index: their text comes from the OCR of this send.
   for (const file of files) {
     for (const { source, lines } of getOcrPages(file) || []) {
@@ -217,13 +224,23 @@ export async function documentSourcesFor({ text, files = [], documentKey = null,
       passages.push({ fileName: source.fileName, page: source.page ?? null, text: lines.map((l) => l.text).join("\n") });
     }
   }
-  // A page-only mark ("[p. 16]") names the document when it is the only one of the answer.
+  // A page-only mark ("[p. 16]") names the only document, or the only one that has that page and line.
   const names = [...new Set(passages.map((p) => p.fileName))];
-  const checked = dropUnreadPages(expandPageMarkers(text, names.length === 1 ? names[0] : null), passages);
+  const fileFor = ({ page, line }) => {
+    if (names.length === 1) return names[0];
+    const holds = passages.filter((p) => p.page === page && (!line || p.lineNumbers?.includes(line)));
+    const found = [...new Set(holds.map((p) => p.fileName))];
+    return found.length === 1 ? found[0] : null;
+  };
+  const checked = dropUnreadPages(expandPageMarkers(text, fileFor), passages);
   const firstIndex = Math.max(0, ...given.map((s, i) => s.index ?? i + 1)) + 1;
   const sources = documentCitationSources(checked, { passages, firstIndex });
   return {
     text: checked,
-    sources: locateSources([...given, ...sources], { documentKey, files: chunks.map((c) => c.fileName) }),
+    // Each source gets the stored document it comes from, the most recent first.
+    sources: stored.reduce(
+      (list, { key, chunks }) => locateSources(list, { documentKey: key, files: chunks.map((c) => c.fileName) }),
+      [...given, ...sources]
+    ),
   };
 }

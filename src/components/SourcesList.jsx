@@ -72,7 +72,7 @@ export function SourcesList({ sources = [], className = "", onOpenPage = null, c
                     </button>
                     {src.excerpt && (
                       <p className="mt-1 ml-6 rounded-lg bg-neutral-100/80 p-2 text-[12px] leading-relaxed text-neutral-700">
-                        {readableExcerpt(src.excerpt, claimFor(src))}
+                        {src.quote || readableExcerpt(src.excerpt, claimFor(src))}
                       </p>
                     )}
                   </>
@@ -82,7 +82,7 @@ export function SourcesList({ sources = [], className = "", onOpenPage = null, c
                       {body}
                     </summary>
                     <p className="mt-1 rounded-lg bg-neutral-100/80 p-2 text-[12px] leading-relaxed text-neutral-700">
-                      {readableExcerpt(src.excerpt, claimFor(src))}
+                      {src.quote || readableExcerpt(src.excerpt, claimFor(src))}
                     </p>
                   </details>
                 ) : isDocument ? (

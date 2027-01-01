@@ -6,7 +6,7 @@ import { PreviewCard } from "@base-ui/react/preview-card";
 
 import { t } from "../i18n";
 import { cn } from "../lib/utils";
-import { citedPlace, claimBefore, describeSource, passageForClaim, splitCitations } from "../lib/citationView.js";
+import { citedPlace, claimBefore, describeSource, shownPassage, splitCitations } from "../lib/citationView.js";
 
 const NO_CITATIONS = { sources: [], onOpenPage: null };
 const CitationContext = createContext(NO_CITATIONS);
@@ -131,8 +131,8 @@ export function Citation({ source, claim = "", onOpenPage = null }) {
   const coarse = useCoarsePointer();
   const info = describeSource(source);
   const { snippet, quote } = useMemo(
-    () => (open ? passageForClaim(source.excerpt, claim) : { snippet: "", quote: "" }),
-    [open, source.excerpt, claim]
+    () => (open ? shownPassage(source, claim) : { snippet: "", quote: "" }),
+    [open, source, claim]
   );
 
   const site = info.isDocument ? info.fileName : info.domain;

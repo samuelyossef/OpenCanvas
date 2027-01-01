@@ -139,3 +139,22 @@ test("sourceLetter takes the badge letter from the site or the document", () => 
   assert.equal(sourceLetter({ uri: "doc:", title: '"guia.pdf", página 2' }), "G");
   assert.equal(sourceLetter({ uri: "", title: "" }), "?");
 });
+
+test("a cited line gives its own source, quoting the document even when the answer is in another language", () => {
+  const passages = [
+    { fileName: "a.pdf", page: 11, lineStart: 1, lineNumbers: [1, 2, 3], text: "Agent Skills\nSkills are modular packages of capability that an agent loads when needed.\nStart with a single agent." },
+  ];
+  const text = 'São pacotes modulares ["a.pdf", página 11, linha 2]. Comece simples ["a.pdf", página 11, linha 3].';
+  const sources = documentCitationSources(text, { passages });
+  assert.deepEqual(sources.map((s) => [s.index, s.page, s.line]), [[1, 11, 2], [2, 11, 3]]);
+  assert.match(sources[0].quote, /^Skills are modular packages/);
+  assert.equal(sources[1].quote, "Start with a single agent.");
+  assert.deepEqual(splitCitations(text, sources).filter((p) => p.source).map((p) => p.source.line), [2, 3]);
+  assert.equal(citedPlace(sources[1], "Comece simples").quote, "Start with a single agent.");
+  assert.deepEqual(withDocumentCitations(text, sources).length, 2);
+});
+
+test("a source saved without a line still answers a citation with one", () => {
+  const saved = [{ index: 1, uri: "doc:a.pdf#11", fileName: "a.pdf", page: 11 }];
+  assert.equal(withDocumentCitations('x ["a.pdf", página 11, linha 2]', saved).length, 1);
+});
