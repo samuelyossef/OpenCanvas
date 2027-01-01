@@ -463,6 +463,7 @@ export default {
   "agents.desc.finance": "Helps with month-end close, journal entries, reconciliations, statements, variance analysis and SOX testing from data you provide.",
   "agents.desc.skillCreator": "Creates a new skill, improves an existing one and builds test cases to measure it (the app does not run them automatically).",
   "agents.desc.hr": "Helps with hiring, interviews, offer letters, onboarding, reviews, policies, pay bands and people reports, using only what you provide.",
+  "agents.desc.unifiedSearch": "Searches one question across attachments, the web and connected apps (email, chat, drive) and cites the source of each point.",
   "notif.cat.responses.label": "Completed replies",
   "notif.cat.responses.desc": "When the AI finishes generating a reply.",
   "notif.cat.activity.label": "Canvas and project activity",

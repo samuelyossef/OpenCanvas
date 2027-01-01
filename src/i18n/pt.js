@@ -463,6 +463,7 @@ export default {
   "agents.desc.finance": "Apoia fechamento, lançamentos, conciliações, demonstrativos, análise de variações e testes SOX com os dados que você fornecer.",
   "agents.desc.skillCreator": "Cria uma skill nova, melhora uma existente e monta casos de teste para medi-la (o app não roda os testes sozinho).",
   "agents.desc.hr": "Apoia contratação, entrevistas, cartas oferta, onboarding, avaliações, políticas, faixas salariais e relatórios de pessoas, só com o que você informa.",
+  "agents.desc.unifiedSearch": "Busca uma pergunta em anexos, na web e nos apps conectados (e-mail, chat, drive) e indica a fonte de cada ponto.",
   "notif.cat.responses.label": "Respostas concluídas",
   "notif.cat.responses.desc": "Quando a IA termina de gerar uma resposta.",
   "notif.cat.activity.label": "Atividade do Canvas e do projeto",

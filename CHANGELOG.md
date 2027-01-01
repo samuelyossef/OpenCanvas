@@ -11,6 +11,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 - **Finance and accounting skill:** a new skill loads when the message asks about month-end close, journal entries, reconciliations, financial statements, variance analysis or SOX testing. It works only with the data the user pastes or uploads; it does not reach an ERP or bank. It is adapted from the finance skills of Anthropic's knowledge-work-plugins (Apache License 2.0) and appears in Settings.
 - **Skill creator:** a new skill helps create a skill, improve an existing one and build test cases to measure it. The app does not run those tests or measure variance by itself; results pasted in the chat are counted.
 - **People and HR skill:** a new skill helps with hiring (interview plans, offer letters), onboarding, performance review structure, internal policies, pay bands, and people reports. It works only with what the user types or attaches; the app does not connect to HR systems. Adapted from the Human Resources plugin by Anthropic (Apache License 2.0); see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+- **Unified search skill:** a skill for questions that span several sources (attachments, web and connected apps). It cites the source of each point and says when a connected app is missing. Adapted from Anthropic's enterprise-search plugin (Apache-2.0); see THIRD_PARTY_NOTICES.md.
 
 ### Fixed
 
