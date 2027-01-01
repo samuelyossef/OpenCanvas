@@ -6,6 +6,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Added
 
+- **Decisions evaluation (development):** 90 labelled requests in Portuguese, English and Spanish (`evals/decisions-cases.json`) and the page `/?eval=decisions`, which compares the local rule with four models: accuracy by question and language, response time, cost and best threshold.
 - **One Decisions module:** routing, research mode, research coverage and column filling follow the same rules. Only the active provider receives the content, each request has a time limit, and Logs show model, time and cost. Coverage and column filling now also work with Gemini. With OpenRouter active and no Decisions model chosen, `typesafe/jev-1.16` is used and billed to the OpenRouter key. Turning Decisions off applies to every automatic use.
 - **Document comparison skill:** compares two or more documents (contracts, versions, proposals, reports, spreadsheets) and lists what changed, what differs and what is missing, with the source of each point.
 - **Deep data analysis skill:** data quality, statistics, trends, segments, anomalies and recommendations from a spreadsheet or dataset. Its answer in the chat may have short tables and a chart.

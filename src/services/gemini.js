@@ -19,7 +19,7 @@ import { getFunctionPrefs, getOpenRouterPrefs } from "../config/openrouterPrefs.
 import { withUserInstructions } from "../config/userInstructions.js";
 import { openRouterGenerate, openRouterImage, openRouterSpeech } from "./openrouter.js";
 import { decide } from "./decisions.js";
-import { readChoice, readNoul, readScore } from "../lib/decisionAnswers.js";
+import { readChoice, readNoul, readScore, ROUTING_THRESHOLDS } from "../lib/decisionAnswers.js";
 import { buildDecisionsText } from "./decisionsInput.js";
 import { fetchCatalog, supportsResponseFormat, supportsStructured, supportsVoice } from "./openrouterCatalog.js";
 import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
@@ -108,11 +108,11 @@ function normalizeDecisionAnswers({ answers, model }) {
   return {
     intent: intent?.choice,
     intentConfidence,
-    selectedSkill: skill && skill.choice !== "none" && skill.confidence >= 0.6 ? skill.choice : null,
+    selectedSkill: skill && skill.choice !== "none" && skill.confidence >= ROUTING_THRESHOLDS.skill ? skill.choice : null,
     complexityScore: complexity?.score,
     complexityConfidence,
-    needsLiveWeb: needsLiveWeb >= 0.72,
-    openInCanvas: openInCanvas >= 0.68,
+    needsLiveWeb: needsLiveWeb >= ROUTING_THRESHOLDS.web,
+    openInCanvas: openInCanvas >= ROUTING_THRESHOLDS.canvas,
     summaryBadge: `${model.split("/").pop()} (${Math.round(Math.max(intentConfidence, complexityConfidence) * 100)}%)`,
   };
 }
