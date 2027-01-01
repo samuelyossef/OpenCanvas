@@ -110,3 +110,37 @@ test("o router que falha cai no modo simples", async () => {
   assert.equal(result.mode, "simple");
   assert.equal(calls.simple, 1);
 });
+
+test("Reflexion: citação inválida gera uma revisão, e a revisão só é aceita se tiver menos inválidas", async () => {
+  let revisions = 0;
+  const { deps } = fakeDeps({
+    decide: async () => "compare",
+    synthesize: async () => "Afirmação [9] sem fonte.",
+    revise: async () => { revisions += 1; return "Afirmação [1] com fonte."; },
+  });
+  const result = await runDeepResearch({ question: "q", deps, mode: "compare" });
+  assert.equal(revisions, 1);
+  assert.deepEqual(result.invalid, []);
+  assert.match(result.text, /\[1\]/);
+});
+
+test("Reflexion: sem citação inválida não há revisão", async () => {
+  let revisions = 0;
+  const { deps } = fakeDeps({
+    decide: async () => "compare",
+    synthesize: async () => "Afirmação sem colchetes.",
+    revise: async () => { revisions += 1; return "x"; },
+  });
+  await runDeepResearch({ question: "q", deps, mode: "compare" });
+  assert.equal(revisions, 0);
+});
+
+test("Reflexion: a revisão piorada é descartada", async () => {
+  const { deps } = fakeDeps({
+    decide: async () => "compare",
+    synthesize: async () => "Afirmação [9] sem fonte.",
+    revise: async () => "Outra afirmação [8] e [7].",
+  });
+  const result = await runDeepResearch({ question: "q", deps, mode: "compare" });
+  assert.deepEqual(result.invalid, [9]);
+});

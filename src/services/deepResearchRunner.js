@@ -92,6 +92,16 @@ export function workerPrompt({ subquestion, question = "" }) {
   ].join("\n\n");
 }
 
+/** Asks once for a revision of a text whose citations point to sources that do not exist. */
+export function revisePrompt({ question, draft, invalid, validNumbers }) {
+  return [
+    `Pergunta do usuário: ${question}`,
+    `Sua resposta cita fontes que não existem: ${invalid.map((n) => `[${n}]`).join(", ")}. As fontes válidas são ${validNumbers.map((n) => `[${n}]`).join(", ")}.`,
+    `Texto anterior:\n\n${draft}`,
+    "Reescreva o texto usando somente as fontes válidas, sem inventar fatos nem números. Mantenha o que já estava certo e o idioma da pergunta. Responda só com o texto revisado.",
+  ].join("\n\n");
+}
+
 export function synthesisPrompt({ question, findings }) {
   const list = findings
     .map((f) => `[${f.n}] ${f.label}\n${f.text}`)
@@ -175,6 +185,11 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
     },
 
     checkCoverage: checkCoverage ?? (async ({ subquestions }) => missingByRule(subquestions)),
+
+    revise: async ({ question, draft, invalid, validNumbers, signal }) => {
+      const result = await callText({ prompt: revisePrompt({ question, draft, invalid, validNumbers }), search: false, researchRole: "synthesis", signal });
+      return result.text;
+    },
 
     synthesize: async ({ question, findings }) => {
       const result = await callText({ prompt: synthesisPrompt({ question, findings }), search: false, researchRole: "synthesis", signal });
