@@ -6,7 +6,7 @@ import { logEvent } from "../lib/activityLog.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
 import { fetchWithAttemptTimeout } from "./requestAttempt.js";
 import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
-import { DEFAULT_ROUTING } from "../config/openrouterPrefs.js";
+import { DEFAULT_ROUTING, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog.js";
 import { t } from "../i18n/index.js";
 
@@ -618,7 +618,8 @@ export async function openRouterSpeech({ model, input, voice, responseFormat = "
  * Decisions em POST /api/v1/decisions. A rota aceita um `model`, então os fallbacks são
  * attempted here, in order. 401 and cancellation stop the chain; if all fail, the last error is returned.
  */
-export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing, signal }) {
+// routing defaults to the saved preferences, so a caller cannot drop ZDR or data collection by omission.
+export async function openRouterDecisions({ model, fallbacks = [], state, questions, routing = getOpenRouterPrefs().routing, signal }) {
   if (!model) throw new Error(t("svc.chooseDecisionsModel"));
   const modelIds = decisionCandidates(model, fallbacks);
   const provider = providerFor(routing);
