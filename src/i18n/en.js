@@ -7,6 +7,7 @@ export default {
   "sources.one": "1 source",
   "sources.count": "{n} sources",
   "sources.domain.sep": "· {domain}",
+  "attachment.open": "Open {name}",
   "citation.documentGone": "This document is no longer stored in this browser. Attach it again to open the page.",
   "citation.label": "Reference {index}: {title}",
   "citation.page": "Page {page}",

@@ -6,6 +6,7 @@ import { Bot, ChevronDown, Copy, Download, Edit3, Eye, Loader2, PenLine, RotateC
 import { FormattedText } from "./ui";
 import { SourcesList } from "./SourcesList";
 import { CitationProvider } from "./Citation.jsx";
+import { hasDocumentView } from "../lib/attachmentView.js";
 import { claimForSource, withDocumentCitations } from "../lib/citationView.js";
 import { ToolCallsSection } from "./ToolCallsSection";
 import { AgentTaskCard } from "./AgentTaskCard";
@@ -140,6 +141,7 @@ export function ResearchPlanCard({ plan, onResume, onCancel, isGenerating }) {
 export const ChatMessageBubble = memo(function ChatMessageBubble({
   message,
   onOpenInCanvas,
+  onOpenAttachment,
   onDismissCanvasPrompt,
   onChooseWorkbookMode,
   onResumeResearch,
@@ -242,17 +244,24 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             <div className="max-w-[85%] rounded-3xl bg-neutral-100 px-4 py-3 text-[15px] leading-relaxed text-neutral-900 sm:max-w-[72%]">
               {message.attachments?.length > 0 && (
                 <div className="mb-2 flex flex-wrap gap-1.5">
-                  {message.attachments.map((att, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-700"
-                    >
-                      <span className="rounded bg-neutral-100 px-1 py-0.2 text-[9px] font-bold text-neutral-600">
-                        {att.label || "ARQ"}
-                      </span>
-                      <span className="max-w-[160px] truncate">{att.name}</span>
-                    </span>
-                  ))}
+                  {message.attachments.map((att, idx) => {
+                    const opens = Boolean(onOpenAttachment) && hasDocumentView(att);
+                    const Chip = opens ? "button" : "span";
+                    return (
+                      <Chip
+                        key={idx}
+                        {...(opens
+                          ? { type: "button", title: t("attachment.open", { name: att.name }), onClick: () => onOpenAttachment(message, att) }
+                          : {})}
+                        className={`inline-flex items-center gap-1.5 rounded-full border border-neutral-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 ${opens ? "cursor-pointer transition-colors hover:border-neutral-400" : ""}`}
+                      >
+                        <span className="rounded bg-neutral-100 px-1 py-0.2 text-[9px] font-bold text-neutral-600">
+                          {att.label || "ARQ"}
+                        </span>
+                        <span className="max-w-[160px] truncate">{att.name}</span>
+                      </Chip>
+                    );
+                  })}
                 </div>
               )}
               <p className="whitespace-pre-line">{message.text}</p>

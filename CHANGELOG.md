@@ -12,6 +12,8 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Fixed
 
+- **Page and line citations:** marks such as "[p. 11, linha 8]" become clickable references that mark the cited line in the original, also when the answer is in another language than the document.
+- **Sent files:** clicking a PDF or document sent in the chat opens its view.
 - **Skill choice:** only what the person writes picks the skill. Rules, document passages and sheet cells that the app adds to the message no longer load an unrelated skill, and the "no chart" rule no longer turns on reasoning and a larger model for simple messages in Auto.
 - **Excel and ODS files:** they now load the data skill and the Python sandbox (Gemini), like CSV and JSON.
 - **Data with a topic:** a finance, HR or translation request with a spreadsheet attached loads the skill of that topic instead of the generic data analyst.
