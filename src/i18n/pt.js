@@ -459,6 +459,7 @@ export default {
   "agents.desc.presentation": "Cria o roteiro de apresentações slide a slide: uma ideia por slide e notas para o apresentador.",
   "agents.desc.proofread": "Corrige ortografia, gramática e clareza mantendo a voz e o sentido do autor.",
   "agents.desc.translation": "Traduz com fidelidade, preservando formatação, nomes, código e links.",
+  "agents.desc.pdfViewer": "Localiza e confere trechos de PDFs por página e prepara marcações e campos de formulário para você aplicar num leitor de PDF. O app não anota, não assina nem preenche o arquivo.",
   "agents.desc.skillCreator": "Cria uma skill nova, melhora uma existente e monta casos de teste para medi-la (o app não roda os testes sozinho).",
   "notif.cat.responses.label": "Respostas concluídas",
   "notif.cat.responses.desc": "Quando a IA termina de gerar uma resposta.",

@@ -7,6 +7,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 ### Added
 
 - **Skills for common tasks:** five new skills load on demand when the message asks for them: spreadsheets (planilhas), formal documents (atas, cartas, propostas), presentation outlines, text proofreading, and faithful translation. They appear in Settings and can be turned off one by one.
+- **PDF reader skill:** a new skill finds and checks passages by page in attached PDFs, and prepares marks and form fields for the user to apply in a PDF reader. The app does not annotate, sign or fill PDFs itself, and it says so when asked. Adapted from the `pdf-viewer` plugin by Anthropic (Apache-2.0).
 - **Skill creator:** a new skill helps create a skill, improve an existing one and build test cases to measure it. The app does not run those tests or measure variance by itself; results pasted in the chat are counted.
 
 ### Fixed

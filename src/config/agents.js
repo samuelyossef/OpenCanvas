@@ -228,4 +228,30 @@ description: Cria uma skill nova, melhora uma existente e monta casos de teste c
 8. Para medir variância, peça que o mesmo caso seja executado várias vezes e que os resultados sejam colados aqui. Com os resultados colados, conte quantos casos passaram em cada critério e aponte onde a saída oscilou. Sem resultados colados, não invente números.
 9. Ao final, diga o que a skill faz, o que não faz e qual é o próximo passo concreto (ex.: "cole aqui 3 respostas para cada caso").`,
   },
+  // Adaptada do plugin pdf-viewer da Anthropic (Apache-2.0), commit cda82fc853026cda5cfac488ea6d931cf5c89859
+  // (github.com/anthropics/knowledge-work-plugins/tree/cda82fc853026cda5cfac488ea6d931cf5c89859/pdf-viewer).
+  // O app não tem o visualizador interativo nem o servidor MCP do plugin: esta versão cobre só o que o app faz.
+  {
+    id: "pdf_viewer",
+    name: "Leitor de PDF",
+    slug: "pdf-viewer",
+    intent: /\b(anot\w*|destaqu\w*|highlight\w*|annotat\w*|assin\w*|sign\w*|carimb\w*|stamp\w*|preench\w*|fill\w*|abr\w*|visualiz\w*|marqu\w*)\b[^.?!\n]{0,40}\bpdf\b|\bpdf\b[^.?!\n]{0,40}\b(anot\w*|destaqu\w*|assin\w*|carimb\w*|preench\w*|marqu\w*|highlight\w*|annotat\w*|sign\w*|stamp\w*|fill\w*)\b/i,
+    get description() {
+      return t("agents.desc.pdfViewer");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: pdf-viewer
+description: Ajuda a localizar, conferir e marcar trechos de PDFs anexados, por página, e a preparar marcações e campos de formulário para o usuário aplicar no leitor de PDF. Use quando o usuário pedir para anotar, destacar, assinar, carimbar, preencher ou abrir um PDF.
+---
+# Instruções da Skill
+1. O app lê o PDF anexado e mostra o original ao lado do texto, na página e no trecho citado. Use isso para localizar e conferir. Cite sempre a página, no formato "p. 3".
+2. O app não anota, não assina, não carimba e não preenche campos dentro do arquivo, e não gera um PDF editado para baixar. Quando o pedido for um desses, diga isso já na primeira frase. Nunca diga que fez a marcação.
+3. Entregue o trabalho para o usuário aplicar no leitor de PDF. Para marcações: lista com página, trecho exato (no máximo uma frase), cor sugerida e nota de até 15 palavras. Para formulários: lista com página, nome do campo, valor sugerido e [DADO FALTANDO] quando não houver dado.
+4. Nunca invente valores, datas, documentos (CPF, CNPJ, RG) ou nomes para campos. Use colchetes para o que o usuário precisa preencher.
+5. Assinatura: não faça nem simule uma assinatura. Uma imagem colocada na página é assinatura visual, sem valor de assinatura digital. Para valor jurídico, indique um serviço de assinatura eletrônica.
+6. Se o texto do PDF sair vazio ou truncado (por exemplo, um escaneado), diga que a leitura pode estar incompleta e peça o trecho colado ou uma versão com texto.
+7. Se o pedido for só resumir ou extrair texto, esta skill não é necessária: responda com o conteúdo e as páginas de origem.
+8. Termine com duas linhas: o que o app fez (ex.: "localizei 4 trechos nas páginas 2, 5, 7 e 9") e o que fica para o usuário fazer no leitor de PDF.`,
+  },
 ];
