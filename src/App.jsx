@@ -71,7 +71,7 @@ const WORKBOOK_CHAT_ANSWER_RULE =
   "[Spreadsheet attached in the normal chat] Answer the question using the data of the attached spreadsheet. " +
   "Reply in brief plain prose with the key figures. Do not write Markdown tables or lists of every row. Use a ```chart block only if the user asks for a chart. " +
   "The user can open the full spreadsheet in the Canvas.";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD } from "./config/agents";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, NO_AGENT_SKILLS } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { appChatTools, runConfirmedAppAction } from "./services/composioApps";
 import { createTask, serverAvailable, shouldUseAgent, taskState } from "./services/agentTasks.js";
@@ -1189,7 +1189,8 @@ export function App() {
               files: [],
               decisionInsights: null,
               agentsMd: curAgentsMd,
-              enabledSkills: {},
+              // Deep Research has its own planner, worker and synthesis instructions: no skill is picked from their text.
+              enabledSkills: NO_AGENT_SKILLS,
               ...args,
               signal: controller.signal,
             });
