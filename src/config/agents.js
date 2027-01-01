@@ -23,11 +23,12 @@ export const DEFAULT_AGENTS_MD = `# AGENTS.md — espaço.branco
 export function pickIntentSkill(prompt, enabledSkills = {}) {
   const text = String(prompt || "");
   if (!text.trim()) return null;
-  return (
-    AGENT_SKILLS.find(
-      (skill) => skill.intent && enabledSkills[skill.id] !== false && skill.intent.test(text),
-    ) || null
-  );
+  const matches = (skill) =>
+    Boolean(skill.intent) && enabledSkills[skill.id] !== false && skill.intent.test(text);
+  // A request about creating or evaluating a skill wins over the skill of the topic it names.
+  const creator = AGENT_SKILLS.find((skill) => skill.id === "skill_creator");
+  if (creator && matches(creator)) return creator;
+  return AGENT_SKILLS.find(matches) || null;
 }
 
 /** Catálogo de Skills modulares (SKILL.md) carregadas sob demanda (Progressive Disclosure) */
