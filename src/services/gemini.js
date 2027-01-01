@@ -431,9 +431,13 @@ async function callGeminiTextAPIImpl({
           ? `\n[trecho truncado: ${body.length} de ${extracted.text.length} caracteres enviados, com os trechos mais relevantes para a pergunta]`
           : "";
         // Planilha grande: o texto acima cabe só uma fração das linhas, então vai junto um resumo calculado sobre todas.
+        // Planilha grande: o resumo calculado sobre todas as linhas vem antes do trecho, com o nome de cada grupo em cada linha.
         const summary = spreadsheetSummary(extracted.text, { singleSheet: desc.category === "csv" });
+        const summaryBlock = summary
+          ? `\nResumo calculado sobre todas as linhas. Use estes números para somas, médias e totais; em cada linha de grupo, o número vem depois do nome do grupo:\n${summary}\n`
+          : "";
         userParts.push({
-          text: `${prefix}:\n\`\`\`${desc.label.toLowerCase()}\n${body}\n\`\`\`${truncated}${summary ? `\nResumo calculado sobre todas as linhas (use para somas, médias e totais):\n${summary}` : ""}`,
+          text: `${prefix}:${summaryBlock}\n\`\`\`${desc.label.toLowerCase()}\n${body}\n\`\`\`${truncated}`,
         });
         if (extracted.notice) userParts.push({ text: `[Aviso sobre "${f.name}": ${extracted.notice}]` });
       } else {
