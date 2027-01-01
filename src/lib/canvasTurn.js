@@ -27,6 +27,16 @@ export function parseCanvasReply(text) {
   return { chat, document };
 }
 
+/**
+ * True when the reply was meant to be the Canvas JSON but cannot be read. A plain text reply is not broken:
+ * it goes to the chat as it is. The app asks the model once more in this case.
+ */
+export function isBrokenCanvasReply(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw || raw === NO_RESPONSE_TEXT) return false;
+  return looksLikeCanvasJson(raw) && !readJsonObject(raw);
+}
+
 function looksLikeCanvasJson(raw) {
   return /^(```(?:json)?\s*)?\{/i.test(raw) || /"resposta"\s*:/.test(raw);
 }

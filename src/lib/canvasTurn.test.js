@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { NO_RESPONSE_TEXT } from "../config/constants.js";
-import { parseCanvasReply } from "./canvasTurn.js";
+import { isBrokenCanvasReply, parseCanvasReply } from "./canvasTurn.js";
 
 test("edição: documento vai para o Canvas e a mensagem para o chat", () => {
   const r = parseCanvasReply('{"resposta":"Pronto, ajustei as colunas.","documento":"# Plano\\n\\nNovo texto"}');
@@ -54,4 +54,11 @@ test("JSON malformado com resposta que tem escapes é recuperado", () => {
   const r = parseCanvasReply('{"resposta":"Linha 1\\nLinha 2","documento":"# T, "x"}');
   assert.equal(r.chat, "Linha 1\nLinha 2");
   assert.equal(r.document, null);
+});
+
+test("isBrokenCanvasReply: JSON que não lê conta como quebrado; texto solto não", () => {
+  assert.equal(isBrokenCanvasReply('{"resposta": "ok", "documento": "texto'), true);
+  assert.equal(isBrokenCanvasReply('{"resposta": "ok", "documento": null}'), false);
+  assert.equal(isBrokenCanvasReply("Claro, aqui está a explicação."), false);
+  assert.equal(isBrokenCanvasReply(""), false);
 });
