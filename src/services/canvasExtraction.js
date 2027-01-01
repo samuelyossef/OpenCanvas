@@ -7,6 +7,7 @@ import { buildPagedDocument, documentTitleFromName, limitDocumentText } from "..
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { combineExtractedDocuments } from "../lib/canvasDocumentText.js";
 import { documentCitationSources, dropUnreadPages, locateSources } from "../lib/citationView.js";
+import { expandPageMarkers } from "../lib/pageMarkers.js";
 import { destroyPdfDocument } from "../lib/pdfDocument.js";
 import { buildDocumentIndex, documentSetKey } from "../lib/ragDocuments.js";
 import { passagesWithRewrite } from "../lib/ragRewrite.js";
@@ -216,7 +217,9 @@ export async function documentSourcesFor({ text, files = [], documentKey = null,
       passages.push({ fileName: source.fileName, page: source.page ?? null, text: lines.map((l) => l.text).join("\n") });
     }
   }
-  const checked = dropUnreadPages(text, passages);
+  // A page-only mark ("[p. 16]") names the document when it is the only one of the answer.
+  const names = [...new Set(passages.map((p) => p.fileName))];
+  const checked = dropUnreadPages(expandPageMarkers(text, names.length === 1 ? names[0] : null), passages);
   const firstIndex = Math.max(0, ...given.map((s, i) => s.index ?? i + 1)) + 1;
   const sources = documentCitationSources(checked, { passages, firstIndex });
   return {
