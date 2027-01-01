@@ -1206,10 +1206,8 @@ export function App() {
             callDecisions: async () =>
               decisionInsights ??
               (await callGeminiDecisionsAPI({ prompt: promptText, files, signal: controller.signal })),
-            approve: ({ plan }) =>
-              window.confirm(
-                t("research.confirm", { count: plan.subquestions.length })
-              ),
+            // The plan is shown in the chat as a card; the run continues only when the person resumes it.
+            approve: async () => Boolean(options.resumePlan),
             documentIndex,
             checkCoverage: makeCoverageCheck({
               hasOpenRouterKey: Boolean(getOpenRouterApiKey()),
@@ -1223,6 +1221,26 @@ export function App() {
           if (research.cancelled) {
             setAgentLiveStatus("");
             setLiveResearchSteps([]);
+            if (research.plan) {
+              updateChatById(targetChatId, (prev) => ({
+                ...prev,
+                messages: [
+                  ...(prev.messages || []),
+                  {
+                    id: `msg-a-${Date.now()}`,
+                    role: "assistant",
+                    text: t("research.paused"),
+                    modelUsed: options.model || getDefaultChatModel(),
+                    isResearchArtifact: true,
+                    researchPlan: research.plan,
+                    researchQuestion: promptText,
+                    researchDocKey,
+                    timestamp: Date.now(),
+                  },
+                ],
+              }));
+              soundEngine.play("receive");
+            }
             return;
           }
           researchPlan = research.plan;
@@ -1442,6 +1460,22 @@ export function App() {
       });
     },
     [executeMainTurn]
+  );
+
+  // Cancels a paused research plan: the card goes away and the message says so.
+  const handleCancelResearch = useCallback(
+    (message) => {
+      const chatId = latestChatRef.current.id;
+      updateChatById(chatId, (prev) => ({
+        ...prev,
+        messages: (prev.messages || []).map((m) =>
+          m.id === message.id
+            ? { ...m, text: t("research.cancelled"), researchPlan: null, researchQuestion: "" }
+            : m
+        ),
+      }));
+    },
+    [updateChatById]
   );
 
   const handleEditMainCommand = useCallback(
@@ -2381,6 +2415,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
                         onDismissCanvasPrompt={handleDismissCanvasPrompt}
                         onChooseWorkbookMode={handleChooseWorkbookMode}
                         onResumeResearch={handleResumeResearch}
+                        onCancelResearch={handleCancelResearch}
                         onAppAction={decideAppAction}
                         onAgentAction={handleAgentAction}
                         onCopy={handleCopyText}
