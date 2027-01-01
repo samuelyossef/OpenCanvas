@@ -72,6 +72,7 @@ export default {
   "pdf.openOriginal": "View original",
   "pdf.panelTitle": "Original document",
   "pdf.closePanel": "Close original document",
+  "pdf.resizePanel": "Drag or use the arrow keys to resize the original document",
   "pdf.chooseFile": "Choose file",
   "pdf.passageNotFound": "The exact passage was not found in the original. Page {page} is the cited one.",
   "pdf.failed": "This PDF could not be opened.",

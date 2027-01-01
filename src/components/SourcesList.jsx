@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { t } from "../i18n";
-import { citedPlace, sourceLetter } from "../lib/citationView.js";
+import { citedPlace, readableExcerpt, sourceLetter } from "../lib/citationView.js";
 
 const AVATARS = 4;
 
@@ -71,8 +71,8 @@ export function SourcesList({ sources = [], className = "", onOpenPage = null, c
                       <ExternalLink className="size-3 shrink-0 text-neutral-400" />
                     </button>
                     {src.excerpt && (
-                      <p className="mt-1 ml-6 whitespace-pre-wrap rounded-lg bg-neutral-100/80 p-2 text-[11px] leading-relaxed text-neutral-600">
-                        {src.excerpt}
+                      <p className="mt-1 ml-6 rounded-lg bg-neutral-100/80 p-2 text-[12px] leading-relaxed text-neutral-700">
+                        {readableExcerpt(src.excerpt, claimFor(src))}
                       </p>
                     )}
                   </>
@@ -81,8 +81,8 @@ export function SourcesList({ sources = [], className = "", onOpenPage = null, c
                     <summary className="flex cursor-pointer list-none items-center gap-2 hover:text-neutral-900">
                       {body}
                     </summary>
-                    <p className="mt-1 whitespace-pre-wrap rounded-lg bg-neutral-100/80 p-2 text-[11px] leading-relaxed text-neutral-600">
-                      {src.excerpt}
+                    <p className="mt-1 rounded-lg bg-neutral-100/80 p-2 text-[12px] leading-relaxed text-neutral-700">
+                      {readableExcerpt(src.excerpt, claimFor(src))}
                     </p>
                   </details>
                 ) : isDocument ? (

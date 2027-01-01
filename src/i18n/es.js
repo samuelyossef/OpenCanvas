@@ -72,6 +72,7 @@ export default {
   "pdf.openOriginal": "Ver original",
   "pdf.panelTitle": "Documento original",
   "pdf.closePanel": "Cerrar documento original",
+  "pdf.resizePanel": "Arrastra o usa las flechas para ajustar el ancho del documento original",
   "pdf.chooseFile": "Elegir archivo",
   "pdf.passageNotFound": "No encontré el fragmento exacto en el original. La página {page} es la citada.",
   "pdf.failed": "No pude abrir este PDF.",
