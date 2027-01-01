@@ -44,6 +44,17 @@ test("a disabled skill creator falls back to the topic skill", () => {
   assert.equal(ids("avalie a skill de planilhas", { skill_creator: false }), "spreadsheet_builder");
 });
 
+test("unified search picks requests that look across several sources", () => {
+  assert.equal(ids("busque no meu e-mail o pedido da Acme"), "unified_search");
+  assert.equal(ids("procure nos canais do slack o que ficou decidido sobre o preço"), "unified_search");
+  assert.equal(ids("o que decidimos sobre a migração do banco?"), "unified_search");
+  assert.equal(ids("quem sabe sobre o deploy da API?"), "unified_search");
+});
+
+test("unified search yields to the topic skills when both match", () => {
+  assert.equal(ids("busque no drive a planilha de orçamento"), "spreadsheet_builder");
+});
+
 test("ordinary messages pick no intent skill", () => {
   assert.equal(ids("qual é a capital da França?"), null);
   assert.equal(ids("responda em inglês, por favor"), null);

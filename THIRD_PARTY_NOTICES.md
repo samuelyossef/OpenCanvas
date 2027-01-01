@@ -1,5 +1,22 @@
 # Third-party notices
 
+Some skills in the app (`src/config/agents.js`) are adapted from plugins in
+[anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins),
+pinned to commit `cda82fc853026cda5cfac488ea6d931cf5c89859`. That repository is licensed under the
+Apache License, Version 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>), Copyright Anthropic and
+contributors.
+
+| Skill (id) | Source in the upstream repository |
+| --- | --- |
+| Busca Unificada (`unified_search`) | `enterprise-search` |
+| Leitor de PDF (`pdf_viewer`) | `pdf-viewer` |
+| Finanças e contabilidade (`finance_accounting`) | `finance/skills` |
+| Pessoas e RH (`hr_people`) | `human-resources` |
+
+The app's skill texts were rewritten for this app. They describe only what the app can do (attachments,
+web search, and apps connected through Composio), and drop the plugins' commands, connector placeholders
+and interactive features. Changes are listed in CHANGELOG.md.
+
 ## Human Resources skill (Anthropic, Apache License 2.0)
 
 The skill "Pessoas e RH" (`src/config/agents.js`, id `hr_people`, slug `recursos-humanos`) was adapted from the Human Resources plugin in [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins/tree/cda82fc853026cda5cfac488ea6d931cf5c89859/human-resources), at commit `cda82fc853026cda5cfac488ea6d931cf5c89859`, copyright Anthropic.

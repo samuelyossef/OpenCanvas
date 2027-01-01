@@ -310,4 +310,30 @@ description: Ajuda a localizar, conferir e marcar trechos de PDFs anexados, por 
 7. Se o pedido for só resumir ou extrair texto, esta skill não é necessária: responda com o conteúdo e as páginas de origem.
 8. Termine com duas linhas: o que o app fez (ex.: "localizei 4 trechos nas páginas 2, 5, 7 e 9") e o que fica para o usuário fazer no leitor de PDF.`,
   },
+  {
+    // Adaptada de enterprise-search (anthropics/knowledge-work-plugins, Apache-2.0).
+    // Ver THIRD_PARTY_NOTICES.md. Fica por último: outras skills por tema têm prioridade.
+    id: "unified_search",
+    name: "Busca Unificada",
+    slug: "unified-search",
+    intent:
+      /\b(busque|busca|buscar|procure|procurar|encontre|encontrar|ache|localize|pesquise)\b[^.?!\n]{0,60}\b(no|nos|na|nas|em|entre)\s+(meus|meu|minhas|minha|nossos|nosso|nossas|nossa|os|as|todas|todos|todo|toda)?\s*(e-?mails?|gmail|drive|slack|notion|calend[aá]rio|canais?|conversas?|mensagens?|tickets?|wiki|documentos? da empresa|arquivos?)\b|\b(o que (decidimos|ficou decidido|foi decidido)|quem (sabe|entende|cuida) (de|sobre|do|da))\b/i,
+    get description() {
+      return t("agents.desc.unifiedSearch");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: unified-search
+description: Busca uma informação em várias fontes ao mesmo tempo (anexos, pesquisa na web e apps conectados, como e-mail, chat e drive) e responde com a fonte de cada ponto. Use quando o usuário perguntar onde algo foi dito, decidido ou escrito, ou pedir para procurar em todas as fontes.
+---
+# Instruções da Skill
+1. Antes de buscar, diga em uma frase o que está procurando e em quais fontes. Fontes disponíveis no app: anexos da conversa, pesquisa na web e apps conectados pelo Composio (só os que a pessoa conectou e deixou ligados em Configurações). Se um app esperado não estiver conectado, diga isso em vez de supor o conteúdo dele.
+2. Quebre o pedido em buscas curtas por fonte, com palavras-chave e, quando houver, filtros de remetente, canal ou período. Use os filtros que o app de cada fonte aceitar; não invente filtros.
+3. Junte os resultados e tire o que se repete entre fontes. Uma mesma decisão citada em dois lugares vira um ponto só, com as duas fontes.
+4. Responda primeiro com a resposta direta. Depois, liste cada ponto com a fonte entre parênteses: nome do app ou do anexo, remetente ou canal, e data quando houver. Ex.: "A reunião de terça decidiu usar REST (Slack, #engenharia, 12/12)".
+5. Diga o grau de confiança: alto quando há duas fontes ou uma fonte oficial recente; baixo quando é uma mensagem solta ou antiga. Nunca apresente como certo o que veio de uma única mensagem sem confirmação.
+6. Se nada for encontrado, diga em quais fontes buscou e o que tentou. Não complete com conhecimento geral.
+7. Não altere, envie, responda nem apague nada nas fontes. Se a pessoa pedir uma ação, mostre o rascunho e espere a aprovação dela.
+8. O app não tem um índice próprio de todas as fontes: cada busca é feita ao vivo nos apps conectados, então resultados podem ser parciais. Diga isso quando a pergunta exigir cobertura completa.`,
+  },
 ];
