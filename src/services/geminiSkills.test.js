@@ -90,8 +90,10 @@ test("in the Canvas, the skill does not replace the reply format", async () => {
   assert.doesNotMatch(system(), /O formato de resposta pedido acima continua valendo/);
 });
 
-test("the decision model only offers skills that exist", () => {
+test("the decision model is offered every skill, each with a short English description", () => {
   const offered = Object.keys(DECISION_QUESTIONS.skill.criteria).filter((id) => id !== "none");
-  for (const id of offered) assert.ok(AGENT_SKILLS.some((skill) => skill.id === id), id);
-  for (const id of ["document_comparison", "deep_data_analysis", "data_charts"]) assert.ok(offered.includes(id), id);
+  assert.deepEqual(offered, AGENT_SKILLS.map((skill) => skill.id));
+  for (const skill of AGENT_SKILLS) {
+    assert.match(skill.route ?? "", /^[\x20-\x7e]{20,160}$/, skill.id);
+  }
 });

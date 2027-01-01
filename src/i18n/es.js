@@ -381,7 +381,7 @@ export default {
   "models.heading": "Modelos y enrutadores",
   "models.subtitle": "Claves, modelo de cada función y enrutamiento. Todo se guarda al instante en este navegador.",
   "models.providerHint": "Elige qué proveedor usa la app. Solo uno está activo a la vez: el otro queda guardado con su clave.",
-  "models.decisionsHelp": "Usa la API de Decisions para decidir formato, búsqueda, Canvas y cobertura de la investigación, solo en el proveedor activo. Con OpenRouter y sin modelo elegido en la pestaña Decisions, usa un modelo predeterminado. Las conversaciones simples no la usan. Desactivada, valen las reglas locales; rellenar una columna la sigue usando, porque tú lo pides.",
+  "models.decisionsHelp": "Usa la API de Decisions para decidir formato, búsqueda, Canvas y cobertura de la investigación, solo en el proveedor activo. Con OpenRouter y sin modelo elegido en la pestaña Decisions, usa un modelo predeterminado. Solo los saludos y agradecimientos no la usan. Desactivada, valen las reglas locales; rellenar una columna la sigue usando, porque tú lo pides.",
   "models.fallbacksHelp": "Un modelo principal y hasta tres fallbacks para cada función, usados cuando hay clave de OpenRouter. Sin clave, todo sigue en Gemini. Las pestañas muestran un punto verde cuando la función ya tiene modelo.",
   "instructions.intro": "Reglas permanentes que el modelo sigue en todas las conversaciones, en el chat y en Canvas. Ej.: “Llámame siempre Sam al inicio de cada respuesta.”",
   "instructions.onHint": "Activado: las instrucciones de abajo se envían en cada llamada.",

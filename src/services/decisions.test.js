@@ -131,3 +131,55 @@ test("o tempo limite cobre a leitura do corpo, e o OpenRouter passa ao reserva",
   assert.equal(result.model, "b");
   assert.equal((await run({ responses: [stalledBody] })).result, null);
 });
+
+/** Runs a gemini.js call with scripted Decisions answers and returns its result and the bodies sent. */
+async function capture(call, answers = {}) {
+  const gemini = await import("./gemini.js");
+  storage.clear();
+  storage.set("espaco-branco:gemini-api-key", "AIza-test");
+  const bodies = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ answers }));
+  };
+  try {
+    return { result: await call(gemini), bodies };
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+test("roteamento: oferece todas as skills ligadas, e só elas", async () => {
+  const { bodies } = await capture((g) => g.callGeminiDecisionsAPI({ prompt: "Write a report", enabledSkills: { translation: false } }));
+  const offered = Object.keys(bodies[0].questions.skill.criteria);
+  assert.ok(offered.includes("proofreading") && offered.includes("none"));
+  assert.equal(offered.includes("translation"), false);
+});
+
+test("roteamento: sem skill ligada a pergunta de skill não vai (a API pede ao menos duas opções)", async () => {
+  const { NO_AGENT_SKILLS } = await import("../config/agents.js");
+  const { bodies } = await capture((g) => g.callGeminiDecisionsAPI({ prompt: "Write a report", enabledSkills: NO_AGENT_SKILLS }));
+  assert.equal("skill" in bodies[0].questions, false);
+  assert.ok("intent" in bodies[0].questions);
+});
+
+test("roteamento: as mensagens anteriores vão como contexto", async () => {
+  const { bodies } = await capture((g) => g.callGeminiDecisionsAPI({ prompt: "agora em tabela", earlier: ["Compare os planos"] }));
+  assert.match(bodies[0].input, /Compare os planos[\s\S]*Current request:\nagora em tabela/);
+});
+
+test("Canvas: pedido curto sem alvo vira pergunta só com resposta confiante", async () => {
+  const ask = (noul) => capture((g) => g.askVagueEdit({ prompt: "Improve this." }), { vague: { noul } });
+  assert.equal((await ask(0.95)).result, true);
+  assert.equal((await ask(0.6)).result, false);
+  assert.equal((await capture((g) => g.askVagueEdit({ prompt: "Improve this." }))).result, false);
+});
+
+test("Canvas: pedido longo ou saudação não chama o Decisions", async () => {
+  for (const prompt of ["Rewrite the introduction so that it sounds more formal and fits in three short sentences, please.", "thanks!"]) {
+    const { result, bodies } = await capture((g) => g.askVagueEdit({ prompt }), { vague: { noul: 0.99 } });
+    assert.equal(result, false);
+    assert.equal(bodies.length, 0);
+  }
+});

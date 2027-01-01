@@ -37,7 +37,7 @@ The published site contains only the web app and the Composio proxy. The local s
 ### Model routing
 
 - Chat and Canvas call Gemini directly, or OpenRouter when the user has a key and chose a model for that function.
-- The Decisions API model `gemini-decision-2` picks the model and response format for a request with no output tokens. Simple conversations skip it.
+- The Decisions API model `gemini-decision-2` picks the model and response format for a request with no output tokens. Only greetings and thanks skip it; it receives the request, the last two messages of the person and the names of attached files.
 - Reasoning and agents are turned on only when a task needs them.
 
 ## Keys and data
