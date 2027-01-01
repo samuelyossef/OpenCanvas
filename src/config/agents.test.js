@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_SKILLS, agentSkillFiles, pickIntentSkill } from "./agents.js";
+import { AGENT_SKILLS, NO_AGENT_SKILLS, agentSkillFiles, pickIntentSkill } from "./agents.js";
 
 const ids = (prompt, enabled) => pickIntentSkill(prompt, enabled)?.id ?? null;
 
@@ -118,4 +118,13 @@ test("agentSkillFiles gives a SKILL.md for each skill that is on, from the catal
 test("agentSkillFiles treats a missing switch as on, as the app does", () => {
   assert.equal(Object.keys(agentSkillFiles()).length, AGENT_SKILLS.length);
   assert.equal(Object.keys(agentSkillFiles({ unknown_skill: true })).length, AGENT_SKILLS.length);
+});
+
+test("a generic word like 'agente' does not send a spreadsheet request to another skill", () => {
+  assert.equal(ids("monte uma planilha de metas para o agente de vendas"), "spreadsheet_builder");
+});
+
+test("NO_AGENT_SKILLS turns every skill off, for internal calls", () => {
+  assert.equal(ids("faça uma planilha de orçamento", NO_AGENT_SKILLS), null);
+  assert.equal(Object.keys(agentSkillFiles(NO_AGENT_SKILLS)).length, 0);
 });

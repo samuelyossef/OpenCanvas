@@ -1,5 +1,6 @@
 import { callGeminiTextAPI } from "./gemini.js";
 import { buildRewritePrompt } from "../lib/ragRewrite.js";
+import { NO_AGENT_SKILLS } from "../config/agents.js";
 
 /**
  * Search words for a follow-up question whose words found nothing in the attached document. Uses the chat's own
@@ -15,7 +16,7 @@ export async function rewriteDocumentQuestion({ question, recentQuestions = [], 
     search: false,
     research: false,
     appTools: null,
-    enabledSkills: {},
+    enabledSkills: NO_AGENT_SKILLS,
     signal,
   });
   return result?.text || "";
