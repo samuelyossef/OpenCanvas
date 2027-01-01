@@ -66,12 +66,8 @@ import { downloadWorkbookBytes, getWorkbookBytes, saveWorkbookBytes } from "./li
 import { PREVIOUS_SUFFIX, applyWorkbookEdit, parseWorkbookReply, workbookSystemPrompt, workbookToEditableJson } from "./lib/workbookEdit";
 import { withFormulaValuesSafe } from "./lib/formulaCache";
 
-// Sent to the model with a spreadsheet question in the normal chat. The chat only shows short text.
-const WORKBOOK_CHAT_ANSWER_RULE =
-  "[Spreadsheet attached in the normal chat] Answer the question using the data of the attached spreadsheet. " +
-  "Reply in brief plain prose with the key figures. Do not write Markdown tables or lists of every row. Use a ```chart block only if the user asks for a chart. " +
-  "The user can open the full spreadsheet in the Canvas.";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD, NO_AGENT_SKILLS } from "./config/agents";
+import { chatSkillContext, workbookChatRule } from "./lib/chatSkillContext";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, NO_AGENT_SKILLS, resolveChatSkillId } from "./config/agents";
 import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { appChatTools, runConfirmedAppAction } from "./services/composioApps";
 import { createTask, serverAvailable, shouldUseAgent, taskState } from "./services/agentTasks.js";
@@ -1105,7 +1101,14 @@ export function App() {
         });
 
         // Gráfico só quando o pedido ou um arquivo de dados para analisar pedem; o resto fica em texto.
-        const chartAllowed = allowsChartInChat({ promptText, files });
+        // The skill of this message also decides how much room the answer has (tables and charts).
+        const chatSkillId = resolveChatSkillId({
+          ...chatSkillContext(files),
+          prompt: promptText,
+          enabledSkills: curSkills,
+          decisionSkill: decisionInsights?.selectedSkill ?? null,
+        });
+        const chartAllowed = allowsChartInChat({ promptText, files, deepAnalysis: chatSkillId === "deep_data_analysis" });
 
         if (wantsImage) {
           setAgentLiveStatus("Gerando imagem com Nano Banana…");
@@ -1271,15 +1274,16 @@ export function App() {
           });
           if (memory.newSummary) updateChatById(targetChatId, { contextSummary: memory.newSummary });
 
-          // A spreadsheet in the normal chat is answered in brief text: no table or chart. The full sheet is in the Canvas.
-          const attachesWorkbook = files.some(isWorkbookFile);
-          const modelPrompt = [
-            attachesWorkbook ? `${documentPrompt}\n\n${WORKBOOK_CHAT_ANSWER_RULE}` : documentPrompt,
+          // The rules of the app go as a note, so they do not count when choosing model, reasoning and skill.
+          const promptNote = [
+            files.some(isWorkbookFile) ? workbookChatRule(chatSkillId) : "",
             chartAllowed ? "" : CHART_NOT_ALLOWED_RULE,
+            citationNote,
           ].filter(Boolean).join("\n\n");
           result = await callGeminiTextAPI({
-            prompt: modelPrompt,
-            promptNote: citationNote,
+            prompt: documentPrompt,
+            promptNote,
+            skillPrompt: promptText,
             history: memory.history,
             contextSummary: memory.summary,
             files,
@@ -1714,6 +1718,7 @@ export function App() {
           const sheetsJson = JSON.stringify(editable.sheets.map(({ name, cells, truncated }) => ({ nome: name, celulas: cells, truncada: truncated })));
           const result = await callGeminiTextAPI({
             prompt: `Pedido do usuário: ${promptText}\n\nPlanilha atual (JSON):\n${sheetsJson}`,
+            skillPrompt: promptText,
             history: canvasMemory.history,
             contextSummary: canvasMemory.summary,
             files: turnFiles,
@@ -1788,6 +1793,7 @@ ${CANVAS_CLARIFY_RULE}`;
         const callCanvasModel = (retryNote = "") =>
           callGeminiTextAPI({
             prompt: retryNote ? `${promptText}\n\n${retryNote}` : promptText,
+            skillPrompt: promptText,
             history: canvasMemory.history,
             contextSummary: canvasMemory.summary,
             files,

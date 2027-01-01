@@ -56,13 +56,22 @@ In **Settings > Agents & Skills**, each agent is a set of instructions that load
 | --- | --- |
 | Gemini developer | Code that uses the current Gemini SDK and API. |
 | Research | Sourced comparisons and structured reports. |
-| Data analyst | Calculations and transformations on CSV and JSON. |
+| Data analyst | Questions and calculations on Excel, CSV and JSON. |
+| Deep data analysis | Data quality, trends, segments, anomalies and recommendations from a spreadsheet or dataset. |
+| Data charts | Bar, line, area and pie charts from your data, and reading a chart you send. |
+| Document comparison | What changed, differs or is missing between two or more documents. |
 | Editorial writer | Articles, essays and strategic plans. |
 | Spreadsheet builder | New spreadsheets with typed columns and clear formulas. |
 | Formal document | Minutes, letters, proposals and technical reports. |
 | Presentation outline | Slide-by-slide outlines with speaker notes. |
 | Proofreading | Spelling, grammar and clarity, keeping your voice. |
 | Translation | Faithful translation that keeps formatting, names, code and links. |
+| People and HR | Hiring, onboarding, reviews, internal policies and pay bands. |
+| Visual design | Concept, palette, typography and layout of a piece. |
+| Finance and accounting | Month-end close, reconciliations, statements and variance analysis. |
+| Skill creator | New skills, improvements and test cases. |
+| PDF reader | Passages by page, and marks or form fields for you to apply. |
+| Unified search | One question across attachments, the web and connected apps. |
 
 You can also write your own rules for the assistant in **Settings > Instructions**. They apply to every conversation.
 

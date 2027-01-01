@@ -64,3 +64,8 @@ test("removeChartBlocks mantém bloco sem fechamento", () => {
   const open = "texto\n```chart\n{\"type\":";
   assert.equal(removeChartBlocks(open), open);
 });
+
+test("allowsChartInChat: uma análise profunda pode trazer gráfico, mesmo com planilha", () => {
+  assert.equal(allowsChartInChat({ promptText: "faça uma análise profunda", files: [{ name: "vendas.xlsx" }], deepAnalysis: true }), true);
+  assert.equal(allowsChartInChat({ promptText: "faça uma análise profunda", files: [{ name: "vendas.xlsx" }] }), false);
+});

@@ -33,12 +33,13 @@ function extensionOf(file) {
 /**
  * Decide se a resposta do chat normal pode conter gráfico.
  * - Pedido explícito de gráfico: sim.
+ * - Análise profunda de dados (skill deep_data_analysis): sim, mesmo com planilha.
  * - Planilha anexada (inclui csv e tsv): não; o usuário a abre no Canvas.
  * - Dados JSON ou XML anexados, com pergunta de análise (não resumo): sim.
  * - Qualquer outro caso: não.
  */
-export function allowsChartInChat({ promptText = "", files = [] } = {}) {
-  if (isChartRequest(promptText)) return true;
+export function allowsChartInChat({ promptText = "", files = [], deepAnalysis = false } = {}) {
+  if (deepAnalysis || isChartRequest(promptText)) return true;
   const list = Array.from(files || []);
   if (list.some((file) => isWorkbookFile(file))) return false;
   const attachesTabularData = list.some((file) => TABULAR_DATA_EXTENSIONS.includes(extensionOf(file)));

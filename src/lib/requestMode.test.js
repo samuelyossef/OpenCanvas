@@ -76,3 +76,8 @@ test("recognizes requests about connected apps", () => {
   assert.equal(isAppRequest("resuma meus e-mails de hoje"), true);
   assert.equal(isAppRequest("o que é uma tarefa bem escrita?"), false);
 });
+
+test("a request that a skill covers is a task, so the skill is not skipped", () => {
+  assert.equal(needsTask({ prompt: "revise este texto" }), false);
+  assert.equal(needsTask({ prompt: "revise este texto", hasIntentSkill: true }), true);
+});

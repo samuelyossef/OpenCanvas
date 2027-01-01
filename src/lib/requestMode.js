@@ -10,7 +10,8 @@ const TASK_SIGNAL =
 
 /**
  * True when the message needs a task: search, research, image, Canvas, a link, a long message,
- * task words, or a Decisions complexity of 2 or more. Only then do skills and thinking run.
+ * task words, a request that one of the skills covers, or a Decisions complexity of 2 or more.
+ * Only then do skills and thinking run.
  */
 export function needsTask({
   prompt = "",
@@ -19,10 +20,11 @@ export function needsTask({
   imageMode = false,
   isIncrementalEdit = false,
   hasSystemInstruction = false,
+  hasIntentSkill = false,
   decisionComplexity = 0,
 } = {}) {
   // A file alone is not a task: summaries and simple questions about it run without reasoning.
-  if (search || research || imageMode || isIncrementalEdit || hasSystemInstruction) return true;
+  if (search || research || imageMode || isIncrementalEdit || hasSystemInstruction || hasIntentSkill) return true;
   const text = String(prompt || "").trim();
   if (text.length > MAX_BASIC_CHARS) return true;
   if (/https?:\/\/|```|www\./i.test(text)) return true;

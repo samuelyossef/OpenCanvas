@@ -30,17 +30,18 @@ import { spreadsheetSummary } from "../lib/spreadsheetSummary.js";
 import { sheetQueryNote } from "../lib/sheetQuery.js";
 import { attachmentBody } from "../lib/attachmentBody.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
-import { AGENT_SKILLS, DEFAULT_AGENTS_MD, resolveChatSkillId } from "../config/agents.js";
+import { AGENT_SKILLS, DEFAULT_AGENTS_MD, pickIntentSkill, resolveChatSkillId } from "../config/agents.js";
 import { APP_SYSTEM_NOTE, MAX_APP_TOOL_STEPS, nextAppStep, runAppRead } from "./composioApps.js";
 import { CONTEXT_MAX_TURNS, formatSummaryForPrompt } from "../lib/conversationMemory.js";
 import { buildThinkingConfig, needsTask, thinkingLevelForRole } from "../lib/requestMode.js";
+import { chatSkillContext, isDetailedSkill } from "../lib/chatSkillContext.js";
 import { MAX_EXCERPT_CHARS } from "../lib/citationView.js";
 
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
 
 /** Perguntas da Decisions API, compartilhadas entre Gemini e OpenRouter. */
-const DECISION_QUESTIONS = {
+export const DECISION_QUESTIONS = {
   intent: {
     type: "choice",
     instructions: "What is the primary goal of this user request?",
@@ -56,7 +57,10 @@ const DECISION_QUESTIONS = {
     criteria: {
       gemini_dev_expert: "Building with Gemini API, Google AI Studio, SDK @google/genai, or AI agents.",
       research_agent: "In-depth web research, multi-source synthesis, or current facts investigation.",
-      data_analyst: "Analyzing CSV/JSON datasets, spreadsheets, numbers, or Python calculations.",
+      data_analyst: "Simple questions and calculations on CSV/JSON datasets, spreadsheets or numbers.",
+      deep_data_analysis: "In-depth analysis of a dataset or spreadsheet: trends, segments, anomalies, correlations.",
+      data_charts: "Creating a chart from data, or explaining what a chart shows.",
+      document_comparison: "Comparing two or more documents, contracts, versions or files and listing the differences.",
       editorial_writer: "Drafting, rewriting, or polishing articles, essays, poems, or structured documents.",
       none: "Casual greeting or simple direct conversation without specialized skill.",
     },
@@ -308,6 +312,8 @@ async function callGeminiTextAPIImpl({
   prompt,
   // An instruction of the app that goes with the message. It does not count when choosing model, reasoning and skills.
   promptNote = "",
+  // What the person wrote, when `prompt` also carries text added by the app (passages, sheet cells). Only it picks the skill.
+  skillPrompt = prompt,
   history = [],
   contextSummary = null,
   files = [],
@@ -341,6 +347,7 @@ async function callGeminiTextAPIImpl({
   // OpenRouter is text-only here: Gemini's URL Context, Code Execution and Search stay off.
   const useOpenRouter = isOpenRouterActive(getOpenRouterApiKey());
   const useOtherProvider = useOpenRouter;
+  const skillContext = chatSkillContext(files);
   // Thinking and agent skills run only when the message needs a task (any provider and model, Auto included).
   const taskNeeded = needsTask({
     prompt,
@@ -349,6 +356,10 @@ async function callGeminiTextAPIImpl({
     research,
     isIncrementalEdit,
     hasSystemInstruction: Boolean(systemInstruction),
+    // With files attached, a short request ("o que mudou?") may need a detailed skill that the text alone does not show.
+    hasIntentSkill:
+      Boolean(pickIntentSkill(skillPrompt, enabledSkills)) ||
+      isDetailedSkill(resolveChatSkillId({ ...skillContext, prompt: skillPrompt, enabledSkills })),
     decisionComplexity: decisionInsights?.complexityScore ?? 0,
   });
   const basic = !taskNeeded;
@@ -387,16 +398,13 @@ async function callGeminiTextAPIImpl({
       parts: [{ text: item.text }],
     }));
 
-  let hasTabularOrStructuredData = false;
+  const hasTabularOrStructuredData = skillContext.hasTabularData;
   const userParts = [];
   // Resumo do que saiu do histórico: vai junto da mensagem atual, para não quebrar a alternância de papéis.
   if (contextSummary?.trim()) userParts.push({ text: formatSummaryForPrompt(contextSummary) });
 
   for (const f of files) {
     const desc = getFileDescriptor(f);
-    if (desc.category === "csv" || desc.category === "json") {
-      hasTabularOrStructuredData = true;
-    }
     if (desc.category === "image" || desc.category === "pdf" || desc.category === "audio") {
       const data = await fileToBase64(f);
       // The name goes only to OpenRouter, where the PDF becomes text and is cited by it. Gemini reads it below.
@@ -460,11 +468,11 @@ async function callGeminiTextAPIImpl({
   const activeBadges = [];
   // On-demand selection (progressive disclosure) of the most suitable SKILL.md
   const resolvedSkillId = resolveChatSkillId({
-    basic,
+    // A simple question about a file runs without reasoning, but still gets the skill that reads that file.
+    basic: basic && files.length === 0,
     research,
-    hasTabularData: hasTabularOrStructuredData,
-    hasPdf: files.some((f) => getFileDescriptor(f).category === "pdf"),
-    prompt,
+    ...skillContext,
+    prompt: skillPrompt,
     enabledSkills,
     decisionSkill: decisionInsights?.selectedSkill ?? null,
   });
@@ -531,7 +539,10 @@ async function callGeminiTextAPIImpl({
   if (useAppTools) systemParts.push({ text: APP_SYSTEM_NOTE });
   if (activeSkill) {
     systemParts.push({
-      text: `Habilidade especializada ativa (${activeSkill.slug}/SKILL.md):\n${activeSkill.skillMd}`,
+      text:
+        `Habilidade especializada ativa (${activeSkill.slug}/SKILL.md):\n${activeSkill.skillMd}` +
+        // The Canvas and the sheet editor read the reply as JSON: a skill must not change that format.
+        (systemInstruction ? "\n\nO formato de resposta pedido acima continua valendo: use a skill só para o conteúdo." : ""),
     });
   }
   const basePayload = {
