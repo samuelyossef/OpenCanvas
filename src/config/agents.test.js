@@ -162,3 +162,82 @@ test("questions about the page of an attached PDF go to the PDF reader", () => {
   assert.equal(ask("Em qual página está o contrato de manutenção?", false), "formal_document");
   assert.equal(ask("resuma este PDF", true), null);
 });
+
+test("document comparison picks requests that compare documents, before the formal document skill", () => {
+  assert.equal(ids("compare os dois contratos e liste as divergências"), "document_comparison");
+  assert.equal(ids("compare este contrato com a minuta anterior"), "document_comparison");
+  assert.equal(ids("quais são as diferenças entre as duas versões do documento?"), "document_comparison");
+  assert.equal(ids("compare these two reports"), "document_comparison");
+  assert.equal(ids("compare o iPhone com o Galaxy"), null);
+  assert.equal(ids("escreva um contrato de aluguel"), "formal_document");
+});
+
+test("with two or more documents attached, a comparison needs no document word", () => {
+  const ask = (prompt, documentCount) => resolveChatSkillId({ prompt, documentCount, hasPdf: true });
+  assert.equal(ask("compare os dois", 2), "document_comparison");
+  assert.equal(ask("o que mudou de um para o outro?", 2), "document_comparison");
+  assert.equal(ask("compare os dois", 1), null);
+  assert.equal(ask("resuma os dois", 2), null);
+  assert.equal(resolveChatSkillId({ prompt: "compare as planilhas", documentCount: 2, hasTabularData: true }), "document_comparison");
+});
+
+test("deep data analysis picks requests for more than a simple calculation", () => {
+  assert.equal(ids("faça uma análise profunda desta planilha"), "deep_data_analysis");
+  assert.equal(ids("quero uma análise detalhada dos dados de vendas"), "deep_data_analysis");
+  assert.equal(ids("faça uma análise exploratória"), "deep_data_analysis");
+  assert.equal(ids("há correlação entre preço e volume?"), "deep_data_analysis");
+  assert.equal(ids("faça uma análise profunda deste poema"), null);
+  assert.equal(ids("faça uma planilha de orçamento"), "spreadsheet_builder");
+});
+
+test("charts skill picks requests to create or read a chart", () => {
+  assert.equal(ids("faça um gráfico de barras das vendas por mês"), "data_charts");
+  assert.equal(ids("gere um gráfico desta planilha"), "data_charts");
+  assert.equal(ids("o que este gráfico mostra?"), "data_charts");
+  assert.equal(ids("crie uma apresentação com gráficos sobre energia"), "presentation_outline");
+  assert.equal(ids("monte uma planilha de gastos com gráfico"), "spreadsheet_builder");
+  assert.equal(ids("dicas para um designer gráfico iniciante"), null);
+});
+
+test("with data attached, the request chooses between analysis, chart, a data topic and the simple analyst", () => {
+  const ask = (prompt, enabledSkills) => resolveChatSkillId({ prompt, hasTabularData: true, documentCount: 1, enabledSkills });
+  assert.equal(ask("qual mês vendeu mais?"), "data_analyst");
+  assert.equal(ask("quanto soma esta planilha?"), "data_analyst");
+  assert.equal(ask("procure tendências e anomalias"), "deep_data_analysis");
+  assert.equal(ask("faça um gráfico das vendas"), "data_charts");
+  assert.equal(ask("faça a conciliação bancária"), "finance_accounting");
+  assert.equal(ask("calcule o turnover por área"), "hr_people");
+  assert.equal(ask("some os valores por contrato"), "data_analyst");
+  assert.equal(ask("procure tendências e anomalias", { deep_data_analysis: false }), "data_analyst");
+});
+
+test("proofreading accepts 'corrija' and leaves code alone", () => {
+  assert.equal(ids("corrija este texto"), "proofreading");
+  assert.equal(ids("corrija o bug deste código"), null);
+  assert.equal(ids("revise este código em Python"), null);
+});
+
+test("words that only look like PDF actions do not pick the PDF reader", () => {
+  assert.equal(ids("o que significa a cláusula 3 deste PDF?"), null);
+  assert.equal(ids("o PDF de abril traz qual valor?"), null);
+  assert.equal(ids("sign this PDF"), "pdf_viewer");
+});
+
+test("every skill has its description in the three languages", async () => {
+  const { setLanguage } = await import("../i18n/index.js");
+  const store = new Map();
+  globalThis.window = {
+    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+  };
+  const seen = {};
+  for (const lang of ["en", "pt", "es"]) {
+    setLanguage(lang);
+    seen[lang] = AGENT_SKILLS.map((skill) => skill.description);
+    seen[lang].forEach((text, i) => assert.doesNotMatch(text, /^agents\./, `${AGENT_SKILLS[i].id} in ${lang}`));
+  }
+  delete globalThis.window;
+  AGENT_SKILLS.forEach((skill, i) => {
+    assert.notEqual(seen.pt[i], seen.en[i], `${skill.id} falls back to English in pt`);
+    assert.notEqual(seen.es[i], seen.en[i], `${skill.id} falls back to English in es`);
+  });
+});

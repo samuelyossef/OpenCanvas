@@ -34,11 +34,21 @@ export function pickIntentSkill(prompt, enabledSkills = {}) {
   return AGENT_SKILLS.find(matches) || null;
 }
 
+/** Com dois ou mais documentos anexados, estas palavras bastam para pedir uma comparação. */
+const COMPARE_ATTACHED =
+  /\b(compar|confront|cotej)|\bdiferen[cç]as?\b|\bdiverg[eê]n|\bo que mudou\b|\bversus\b|\bdiff(erences?)?\b/i;
+
+/** Com dados anexados, estas palavras pedem mais que uma conta. */
+const DEEP_ATTACHED =
+  /\b(profund\w*|detalhad\w*|a fundo|explorat\w*|an[aá]lise completa|tend[eê]ncias?|sazonalidade|outliers?|anomalias?|correla\w*|padr[oõ]es|insights?|proje[cç]\w*|previs[aã]o|regress[aã]o|trends?|in-depth|deep)\b/i;
+
 const PDF_PAGE_QUESTION = /\b(em qual|em que|qual|que) p[aá]gina\b|\bp[aá]gina\s*\d+\b/i;
 
 /**
- * Escolhe a skill do chat para uma mensagem. Pesquisa e planilha vêm primeiro (ligadas pelo
- * usuário), depois Gemini e a intenção do próprio texto. A escolha do modelo de decisão é só o
+ * Escolhe a skill do chat para uma mensagem. Pesquisa, comparação de anexos e dados anexados vêm
+ * primeiro, depois Gemini e a intenção do próprio texto. `prompt` é só o que a pessoa escreveu:
+ * regras e trechos que o app junta à mensagem não entram aqui. Com dados anexados, a intenção só
+ * vale para as skills marcadas com `worksWithData`; as outras reagem a nomes de coluna ("por contrato"). A escolha do modelo de decisão é só o
  * último recurso: ela é genérica e mandava "roteiro de entrevista ... analista de RH" para a
  * skill de edição. Skill desligada nunca é escolhida.
  */
@@ -47,6 +57,7 @@ export function resolveChatSkillId({
   research = false,
   hasTabularData = false,
   hasPdf = false,
+  documentCount = 0,
   prompt = "",
   enabledSkills = {},
   decisionSkill = null,
@@ -54,7 +65,13 @@ export function resolveChatSkillId({
   if (basic) return null;
   const on = (id) => Boolean(id) && enabledSkills[id] !== false;
   if (research && on("research_agent")) return "research_agent";
-  if (hasTabularData && on("data_analyst")) return "data_analyst";
+  if (documentCount >= 2 && on("document_comparison") && COMPARE_ATTACHED.test(prompt || "")) return "document_comparison";
+  if (hasTabularData) {
+    const forData = pickIntentSkill(prompt, enabledSkills);
+    if (forData?.worksWithData) return forData.id;
+    if (on("deep_data_analysis") && DEEP_ATTACHED.test(prompt || "")) return "deep_data_analysis";
+    if (on("data_analyst")) return "data_analyst";
+  }
   // Perguntas sobre a página de um PDF anexado vão ao leitor de PDF, que acha trechos por página.
   if (hasPdf && on("pdf_viewer") && PDF_PAGE_QUESTION.test(prompt || "")) return "pdf_viewer";
   if (
@@ -116,11 +133,13 @@ description: Pesquisa aprofundada com fontes verificadas e relatório estruturad
     enabledByDefault: true,
     skillMd: `---
 name: data-analyst
-description: Análise quantitativa de planilhas CSV, TSV e payloads JSON usando Python Sandbox.
+description: Responde perguntas e faz cálculos sobre planilhas (Excel, ODS, CSV, TSV) e JSON anexados. Use para somas, médias, filtros e comparações simples.
 ---
 # Instruções da Skill
-1. Utilize \`code_execution\` para validar somas, médias, tendências e anomalias nos dados anexados.
-2. Apresente os resultados em tabelas limpas com métricas destacadas em **negrito**.`,
+1. Responda à pergunta já na primeira frase, com o número em **negrito**, a unidade e a aba ou coluna de onde ele saiu.
+2. Use os números que o app já calculou ("Resumo calculado" e "Consulta calculada"): eles cobrem todas as linhas. Para o que não estiver ali, use a execução de código, se estiver disponível nesta resposta; se não estiver, mostre a conta.
+3. Se os dados vieram truncados e a pergunta depende das linhas que faltam, diga isso em vez de estimar.
+4. Tabela só quando ajudar e o app não pedir texto corrido. Não repita a planilha inteira.`,
   },
   {
     id: "editorial_writer",
@@ -137,6 +156,89 @@ description: Redação editorial de alta legibilidade pronta para edição colab
 # Instruções da Skill
 1. Abra o documento com um título claro em \`# Título\`.
 2. Mantenha parágrafos coesos, transições fluidas e vocabulário preciso.`,
+  },
+
+  // As três abaixo vêm antes de planilha, RH e documento formal: "compare os contratos" e "análise profunda
+  // desta planilha" pedem leitura, não um contrato ou uma planilha nova.
+  {
+    id: "document_comparison",
+    name: "Comparador de Documentos",
+    slug: "document-comparison",
+    worksWithData: true,
+    intent:
+      /\b(compar|confront|cotej)\w*[^.?!\n]{0,60}\b(documentos|contratos|arquivos|pdfs|vers[oõ]es|anexos|relat[oó]rios|propostas|planilhas|minutas|textos|editais|pol[ií]ticas|laudos|atas|documents|contracts|files|versions|reports|proposals)\b|\b(compar|confront|cotej)\w*\s+(este|esse|esta|essa|o|a)\s+(documento|contrato|arquivo|pdf|vers[aã]o|relat[oó]rio|proposta|planilha|minuta|texto|edital|pol[ií]tica|laudo|ata)\b[^.?!\n]{0,40}\b(com|e)\b|\b(diferen[cç]as?|diverg[eê]ncias?|mudan[cç]as|o que mudou)\b[^.?!\n]{0,30}\bentre (os|as|estes|estas|esses|essas)\b[^.?!\n]{0,20}\b(documentos|contratos|arquivos|pdfs|vers[oõ]es|anexos|relat[oó]rios|propostas|planilhas|minutas|textos|editais|pol[ií]ticas|laudos|atas)\b/i,
+    get description() {
+      return t("agents.desc.comparison");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: document-comparison
+description: Compara dois ou mais documentos anexados ou colados (contratos, versões, propostas, relatórios, planilhas) e mostra o que mudou, o que diverge e o que falta em cada um, com a fonte de cada ponto. Use quando o usuário pedir para comparar, confrontar ou achar diferenças entre documentos.
+---
+# Instruções da Skill
+1. Comece listando os documentos comparados, pelo nome do arquivo, e o papel de cada um (ex.: versão antiga e nova, proposta A e B). Se houver só um documento na conversa, peça o outro e não suponha o conteúdo dele.
+2. Identifique o tipo de comparação: versões do mesmo texto (o que entrou, saiu e mudou), documentos concorrentes (propostas, fornecedores) ou documentos que deveriam concordar (contrato e pedido, relatório e planilha). Sem indicação de qual é o documento de referência, use o primeiro e diga isso.
+3. Defina os critérios antes de comparar: os que o usuário pediu ou, na falta deles, os que aparecem nos documentos (partes, objeto, valores, prazos, obrigações, multas, condições, conclusões). Aplique os mesmos critérios a todos.
+4. Responda primeiro com a conclusão em até 3 frases: as diferenças que mudam uma decisão. Depois, uma tabela com uma linha por critério, uma coluna por documento e uma coluna final "Diferença". Com mais de 4 documentos, divida em tabelas por tema.
+5. Copie valores, datas e prazos exatamente como estão em cada documento e cite a origem de cada um no formato pedido pelo app ou, sem formato pedido, com o nome do arquivo e a página. Não converta moeda, unidade ou data sem avisar.
+6. Separe três situações: igual, diferente e ausente. Quando um documento não trata do critério, escreva "não consta". Nunca complete com o que é comum nesse tipo de documento.
+7. Diferença só de redação, sem efeito no sentido, vai numa linha única no fim. Mudança pequena com efeito grande ("poderá" por "deverá", um prazo, um percentual) vai no início.
+8. Planilhas: compare pela coluna que identifica cada linha (código, nome, data). Liste as linhas que só existem em uma delas, os valores que mudaram e a diferença dos totais. Se as colunas não correspondem, diga quais ficaram de fora.
+9. Aponte contradições dentro do mesmo documento quando elas afetarem a comparação.
+10. Se um arquivo veio truncado, com páginas faltando ou ilegível, diga qual e avise que a comparação é parcial. Não afirme que algo "não consta" em um arquivo que não veio inteiro: escreva "não encontrado no trecho lido".
+11. Termine com "Para conferir": os pontos que exigem decisão ou revisão de um responsável. Em contratos, não dê parecer jurídico.`,
+  },
+  {
+    id: "deep_data_analysis",
+    name: "Análise Profunda de Dados",
+    slug: "deep-data-analysis",
+    worksWithData: true,
+    intent:
+      /\b(an[aá]lise|analis\w+)\b[^.?!\n]{0,40}\b(profund\w*|detalhad\w*|complet[ao]|a fundo|avan[cç]ad\w*)[^.?!\n]{0,40}\b(dados|planilhas?|n[uú]meros|vendas|indicadores|m[eé]tricas|csv|excel|xlsx|dataset|base de dados)\b|\b(an[aá]lise|analis\w+)\b[^.?!\n]{0,40}\b(dados|planilhas?|n[uú]meros|vendas|indicadores|m[eé]tricas|csv|excel|xlsx|dataset)\b[^.?!\n]{0,40}\b(profund\w*|detalhad\w*|complet[ao]|a fundo)|\ban[aá]lise (explorat[oó]ria|estat[ií]stica|de dados|de tend[eê]ncias?)\b|\bdeep (data )?analysis\b|\bcorrela[cç][aã]o entre\b|\boutliers?\b|\bteste de hip[oó]tese\b|\bregress[aã]o (linear|log[ií]stica|m[uú]ltipla)\b/i,
+    get description() {
+      return t("agents.desc.deepData");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: deep-data-analysis
+description: Análise aprofundada de planilhas (Excel, ODS, CSV), JSON e tabelas coladas, com qualidade dos dados, estatísticas, tendências, segmentos, anomalias, correlações e recomendações. Use quando o usuário pedir análise profunda, detalhada, exploratória ou estatística de dados.
+---
+# Instruções da Skill
+1. Entenda os dados antes de concluir: abas, o que cada linha representa, colunas usadas, unidade, moeda e período. Se o objetivo não foi dito, assuma a pergunta mais útil para esses dados e diga a suposição.
+2. Confira a qualidade: linhas lidas, células vazias, duplicatas, tipos misturados, datas fora do padrão e linhas de total misturadas aos dados (não some o total junto). Diga o que foi ignorado e por quê.
+3. Números calculados pelo app ("Resumo calculado" e "Consulta calculada") cobrem todas as linhas: use-os para somas, médias e totais. Se a execução de código estiver disponível nesta resposta, use-a para o resto. Se não estiver, calcule só o que dá para conferir à mão e mostre a conta. Nunca apresente estimativa como resultado calculado.
+4. Percorra, quando os dados permitirem: visão geral (total, média, mediana, mínimo, máximo, dispersão), evolução no tempo (variação absoluta e percentual, sazonalidade), segmentos (ranking e participação no total, concentração), anomalias (valor, linha e motivo) e relações entre colunas. Pule o que não se aplica, sem comentar.
+5. Anomalia: diga a regra usada (ex.: acima de Q3 + 1,5 × IQR). Ponto fora da curva é algo a conferir, não um erro confirmado nem uma linha para apagar.
+6. Correlação não é causa. Informe quantos pontos foram usados e evite conclusão com menos de 10. Não faça projeção com menos de 6 períodos; quando fizer, diga o método e que é uma estimativa.
+7. Comece a resposta com 3 a 5 achados, do maior impacto para o menor, cada um com o número que o sustenta e a aba ou coluna de origem. Depois, tabelas curtas (até 15 linhas) com os detalhes. Não copie a planilha inteira.
+8. Gráfico: no máximo 2, só quando mostrar algo que a tabela não mostra, num bloco \`chart\` com os valores já calculados. Se o app disser que não há gráfico nesta resposta, não inclua.
+9. Se os dados vieram truncados, diga quantas linhas ou qual parte foi analisada e quais conclusões dependem do restante.
+10. Termine com "Próximos passos" (até 3 ações ligadas aos achados) e "Limites" (o que os dados não permitem afirmar).`,
+  },
+  {
+    id: "data_charts",
+    name: "Gráficos de Dados",
+    slug: "data-charts",
+    worksWithData: true,
+    intent:
+      /^(?![\s\S]*\b(fa[cç]a|cri[ea]r?|mont[ea]r?|ger[ea]r?|elabor[ea]r?)\s+(uma?\s+)?(nova\s+)?(planilha|apresenta[cç]|slides?\b))[\s\S]*(?<!\b(design|designer|projeto|romance)\s)\b(gr[aá]ficos?|charts?|histogramas?|plot(ar|e)?|visualiza[cç][aã]o de (dados|n[uú]meros))\b/i,
+    get description() {
+      return t("agents.desc.charts");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: data-charts
+description: Cria gráficos de barras, linha, área e pizza a partir de planilhas, tabelas ou números da conversa, e interpreta gráficos enviados em imagem ou PDF. Use quando o usuário pedir um gráfico ou perguntar o que um gráfico mostra.
+---
+# Instruções da Skill
+1. Escolha o tipo pela pergunta: comparação entre categorias, \`bar\`; evolução no tempo, \`line\` ou \`area\`; partes de um total com até 6 fatias, \`pie\`. Se o usuário pediu um tipo, use o pedido e, se ele atrapalhar a leitura, sugira outro em uma frase.
+2. O app só desenha esses quatro tipos. Para dispersão, mapa de calor, histograma ou eixo duplo, diga isso e entregue o mais próximo (ex.: histograma como barras por faixa).
+3. Entregue o gráfico num bloco de código com a linguagem \`chart\` e JSON válido: {"type":"bar","title":"título","xKey":"categoria","series":["valor"],"data":[{"categoria":"A","valor":10}]}. Números sem aspas e sem separador de milhar. Cada nome em \`series\` e \`xKey\` existe em todos os registros.
+4. Limites: até 40 registros e 4 séries. Com mais categorias, mostre as maiores e some as outras em "Outros"; com muitas datas, agrupe por semana, mês ou ano. Diga o agrupamento feito.
+5. Use só valores dos dados. Com "Resumo calculado" ou "Consulta calculada" do app, use esses números, que cobrem todas as linhas. Valor ausente fica fora do gráfico e é citado no texto; nunca vire zero. Sem dados, peça os números em vez de inventar um exemplo.
+6. Não misture na mesma escala séries de unidades ou grandezas muito diferentes: faça dois gráficos. Ordene as categorias por valor e as datas em ordem cronológica.
+7. O título diz a medida, a unidade e o período (ex.: "Receita por mês, R$ mil, 2026"). Depois do gráfico, escreva de 1 a 3 frases com a leitura principal.
+8. Ao interpretar um gráfico enviado, diga o tipo, os eixos, a unidade e a tendência. Valores lidos pela altura da barra ou pela linha são aproximados: escreva "cerca de". Aponte eixo cortado, escala enganosa ou legenda faltando.`,
   },
 
   {
@@ -164,6 +266,7 @@ description: Monta planilhas novas (orçamentos, controles, cronogramas) com col
   // Vem antes de formal_document para que "carta de oferta" caia aqui, não na carta genérica.
   {
     id: "hr_people",
+    worksWithData: true,
     name: "Pessoas e RH",
     slug: "recursos-humanos",
     intent: /\b(recrutamento|recrutar|candidatos?|entrevistas? (de emprego|com candidatos?|para a vaga)|vaga de (emprego|trabalho)|abrir (uma )?vaga|nova vaga|carta (de )?oferta|oferta de emprego|proposta de contrata[cç][aã]o|onboarding|integra[cç][aã]o de (novos?|nova)|novo(a)? (funcion[aá]rio|colaborador|contratado)|avalia[cç][aã]o de desempenho|autoavalia[cç][aã]o|pol[ií]ticas? (de|da|do) (f[eé]rias|benef[ií]cios|despesas|viagem|home office|trabalho remoto|rh|pessoal)|pedido de f[eé]rias|benef[ií]cios? (da|de|dos) (empresa|funcion[aá]rios?|colaboradores?|equipe)|faixas? salariais?|banda salarial|compensa[cç][aã]o (salarial|da equipe|de equipe)|equidade salarial|headcount|quadro de pessoal|turnover|rotatividade|organograma|rh|recursos humanos|people ops)\b/i,
@@ -264,7 +367,8 @@ description: Define a direção visual de uma peça (identidade, cartaz, banner,
     id: "proofreading",
     name: "Revisor de Texto",
     slug: "proofreading",
-    intent: /\b(revis(e|ar|a|ão|ao)|corrig(e|ir|a)|corre[cç][aã]o|gram[aá]tica|ortografia|proofread|proofreading|typos?|erros? de (portugu[eê]s|escrita))\b/i,
+    // Código fica de fora: "corrija o bug" não é revisão de texto.
+    intent: /^(?![\s\S]*\b(c[oó]digo|code|script|bugs?|sql)\b)[\s\S]*\b(revis(e|ar|a|ão|ao)|corri(ge|gir|ga|ja|jam)|corre[cç][aã]o|gram[aá]tica|ortografia|proofread|proofreading|typos?|erros? de (portugu[eê]s|escrita))\b/i,
     get description() {
       return t("agents.desc.proofread");
     },
@@ -282,6 +386,7 @@ description: Revisa ortografia, gramática, pontuação e clareza de um texto ma
   },
   {
     id: "translation",
+    worksWithData: true,
     name: "Tradutor Fiel",
     slug: "translation",
     intent: /\b(traduz|traduza|traduzir|tradu[cç][aã]o|translate|translation)\b/i,
@@ -305,6 +410,7 @@ description: Traduz textos preservando sentido, formatação, nomes próprios, t
   // (finance/skills, commit cda82fc, licença Apache 2.0). Texto reescrito para o app.
   {
     id: "finance_accounting",
+    worksWithData: true,
     name: "Finanças & Contabilidade",
     slug: "finance-accounting",
     intent:
@@ -330,6 +436,7 @@ description: Apoia fechamento mensal, lançamentos contábeis, conciliações, d
   },
   {
     id: "skill_creator",
+    worksWithData: true,
     name: "Criador e Avaliador de Skills",
     slug: "skill-creator",
     intent: /\b(cri(e|ar|a)|melhor(e|ar|a)|aprimor(e|ar)|avali(e|ar|a)|me[çc](a|ar)|benchmark|testar|teste)\b[^.?!\n]{0,40}\bskills?\b|\bskills?\b[^.?!\n]{0,40}\b(cri(e|ar)|melhor(e|ar)|aprimor(e|ar)|avali(e|ar)|me[çc](a|ar)|benchmark|evals?)\b/i,
@@ -359,7 +466,7 @@ description: Cria uma skill nova, melhora uma existente e monta casos de teste c
     id: "pdf_viewer",
     name: "Leitor de PDF",
     slug: "pdf-viewer",
-    intent: /\b(anot\w*|destaqu\w*|highlight\w*|annotat\w*|assin\w*|sign\w*|carimb\w*|stamp\w*|preench\w*|fill\w*|abr\w*|visualiz\w*|marqu\w*)\b[^.?!\n]{0,40}\bpdf\b|\bpdf\b[^.?!\n]{0,40}\b(anot\w*|destaqu\w*|assin\w*|carimb\w*|preench\w*|marqu\w*|highlight\w*|annotat\w*|sign\w*|stamp\w*|fill\w*)\b/i,
+    intent: /\b(anot\w*|destaqu\w*|highlight\w*|annotat\w*|assin\w*|sign(s|ed|ing)?|carimb\w*|stamp\w*|preench\w*|fill\w*|abr(a|e|ir)|visualiz\w*|marqu\w*)\b[^.?!\n]{0,40}\bpdf\b|\bpdf\b[^.?!\n]{0,40}\b(anot\w*|destaqu\w*|assin\w*|carimb\w*|preench\w*|marqu\w*|highlight\w*|annotat\w*|sign(s|ed|ing)?|stamp\w*|fill\w*)\b/i,
     get description() {
       return t("agents.desc.pdfViewer");
     },

@@ -4,6 +4,20 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **Document comparison skill:** compares two or more documents (contracts, versions, proposals, reports, spreadsheets) and lists what changed, what differs and what is missing, with the source of each point.
+- **Deep data analysis skill:** data quality, statistics, trends, segments, anomalies and recommendations from a spreadsheet or dataset. Its answer in the chat may have short tables and a chart.
+- **Data charts skill:** chooses and writes bar, line, area and pie charts from the data in the conversation, and reads charts sent as an image or PDF.
+
+### Fixed
+
+- **Skill choice:** only what the person writes picks the skill. Rules, document passages and sheet cells that the app adds to the message no longer load an unrelated skill, and the "no chart" rule no longer turns on reasoning and a larger model for simple messages in Auto.
+- **Excel and ODS files:** they now load the data skill and the Python sandbox (Gemini), like CSV and JSON.
+- **Data with a topic:** a finance, HR or translation request with a spreadsheet attached loads the skill of that topic instead of the generic data analyst.
+- **Proofreading and PDF reader skills:** "corrija este texto" loads the proofreading skill, requests about code do not, and words such as "significa" and "abril" no longer load the PDF reader.
+- **Skills in the Canvas:** a skill no longer competes with the reply format that the Canvas needs.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added
