@@ -1,3 +1,5 @@
+import { ROUTING_THRESHOLDS } from "./decisionAnswers.js";
+
 // Decides when a request becomes image generation (Nano Banana) or a chat reply.
 // Gráficos, tabelas e visualizações de números são elementos do chat (DataChartBlockView
 // and DataTableBlockView), never an image. An image only when the user asks for an image, illustration,
@@ -47,7 +49,7 @@ export function shouldGenerateImage({
   const text = String(promptText || "");
   if (isDataVisualRequest(text) && !isExplicitImageRequest(text)) return false;
 
-  if (decisionIntent === "image" && intentConfidence >= 0.78 && !research && !search) return true;
+  if (decisionIntent === "image" && intentConfidence >= ROUTING_THRESHOLDS.image && !research && !search) return true;
 
   return !hasImageFile && LOCAL_IMAGE_VERBS.test(text);
 }

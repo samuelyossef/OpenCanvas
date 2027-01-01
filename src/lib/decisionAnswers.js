@@ -1,6 +1,9 @@
 // Reads one answer of a Decisions response. null means "not answered" (refusal, missing or
 // unexpected shape), which callers must not read as "no". Pure: runs in Node.
 
+/** Cuts applied to the routing answers. The evaluation page (/?eval=decisions) sweeps them. */
+export const ROUTING_THRESHOLDS = { skill: 0.6, web: 0.72, canvas: 0.68, image: 0.78 };
+
 const answerOf = (answer, type) => (answer && (!answer.type || answer.type === type) ? answer : null);
 const numberOr = (value, fallback = null) => (Number.isFinite(value) ? value : fallback);
 
