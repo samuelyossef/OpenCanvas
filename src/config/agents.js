@@ -28,6 +28,9 @@ export function pickIntentSkill(prompt, enabledSkills = {}) {
   // A request about creating or evaluating a skill wins over the skill of the topic it names.
   const creator = AGENT_SKILLS.find((skill) => skill.id === "skill_creator");
   if (creator && matches(creator)) return creator;
+  // A clear request to search several sources wins over the topic it names ("busque no drive a planilha").
+  const search = AGENT_SKILLS.find((skill) => skill.id === "unified_search");
+  if (search && matches(search)) return search;
   return AGENT_SKILLS.find(matches) || null;
 }
 
@@ -317,7 +320,7 @@ description: Ajuda a localizar, conferir e marcar trechos de PDFs anexados, por 
     name: "Busca Unificada",
     slug: "unified-search",
     intent:
-      /\b(busque|busca|buscar|procure|procurar|encontre|encontrar|ache|localize|pesquise)\b[^.?!\n]{0,60}\b(no|nos|na|nas|em|entre)\s+(meus|meu|minhas|minha|nossos|nosso|nossas|nossa|os|as|todas|todos|todo|toda)?\s*(e-?mails?|gmail|drive|slack|notion|calend[aá]rio|canais?|conversas?|mensagens?|tickets?|wiki|documentos? da empresa|arquivos?)\b|\b(o que (decidimos|ficou decidido|foi decidido)|quem (sabe|entende|cuida) (de|sobre|do|da))\b/i,
+      /\b(busque|busca|buscar|procure|procurar|encontre|encontrar|ache|localize|pesquise)\b[^.?!\n]{0,60}\b(no|nos|na|nas|em|entre)\s+(meus|meu|minhas|minha|nossos|nosso|nossas|nossa|os|as|todas|todos|todo|toda)?\s*(e-?mails?|gmail|drive|slack|notion|calend[aá]rio|canais?|conversas?|mensagens?|tickets?|wiki|documentos? da empresa)\b|\b(o que (decidimos|ficou decidido|foi decidido)|quem (sabe|entende|cuida) (de|sobre|do|da))\b/i,
     get description() {
       return t("agents.desc.unifiedSearch");
     },
