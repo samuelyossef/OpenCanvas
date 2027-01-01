@@ -18,11 +18,12 @@ Editorial and conversational workspace built with React and Gemini models. Clean
 ## Documentation
 
 - [CHANGELOG.md](./CHANGELOG.md): what changed in each version.
+- [docs/GUIDE.md](./docs/GUIDE.md): how to use each part of the app (chat, Canvas, Deep Research, agents, connected apps).
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md): how the app and the local server are organized.
 - [docs/RELEASING.md](./docs/RELEASING.md): how versions, tags and releases work.
 - [CONTRIBUTING.md](./CONTRIBUTING.md): how to send a change.
 
-The current version is in `package.json` (`1.0.0`).
+The current version is in `package.json` and in [CHANGELOG.md](./CHANGELOG.md) (`1.1.0`).
 
 ## How to get your key
 
