@@ -75,6 +75,7 @@ import { useChatAgent } from "./components/useChatAgent";
 import { GeminiBusyError, GeminiQuotaError } from "./services/geminiQuota";
 import { getOpenRouterApiKey } from "./config/apiKey";
 import { getFunctionPrefs } from "./config/openrouterPrefs";
+import { readComposioReturn } from "./lib/composioReturn";
 
 // ============================================================================
 // 7. COMPONENTE RAIZ DA APLICAÇÃO (App)
@@ -131,6 +132,13 @@ export function App() {
 
   const [settingsPageOpen, setSettingsPageOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState("agents-skills");
+
+  // Volta da autorização de um app no Composio: abre Configurações > Apps, onde o painel mostra o resultado.
+  useEffect(() => {
+    if (!readComposioReturn(window.location.href)) return;
+    setSettingsSection("apps");
+    setSettingsPageOpen(true);
+  }, []);
 
   const [agentsMd, setAgentsMd] = useState(() => {
     try {
