@@ -460,6 +460,7 @@ export default {
   "agents.desc.proofread": "Fixes spelling, grammar and clarity while keeping the author’s voice and meaning.",
   "agents.desc.translation": "Translates faithfully, keeping formatting, names, code and links.",
   "agents.desc.pdfViewer": "Finds and checks passages by page in attached PDFs, and prepares marks and form fields for you to apply in a PDF reader. The app does not annotate, sign or fill PDFs itself.",
+  "agents.desc.finance": "Helps with month-end close, journal entries, reconciliations, statements, variance analysis and SOX testing from data you provide.",
   "agents.desc.skillCreator": "Creates a new skill, improves an existing one and builds test cases to measure it (the app does not run them automatically).",
   "notif.cat.responses.label": "Completed replies",
   "notif.cat.responses.desc": "When the AI finishes generating a reply.",

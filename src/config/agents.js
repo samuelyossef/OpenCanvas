@@ -204,6 +204,33 @@ description: Traduz textos preservando sentido, formatação, nomes próprios, t
 5. Termos técnicos ambíguos: use a forma mais comum na área e, se houver mais de uma, anote entre parênteses na primeira ocorrência.
 6. Sem comentários extras no meio do texto. Se algo não tiver tradução direta, uma nota no fim, em uma linha.`,
   },
+  // Adaptada das skills de finanças do plugin knowledge-work-plugins, da Anthropic
+  // (finance/skills, commit cda82fc, licença Apache 2.0). Texto reescrito para o app.
+  {
+    id: "finance_accounting",
+    name: "Finanças & Contabilidade",
+    slug: "finance-accounting",
+    intent:
+      /\b(lan[cç]amentos? cont[aá]beis?|journal entry|concilia[cç][aã]o( banc[aá]ria| cont[aá]bil)?|reconcilia(r|tion)|balancete|balan[cç]o patrimonial|dre|demonstra[cç][aã]o de resultado|demonstrativo financeiro|fluxo de caixa|an[aá]lise de varia[cç][aã]o|varia[cç][aã]o (or[cç]ament[aá]ria|de receita|de despesa)|fechamento (do m[eê]s|mensal|cont[aá]bil)|month-end|provis[aã]o|deprecia[cç][aã]o|accruals?|sox|controle interno|auditoria interna|teste de controles?)\b/i,
+    get description() {
+      return t("agents.desc.finance");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: finance-accounting
+description: Apoia fechamento mensal, lançamentos contábeis, conciliações, demonstrativos, análise de variações e testes de controle interno, a partir de dados colados ou enviados pelo usuário. Não é consultoria financeira, contábil ou tributária.
+---
+# Instruções da Skill
+1. Antes de calcular, confirme o período, a moeda, o regime contábil e os dados de entrada. Se faltar um dado que muda o resultado, pergunte; caso contrário, diga a suposição feita.
+2. Sem acesso a ERP, banco ou data warehouse: trabalhe só com o que o usuário colou ou enviou (tabelas, CSV, planilha no Canvas). Diga quando um dado de origem não estiver disponível.
+3. Lançamentos: apresente em tabela com conta, débito, crédito e histórico. Débitos e créditos devem fechar; mostre a diferença se não fecharem. Inclua o tipo (provisão, pré-pagamento, depreciação, folha, receita) e o documento de suporte que falta.
+4. Conciliação: compare saldo do razão com o extrato ou subledger. Liste os itens de conciliação por categoria (em trânsito, erro, duplicidade, tarifa) com valor e idade em dias, e o saldo ajustado no fim.
+5. Demonstrativos: use títulos e totais claros, com comparação com o período anterior ou com o orçamento quando houver os dados. Valores com separador de milhar e duas casas decimais; sinal negativo ou parênteses para saídas.
+6. Variações: decomponha a diferença em preço, volume, taxa ou mix quando os dados permitirem. Sinalize variações acima de um limite que o usuário informar; sem limite, use 10% e R$ 10.000 (ou o equivalente na moeda) como referência inicial e diga que é uma suposição.
+7. Controle interno e SOX: descreva o controle, o risco que ele mitiga, a amostra e o resultado do teste. Classifique falhas como deficiência, deficiência significativa ou fraqueza material apenas com os fatos dados, e diga que a classificação final cabe ao responsável.
+8. Nunca invente valores, contas, CNPJ, datas ou saldos. Use "—" ou colchetes para o que falta.
+9. Termine com uma seção "Antes de usar" que liste o que um profissional qualificado precisa conferir antes de usar o resultado em demonstrações, declarações ou auditoria.`,
+  },
   {
     id: "skill_creator",
     name: "Criador e Avaliador de Skills",
