@@ -542,6 +542,8 @@ export default {
   "agents.start": "Start",
   "agents.empty": "No tasks yet.",
   "agents.working": "Working on it…",
+  "agents.unavailableTitle": "Background agent unavailable",
+  "agents.unavailableText": "The background agent could not start, so the chat answered instead.",
   "agents.searchStep": "Searched the apps",
   "agents.approvalTitle": "Waiting for your approval",
   "agents.approve": "Approve",

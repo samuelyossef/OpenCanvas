@@ -1157,7 +1157,10 @@ export function App() {
             history: baseHistory,
             modelChoice: options.model || getDefaultChatModel(),
             enabledSkills: curSkills,
-          }).catch(() => null);
+          }).catch((err) => {
+            addNotification(t("agents.unavailableTitle"), err?.message || t("agents.unavailableText"), "error");
+            return null;
+          });
           if (task) {
             updateChatById(targetChatId, (prev) => ({
               ...prev,
