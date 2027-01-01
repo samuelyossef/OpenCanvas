@@ -10,6 +10,7 @@ import { DECISION_QUESTIONS } from "../services/gemini";
 import { openRouterDecisions } from "../services/openrouter";
 import { toDecisionsQuestions } from "../services/openrouterDecisions";
 import { needsRouting } from "../lib/utils";
+import { SearchEval } from "./SearchEval";
 
 const { cases } = casesFile;
 const LANGS = ["pt", "en", "es"];
@@ -155,6 +156,8 @@ export function DecisionsEval() {
         );
       })}
       <p>Skill: o Decisions recebe as {OFFERED.length - 1} skills do app.</p>
+
+      <SearchEval />
 
       <h2 style={{ fontSize: 16 }}>Casos e rótulos</h2>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>

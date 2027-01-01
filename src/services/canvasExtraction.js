@@ -190,13 +190,14 @@ export async function loadAttachedCanvasDocument(documentKey) {
 /**
  * Passages of the earlier attached documents of a conversation (keys, most recent first) for a follow-up
  * question, for the prompt: whole documents when they are short, otherwise the best chunks of each in full
- * (see passagesAcross). When the question finds nothing, `rewrite` may offer search words (see passagesWithRewrite).
+ * (see passagesAcross). `rank` may reorder the chunks of long documents and `rewrite` may offer search words
+ * (see passagesWithRewrite).
  * "" when none.
  */
-export async function findDocumentPassages(documentKeys, question, { rewrite = null, recentQuestions = [] } = {}) {
+export async function findDocumentPassages(documentKeys, question, { rewrite = null, rank = null, recentQuestions = [] } = {}) {
   const keys = (Array.isArray(documentKeys) ? documentKeys : [documentKeys]).filter(Boolean);
   const indexes = await Promise.all(keys.map((key) => loadDocumentIndexByKey(key).catch(() => null)));
-  return (await passagesWithRewrite({ indexes, question, recentQuestions, rewrite }))
+  return (await passagesWithRewrite({ indexes, question, recentQuestions, rewrite, rank }))
     .map(({ fileName, where, text }) => `["${fileName}", ${where}]\n${text}`)
     .join("\n\n");
 }

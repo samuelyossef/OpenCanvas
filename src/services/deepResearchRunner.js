@@ -117,12 +117,28 @@ export function synthesisPrompt({ question, findings }) {
   ].join("\n\n");
 }
 
+/** Probability from which the documents answer alone and the web is skipped. Not measured yet. */
+const DOCUMENTS_ALONE_CUT = 0.8;
+
+/** True when the passages answer the subquestion without the web. The decision model judges; without its answer, the word rule. */
+async function documentsAnswer(documentIndex, subquestion, documentsAlone) {
+  const found = documentFindings(documentIndex, subquestion);
+  if (documentsAlone && found.length) {
+    const score = await Promise.resolve().then(() => documentsAlone({ question: subquestion, chunks: found })).catch((err) => {
+      if (err?.name === "AbortError") throw err;
+      return null;
+    });
+    if (score !== null) return score >= DOCUMENTS_ALONE_CUT;
+  }
+  return documentAnswers(documentIndex, subquestion);
+}
+
 /**
  * Builds the `deps` object for runDeepResearch.
  * callText({ prompt, search, signal }) -> { text, sources } is the app's text call, bound to the user's model.
  * callDecisions({ prompt, signal }) -> { complexityScore } | null is the app's Decisions call.
  */
-export function createResearchDeps({ callText, callDecisions, signal, documentIndex = null, checkCoverage = null }) {
+export function createResearchDeps({ callText, callDecisions, signal, documentIndex = null, checkCoverage = null, documentsAlone = null }) {
   return {
     decide: async ({ question }) => {
       try {
@@ -148,7 +164,7 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
 
     worker: async ({ subquestion, question }) => {
       // The attached documents answer it on their own: no web search and no model call; the passages are the findings.
-      if (documentAnswers(documentIndex, subquestion)) {
+      if (await documentsAnswer(documentIndex, subquestion, documentsAlone)) {
         return { findings: documentFindings(documentIndex, subquestion) };
       }
       const result = await callText({ prompt: workerPrompt({ subquestion, question }), search: true, researchRole: "worker", signal });
@@ -224,6 +240,7 @@ export async function runResearchForChat({
   approve,
   documentIndex = null,
   checkCoverage = null,
+  documentsAlone = null,
   resume = null,
   onStatus = () => {},
   onSteps = () => {},
@@ -241,7 +258,7 @@ export async function runResearchForChat({
     pushStep({ type: "coverage", missing: ids.length });
     return ids;
   };
-  const deps = createResearchDeps({ callText, callDecisions, signal, documentIndex, checkCoverage: coverageWithSteps });
+  const deps = createResearchDeps({ callText, callDecisions, signal, documentIndex, checkCoverage: coverageWithSteps, documentsAlone });
   let result;
   try {
     result = await runDeepResearch({

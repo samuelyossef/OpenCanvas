@@ -30,6 +30,7 @@ import { prepareChatMemory } from "./lib/conversationMemory";
 import { mergeChatIntoCanvas } from "./lib/canvasHandoff";
 import { summarizeConversation } from "./services/conversationSummary";
 import { rewriteDocumentQuestion } from "./services/documentQuery";
+import { passagesAnswerAlone, rankPassages } from "./services/passageRanking";
 import { CANVAS_QUICK_ACTIONS, GEMINI_CONTENT_RULES, STORAGE_KEYS } from "./config/constants";
 import { ToastContainer, ToastToneIcon, soundEngine, toastStore, useToasts } from "./lib/notifications";
 import { NotificationsPage } from "./components/NotificationsPage.jsx";
@@ -1090,6 +1091,8 @@ export function App() {
         const documentPassages = earlierDocumentKeys.length
           ? await findDocumentPassages(earlierDocumentKeys, promptText, {
               recentQuestions: earlierQuestions,
+              // Research and the Image button do not use these passages, so they are not ranked.
+              rank: options.research || options.imageMode ? null : (args) => rankPassages({ ...args, signal: controller.signal }),
               rewrite: ({ question, recentQuestions, sample }) =>
                 rewriteDocumentQuestion({
                   question,
@@ -1239,6 +1242,7 @@ export function App() {
             approve: async () => Boolean(options.resumePlan),
             documentIndex,
             checkCoverage: makeCoverageCheck({ signal: controller.signal }),
+            documentsAlone: (args) => passagesAnswerAlone({ ...args, signal: controller.signal }),
             resume: options.resumePlan || null,
             onStatus: (label) => setAgentLiveStatus(label),
             onSteps: (steps) => setLiveResearchSteps(steps),

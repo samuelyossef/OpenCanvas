@@ -14,6 +14,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Changed
 
+- **Search in long documents:** for a follow-up question on documents above 24,000 characters, Decisions reorders the 20 passages found by words and the best 6 go to the model. When none looks good, the question is rewritten once. In research, it also decides whether the documents answer a subquestion without the web. This sends more passages to the active provider and adds Decisions calls, billed to your key.
 - **Routing in three languages:** Decisions now runs for every request in Portuguese, English or Spanish, not only for Portuguese task words. Only greetings, thanks and short acknowledgements skip it, as does the Image button. It is offered every skill that is on (before, seven), sees the last two messages of the person, and starts while attachments are read. This means more Decisions calls, billed to your key.
 - **Vague edits in the Canvas:** a short request with nothing to act on, such as "Improve this." or "Mejora esto.", now gets the question about what to change in English and Spanish too.
 - **Gemini Decision 2:** with Gemini active, Decisions uses `gemini-decision-2` instead of `gemini-decision-1`. The routing cuts were recalibrated on the 90 evaluation cases, for both providers: a skill now needs 0.90 confidence (was 0.60), the Canvas opens from 0.53 (was 0.68), and the Auto mode follows the complexity score from 0.75 confidence (was 0.65). Web and image are unchanged.

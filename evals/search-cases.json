@@ -1,0 +1,125 @@
+{
+ "about": "Questions about public documents of this project (copied to evals/search-docs). expect is a piece of text that the right passage holds.",
+ "cases": [
+  {
+   "id": "s-01",
+   "file": "GUIDE.md",
+   "question": "Which key is mandatory to use most of the app?",
+   "expect": "**Gemini** (required for most features)"
+  },
+  {
+   "id": "s-02",
+   "file": "GUIDE.md",
+   "question": "Where are my PDF files saved?",
+   "expect": "Attached PDFs are kept in your browser"
+  },
+  {
+   "id": "s-03",
+   "file": "GUIDE.md",
+   "question": "How do I see the page a quote came from?",
+   "expect": "use **View original** to open the PDF at that page"
+  },
+  {
+   "id": "s-04",
+   "file": "GUIDE.md",
+   "question": "What happens before the investigation runs its searches?",
+   "expect": "press **Resume research**"
+  },
+  {
+   "id": "s-05",
+   "file": "GUIDE.md",
+   "question": "How many alerts does the history hold?",
+   "expect": "keeps the last 200 items"
+  },
+  {
+   "id": "s-06",
+   "file": "GUIDE.md",
+   "question": "What should I do when a scanned file comes out empty?",
+   "expect": "OCR runs in the browser and can take a while"
+  },
+  {
+   "id": "s-07",
+   "file": "RELEASING.md",
+   "question": "Does removing a provider raise the first number of the version?",
+   "expect": "Breaking change: removing a feature or provider"
+  },
+  {
+   "id": "s-08",
+   "file": "RELEASING.md",
+   "question": "How do I label the commit after merging a release?",
+   "expect": "git tag -a vX.Y.Z"
+  },
+  {
+   "id": "s-09",
+   "file": "RELEASING.md",
+   "question": "May a published tag be deleted if the release is broken?",
+   "expect": "Never move or delete a published tag"
+  },
+  {
+   "id": "s-10",
+   "file": "CONTRIBUTING.md",
+   "question": "What must pass on my machine before sending a pull request?",
+   "expect": "make sure these pass locally"
+  },
+  {
+   "id": "s-11",
+   "file": "CONTRIBUTING.md",
+   "question": "Can I include a sample .env with a key in my change?",
+   "expect": "**Never commit secrets.**"
+  },
+  {
+   "id": "s-12",
+   "file": "CONTRIBUTING.md",
+   "question": "Where should new interface strings go?",
+   "expect": "New interface text goes in `src/i18n/en.js`"
+  },
+  {
+   "id": "s-13",
+   "file": "README.md",
+   "question": "How many backup models can each function have?",
+   "expect": "up to **3 fallbacks**"
+  },
+  {
+   "id": "s-14",
+   "file": "README.md",
+   "question": "Is web searching charged apart from the model?",
+   "expect": "This is billed separately from the model."
+  },
+  {
+   "id": "s-15",
+   "file": "README.md",
+   "question": "What happens to an unfinished background job when the server restarts?",
+   "expect": "After a restart, an unfinished task waits"
+  },
+  {
+   "id": "s-16",
+   "file": "README.md",
+   "question": "Which settings are needed to publish on Vercel?",
+   "expect": "No environment variables are required"
+  },
+  {
+   "id": "s-17",
+   "file": "README.md",
+   "question": "Where does the connected apps proxy run?",
+   "expect": "a small Vercel function (`api/composio.js`)"
+  },
+  {
+   "id": "s-18",
+   "file": "CHANGELOG.md",
+   "question": "From what confidence does a skill get picked now?",
+   "expect": "a skill now needs 0.90 confidence"
+  },
+  {
+   "id": "s-19",
+   "file": "CHANGELOG.md",
+   "question": "Which model is billed when OpenRouter is on and nothing was chosen?",
+   "expect": "`typesafe/jev-1.16` is used and billed"
+  },
+  {
+   "id": "s-20",
+   "file": "CHANGELOG.md",
+   "question": "Do deletion requests about private data reach the coverage check?",
+   "expect": "now send the saved OpenRouter routing preferences"
+  }
+ ]
+}

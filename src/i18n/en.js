@@ -381,7 +381,7 @@ export default {
   "models.heading": "Models and routers",
   "models.subtitle": "Keys, model for each function and routing. Everything is saved instantly in this browser.",
   "models.providerHint": "Choose which provider the app uses. Only one is on at a time; the other stays saved with its key.",
-  "models.decisionsHelp": "Uses the Decisions API to decide format, search, Canvas and research coverage, on the active provider only. With OpenRouter and no model chosen in the Decisions tab, a default model is used. Only greetings and thanks do not use it. Turned off, local rules decide; filling a column still uses it, because you ask for it.",
+  "models.decisionsHelp": "Uses the Decisions API to decide format, search, Canvas, passages of long documents and research coverage, on the active provider only. With OpenRouter and no model chosen in the Decisions tab, a default model is used. Only greetings and thanks do not use it. Turned off, local rules decide; filling a column still uses it, because you ask for it.",
   "models.fallbacksHelp": "One primary model and up to three fallbacks for each function, used when an OpenRouter key is set. Without a key, everything stays on Gemini. Tabs show a green dot when the function already has a model.",
   "instructions.intro": "Permanent rules the model follows in every conversation, in chat and in Canvas. E.g.: “Always call me Sam at the start of each reply.”",
   "instructions.onHint": "On: the instructions below are sent with every call.",

@@ -20,6 +20,7 @@ export const OPENROUTER_FALLBACKS = ["google/gemini-decision-2"];
 const TASKS = {
   routing: { timeoutMs: 1500 },
   coverage: { timeoutMs: 8000 },
+  search: { timeoutMs: 3000 },
   column: { timeoutMs: 15000, manual: true },
 };
 
@@ -52,7 +53,7 @@ function askOpenRouter({ state, questions, signal, timeoutMs }) {
 }
 
 /**
- * task: "routing" | "coverage" | "column". questions use the Gemini format.
+ * task: "routing" | "search" | "coverage" | "column". questions use the Gemini format.
  * Returns { answers, model, provider, usage }, or null when there is no useful answer.
  * Cancellation and a rejected key (401) are errors.
  */
