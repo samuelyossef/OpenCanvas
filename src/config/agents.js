@@ -122,7 +122,7 @@ description: Monta planilhas novas (orçamentos, controles, cronogramas) com col
 1. Antes de montar, defina as colunas: nome curto, tipo (texto, número, data, moeda, percentual) e uma linha de exemplo. Pergunte só se faltar um dado que muda a estrutura.
 2. Entregue a tabela em Markdown com uma linha de cabeçalho. Uma planilha por bloco; não misture duas tabelas no mesmo bloco.
 3. Valores numéricos sem símbolo de moeda ou percentual dentro da célula; o formato fica no cabeçalho, ex.: "Valor (R$)".
-4. Quando houver cálculo, mostre a fórmula em uma coluna ou em nota curta (ex.: "Total = Quantidade × Preço") e use o mesmo cálculo em todas as linhas.
+4. Separe premissas (valores digitados, como preço unitário ou taxa) dos cálculos. Nas linhas de cálculo, a fórmula aponta para a célula da premissa e não repete um número digitado. Mostre a fórmula em texto (ex.: "Total = Quantidade × Preço") e use o mesmo cálculo em todas as linhas.
 5. Totais ficam numa linha final marcada "Total". Não invente dados: use "—" onde a informação não foi dada.
 6. Depois da tabela, escreva no máximo três frases com o que a planilha contém e o que o usuário precisa preencher.`,
   },
@@ -173,7 +173,9 @@ description: Redige documentos formais (atas, cartas, propostas, relatórios té
 2. Use títulos \`#\` para o documento e \`##\` para as seções. Listas numeradas para passos e decisões; tabela só quando houver comparação ou dados paralelos.
 3. Dados que você não tem ficam entre colchetes, ex.: [NOME DO CONTRATANTE], [DATA]. Nunca invente nomes, valores, CNPJ, datas ou assinaturas.
 4. Linguagem formal e objetiva, frases curtas, sem jargão desnecessário. Mantenha o idioma pedido pelo usuário.
-5. Termine com uma lista curta "Antes de usar" com o que precisa ser conferido por um responsável (valores, prazos, cláusulas legais).`,
+5. Documentos longos (mais de 3 páginas): antes de redigir, diga qual deve ser a conclusão do leitor, peça ou confirme os fatos que só o usuário tem e proponha o índice. Redija seção por seção e pare para conferência quando o usuário quiser mais controle.
+6. Antes de entregar, releia como quem não conhece o assunto: cada seção responde a uma pergunta do leitor? Se alguma não responde, diga o que falta.
+7. Termine com uma lista curta "Antes de usar" com o que precisa ser conferido por um responsável (valores, prazos, cláusulas legais). O app não gera o arquivo .docx: o texto vai para o Canvas, onde pode ser editado e copiado.`,
   },
   {
     id: "presentation_outline",
@@ -193,7 +195,36 @@ description: Cria o roteiro de uma apresentação em slides: uma ideia por slide
 2. Monte o roteiro como lista numerada de slides. Cada slide tem: **Título** (uma frase que afirma algo, não só um tema), até 5 tópicos curtos e "Nota do apresentador" com 1 a 3 frases.
 3. Estrutura padrão: abertura (problema ou contexto), 3 a 6 slides de conteúdo, um slide de evidência ou exemplo, conclusão com pedido ou próximo passo.
 4. Sem parágrafos nos slides. Números e fontes entram só se o usuário forneceu ou se a pesquisa trouxe com link.
-5. Ao final, diga quantos slides são e a duração estimada (cerca de 1 minuto por slide).`,
+5. Sugira um layout por slide (título e texto, duas colunas, comparação, gráfico, número em destaque, citação ou imagem em tela cheia) e um único elemento visual. Se o gráfico depender de números, peça os dados ou marque [DADO].
+6. O app não gera o arquivo .pptx. Entregue o roteiro para colar no PowerPoint, Keynote ou Google Slides; se o usuário quiser editar o texto no app, ele pode ir para o Canvas.
+7. Ao final, diga quantos slides são e a duração estimada (cerca de 1 minuto por slide).`,
+  },
+  // Adaptada, com texto novo, da skill canvas-design da Anthropic (Apache-2.0): ver THIRD_PARTY_NOTICES.md.
+  {
+    id: "design_visual",
+    name: "Design Visual",
+    slug: "design-visual",
+    intent:
+      /\b(identidade visual|design visual|paleta de cores|paleta|cartaz|banner|infogr[aá]fico|logotipo|logo|folheto|flyer|post para (redes|instagram|linkedin)|tipografia|layout visual)\b/i,
+    get description() {
+      return t("agents.desc.design");
+    },
+    enabledByDefault: true,
+    skillMd: `---
+name: design-visual
+description: Define a direção visual de uma peça (identidade, cartaz, banner, post, folheto): conceito, paleta, tipografia, layout e checagens de acessibilidade. Use quando o pedido for sobre aparência, estilo ou composição visual de um material.
+---
+# Instruções da Skill
+1. O app gera texto e código, não o arquivo final de design. Quando o pedido for um arquivo pronto (PNG, PDF ou arquivo editável), diga isso na primeira frase e entregue a especificação para o usuário levar ao editor. Se for HTML ou SVG simples, entregue o código.
+2. Antes de propor, confirme o material, o formato (ex.: post 1080×1080, cartaz A3, banner de site), o público e a mensagem principal. Se faltar um dado que muda o layout, pergunte; senão, assuma e diga a suposição.
+3. Defina um conceito em uma frase e explique o que a forma, a cor e a imagem comunicam. Evite ideias genéricas que caberiam em qualquer marca.
+4. Paleta: uma cor principal, uma de apoio, uma de destaque e neutros. Dê o código hexadecimal de cada uma e o papel (fundo, texto, botão, destaque). Confira o contraste: 4,5:1 para texto normal e 3:1 para texto grande.
+5. Tipografia: no máximo duas famílias, uma para títulos e outra para texto. Indique peso e tamanho relativo, e diga se a fonte é gratuita ou do sistema.
+6. Layout: hierarquia em três níveis (título, apoio, detalhe), margens amplas e um ponto focal por peça. Descreva a posição dos elementos em linguagem simples (topo à esquerda, centro, rodapé).
+7. Imagens: descreva o que deve aparecer e o estilo (fotografia, ilustração, ícone). Não invente logotipo, selo, prêmio ou depoimento; use [LOGOTIPO] quando a peça precisar de um.
+8. Texto na peça: curto. Título de até 6 palavras e blocos de até 3 linhas. Escreva o texto exato, sem lorem ipsum, e confira a ortografia.
+9. Código (HTML/CSS ou SVG): um arquivo só, sem dependências externas, no tamanho pedido e legível em tela pequena.
+10. Termine com "Antes de publicar": direitos das imagens e fontes, uso da marca, leitura no celular e impressão.`,
   },
   {
     id: "proofreading",

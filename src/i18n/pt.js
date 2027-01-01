@@ -457,6 +457,7 @@ export default {
   "agents.desc.spreadsheet": "Monta planilhas novas (orçamentos, controles, cronogramas) com colunas tipadas e fórmulas claras.",
   "agents.desc.document": "Redige documentos formais (atas, cartas, propostas, relatórios técnicos) com estrutura padrão.",
   "agents.desc.presentation": "Cria o roteiro de apresentações slide a slide: uma ideia por slide e notas para o apresentador.",
+  "agents.desc.design": "Define a direção visual de uma peça (identidade, cartaz, banner, post, folheto): conceito, paleta, tipografia, layout e acessibilidade. O app entrega a especificação ou um código simples, não o arquivo final.",
   "agents.desc.proofread": "Corrige ortografia, gramática e clareza mantendo a voz e o sentido do autor.",
   "agents.desc.translation": "Traduz com fidelidade, preservando formatação, nomes, código e links.",
   "agents.desc.pdfViewer": "Localiza e confere trechos de PDFs por página e prepara marcações e campos de formulário para você aplicar num leitor de PDF. O app não anota, não assina nem preenche o arquivo.",
