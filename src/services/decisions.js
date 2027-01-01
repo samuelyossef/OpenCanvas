@@ -6,7 +6,7 @@ import { getFunctionPrefs } from "../config/openrouterPrefs.js";
 import { logEvent } from "../lib/activityLog.js";
 import { openRouterDecisions } from "./openrouter.js";
 import { toDecisionsQuestions } from "./openrouterDecisions.js";
-import { fetchWithAttemptTimeout } from "./requestAttempt.js";
+import { fetchBuffered, fetchWithAttemptTimeout } from "./requestAttempt.js";
 import { t } from "../i18n/index.js";
 
 const GEMINI_MODEL = "gemini-decision-1";
@@ -25,7 +25,7 @@ const TASKS = {
 
 async function askGemini({ state, questions, signal, timeoutMs }) {
   const response = await fetchWithAttemptTimeout(
-    fetch,
+    fetchBuffered,
     URL_GEMINI,
     { method: "POST", headers: geminiHeaders(), body: JSON.stringify({ model: GEMINI_MODEL, input: state, questions }) },
     { signal, timeoutMs }

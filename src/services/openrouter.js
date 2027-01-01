@@ -4,7 +4,7 @@ import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { getOpenRouterApiKey } from "../config/apiKey.js";
 import { logEvent } from "../lib/activityLog.js";
 import { buildModelFields, buildProvider, runWithModelFallback } from "./openrouterRouting.js";
-import { fetchWithAttemptTimeout, isNetworkFailure } from "./requestAttempt.js";
+import { fetchBuffered, fetchWithAttemptTimeout, isNetworkFailure } from "./requestAttempt.js";
 import { decisionCandidates, isRetryableDecisionStatus } from "./openrouterDecisions.js";
 import { DEFAULT_ROUTING, getOpenRouterPrefs } from "../config/openrouterPrefs.js";
 import { fetchCatalog, supportsImageEdit } from "./openrouterCatalog.js";
@@ -626,7 +626,7 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
     if (Object.keys(provider).length) body.provider = provider;
     try {
       const res = await fetchWithAttemptTimeout(
-        fetch,
+        fetchBuffered,
         URL_DECISIONS,
         {
           method: "POST",

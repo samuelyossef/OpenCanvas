@@ -110,3 +110,14 @@ test("roteamento: o que não foi respondido fica sem valor, e nada respondido va
   assert.equal(partial.summaryBadge, "gemini-decision-1 (90%)");
   assert.equal(await route({ intent: { type: "refusal" } }), null);
 });
+
+// Headers arrive at once and the body never does; like fetch, the stream errors when the signal aborts.
+const stalledBody = (init) =>
+  new Response(new ReadableStream({ start: (c) => init.signal.addEventListener("abort", () => c.error(new DOMException("x", "AbortError"))) }));
+
+test("o tempo limite cobre a leitura do corpo, e o OpenRouter passa ao reserva", { timeout: 8000 }, async () => {
+  const { result, sent } = await run({ provider: "openrouter", responses: [stalledBody, ok("b")] });
+  assert.equal(sent.length, 2);
+  assert.equal(result.model, "b");
+  assert.equal((await run({ responses: [stalledBody] })).result, null);
+});

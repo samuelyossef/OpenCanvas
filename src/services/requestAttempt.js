@@ -33,6 +33,15 @@ function attemptTimeoutError(timeoutMs) {
 }
 
 /**
+ * fetch that resolves only after the whole body arrived, so an attempt time limit also covers the body.
+ * Not for streaming calls.
+ */
+export async function fetchBuffered(url, init) {
+  const res = await fetch(url, init);
+  return new Response((await res.text()) || null, { status: res.status, headers: res.headers });
+}
+
+/**
  * fetch com tempo limite por tentativa. O tempo conta até chegarem os cabeçalhos da resposta.
  * Cancelar pelo `signal` do usuário continua valendo, inclusive durante a leitura do corpo.
  */
