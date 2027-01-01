@@ -26,6 +26,7 @@ import { fetchWithAttemptTimeout, sendWithReserve } from "./requestAttempt.js";
 import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
 import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
+import { spreadsheetSummary } from "../lib/spreadsheetSummary.js";
 import { attachmentBody } from "../lib/attachmentBody.js";
 import { getOcrEnabled } from "../config/ocrPrefs.js";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, pickIntentSkill } from "../config/agents.js";
@@ -429,8 +430,10 @@ async function callGeminiTextAPIImpl({
         const truncated = cut
           ? `\n[trecho truncado: ${body.length} de ${extracted.text.length} caracteres enviados, com os trechos mais relevantes para a pergunta]`
           : "";
+        // Planilha grande: o texto acima cabe só uma fração das linhas, então vai junto um resumo calculado sobre todas.
+        const summary = spreadsheetSummary(extracted.text, { singleSheet: desc.category === "csv" });
         userParts.push({
-          text: `${prefix}:\n\`\`\`${desc.label.toLowerCase()}\n${body}\n\`\`\`${truncated}`,
+          text: `${prefix}:\n\`\`\`${desc.label.toLowerCase()}\n${body}\n\`\`\`${truncated}${summary ? `\nResumo calculado sobre todas as linhas (use para somas, médias e totais):\n${summary}` : ""}`,
         });
         if (extracted.notice) userParts.push({ text: `[Aviso sobre "${f.name}": ${extracted.notice}]` });
       } else {
