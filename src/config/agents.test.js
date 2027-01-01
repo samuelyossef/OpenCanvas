@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_SKILLS, NO_AGENT_SKILLS, agentSkillFiles, pickIntentSkill } from "./agents.js";
+import { AGENT_SKILLS, NO_AGENT_SKILLS, agentSkillFiles, pickIntentSkill, resolveChatSkillId } from "./agents.js";
 
 const ids = (prompt, enabled) => pickIntentSkill(prompt, enabled)?.id ?? null;
 
@@ -127,4 +127,30 @@ test("a generic word like 'agente' does not send a spreadsheet request to anothe
 test("NO_AGENT_SKILLS turns every skill off, for internal calls", () => {
   assert.equal(ids("faça uma planilha de orçamento", NO_AGENT_SKILLS), null);
   assert.equal(Object.keys(agentSkillFiles(NO_AGENT_SKILLS)).length, 0);
+});
+
+test("the HR request goes to the HR skill even when the decision model picks the writing skill", () => {
+  const picked = resolveChatSkillId({
+    prompt: "Monte um roteiro de entrevista para contratar um analista de RH.",
+    decisionSkill: "editorial_writer",
+  });
+  assert.equal(picked, "hr_people");
+});
+
+test("the decision model's choice is used only when no intent skill matches", () => {
+  assert.equal(resolveChatSkillId({ prompt: "Como está o tempo hoje?", decisionSkill: "editorial_writer" }), "editorial_writer");
+  assert.equal(resolveChatSkillId({ prompt: "Como está o tempo hoje?", decisionSkill: "none" }), null);
+});
+
+test("a skill switched off is never chosen, by intent or by the decision model", () => {
+  const off = { finance_accounting: false };
+  assert.equal(resolveChatSkillId({ prompt: "Como calcular o fluxo de caixa do mês?", enabledSkills: off }), null);
+  assert.equal(resolveChatSkillId({ prompt: "Como está o tempo hoje?", decisionSkill: "finance_accounting", enabledSkills: off }), null);
+});
+
+test("basic chat, Research and spreadsheets keep their priority", () => {
+  assert.equal(resolveChatSkillId({ basic: true, prompt: "Monte uma planilha de orçamento", decisionSkill: "research_agent" }), null);
+  assert.equal(resolveChatSkillId({ research: true, prompt: "Monte um roteiro de entrevista para um analista de RH" }), "research_agent");
+  assert.equal(resolveChatSkillId({ hasTabularData: true, prompt: "Some a coluna de valores" }), "data_analyst");
+  assert.equal(resolveChatSkillId({ prompt: "Use a API do Gemini para gerar imagem" }), "gemini_dev_expert");
 });

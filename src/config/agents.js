@@ -34,6 +34,35 @@ export function pickIntentSkill(prompt, enabledSkills = {}) {
   return AGENT_SKILLS.find(matches) || null;
 }
 
+/**
+ * Escolhe a skill do chat para uma mensagem. Pesquisa e planilha vêm primeiro (ligadas pelo
+ * usuário), depois Gemini e a intenção do próprio texto. A escolha do modelo de decisão é só o
+ * último recurso: ela é genérica e mandava "roteiro de entrevista ... analista de RH" para a
+ * skill de edição. Skill desligada nunca é escolhida.
+ */
+export function resolveChatSkillId({
+  basic = false,
+  research = false,
+  hasTabularData = false,
+  prompt = "",
+  enabledSkills = {},
+  decisionSkill = null,
+} = {}) {
+  if (basic) return null;
+  const on = (id) => Boolean(id) && enabledSkills[id] !== false;
+  if (research && on("research_agent")) return "research_agent";
+  if (hasTabularData && on("data_analyst")) return "data_analyst";
+  if (
+    /\b(gemini|ai studio|@google\/genai|decisions api|nano banana)\b/i.test(prompt || "") &&
+    on("gemini_dev_expert")
+  ) {
+    return "gemini_dev_expert";
+  }
+  const byIntent = pickIntentSkill(prompt, enabledSkills);
+  if (byIntent) return byIntent.id;
+  return on(decisionSkill) && AGENT_SKILLS.some((skill) => skill.id === decisionSkill) ? decisionSkill : null;
+}
+
 /** Catálogo de Skills modulares (SKILL.md) carregadas sob demanda (Progressive Disclosure) */
 export const AGENT_SKILLS = [
   {
