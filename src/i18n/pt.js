@@ -64,6 +64,8 @@ export default {
   "app.imageUpdatedCanvas": "Imagem atualizada no Canvas.",
   "app.docUpdatedCanvas": "Documento atualizado no Canvas.",
   "app.canvasNoChange": "O modelo não devolveu o documento, então o Canvas não foi alterado.",
+  "app.canvasJsonRetry": "Sua última resposta não era um JSON válido. Responda de novo só com o objeto JSON {\"resposta\": \"...\", \"documento\": \"...\" | null}, sem texto em volta.",
+  "app.canvasEditNotApplied": "O modelo não devolveu uma edição legível, então o Canvas não foi alterado. Tente o pedido de novo.",
   "app.canvasTurnFailed": "O documento não foi alterado: {message}",
   "canvas.pdfPagesMissing": "O PDF original não está guardado neste navegador. Anexe o arquivo de novo para ver as páginas.",
   "pdf.openOriginal": "Ver original",

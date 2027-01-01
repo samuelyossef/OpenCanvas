@@ -49,7 +49,7 @@ import { shouldGenerateImage } from "./lib/intentRouting.js";
 import { allowsChartInChat, CHART_NOT_ALLOWED_RULE } from "./lib/chartIntent.js";
 import { isToolUseStep, needsTask } from "./lib/requestMode.js";
 import { hasCanvasChart, hasCanvasTables } from "./lib/canvasSpreadsheet";
-import { parseCanvasReply } from "./lib/canvasTurn";
+import { isBrokenCanvasReply, parseCanvasReply } from "./lib/canvasTurn";
 import "./lib/fileExtraction";
 import {
   WORKBOOK_MIME_TYPE,
@@ -1765,20 +1765,25 @@ ${currentCanvas.content || ""}
 
 ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento do Canvas, página por página. Responda o pedido no chat, de forma curta, sem repetir o documento, e use \"documento\": null, a menos que o usuário peça uma alteração.\n\n" : ""}Instrução: responda SEMPRE com um JSON válido, sem texto fora dele, no formato {"resposta":"mensagem curta para o chat do Canvas","documento":"texto completo e atualizado do documento em Markdown, ou null"}. Use "documento" somente quando o usuário pedir uma alteração real do documento; nesse caso mantenha a formatação limpa em Markdown. Para perguntas, esclarecimentos, confirmações ou explicações, use "documento": null e escreva a resposta em "resposta". Nunca coloque perguntas ou comentários dentro de "documento". Quando o usuário pedir gráfico ou tabela de dados, inclua um bloco de código com a linguagem "chart" contendo JSON válido no formato {"type":"bar"|"line"|"area"|"pie","title":"...","xKey":"coluna de categorias","series":["coluna numérica"],"data":[{...}]}; nunca use imagem para gráfico. Quando o documento usar texto do bloco "Texto reconhecido por OCR local", cite a fonte no próprio texto, logo após cada trecho usado, no formato [Fonte: "arquivo", página N] (sem página, use [Fonte: "arquivo"]); não invente fontes.`;
 
-        const result = await callGeminiTextAPI({
-          prompt: promptText,
-          history: canvasMemory.history,
-          contextSummary: canvasMemory.summary,
-          files,
-          modelChoice: options.model || getDefaultChatModel(),
-          search: Boolean(options.search),
-          research: Boolean(options.research),
-          isIncrementalEdit: hasExistingDoc,
-          agentsMd: curAgentsMd,
-          enabledSkills: curSkills,
-          systemInstruction: canvasSystemPrompt,
-          signal: controller.signal,
-        });
+        const callCanvasModel = (retryNote = "") =>
+          callGeminiTextAPI({
+            prompt: retryNote ? `${promptText}\n\n${retryNote}` : promptText,
+            history: canvasMemory.history,
+            contextSummary: canvasMemory.summary,
+            files,
+            modelChoice: options.model || getDefaultChatModel(),
+            search: Boolean(options.search),
+            research: Boolean(options.research),
+            isIncrementalEdit: hasExistingDoc,
+            agentsMd: curAgentsMd,
+            enabledSkills: curSkills,
+            systemInstruction: canvasSystemPrompt,
+            signal: controller.signal,
+          });
+        let result = await callCanvasModel();
+        // JSON quebrado: uma nova tentativa, com o aviso. Se ainda não lê, o Canvas não muda e o chat avisa.
+        if (isBrokenCanvasReply(result.text)) result = await callCanvasModel(t("app.canvasJsonRetry"));
+        const editNotApplied = isBrokenCanvasReply(result.text);
 
         // Conversa vai para o chat do Canvas; só "documento" substitui o texto. Respostas vazias ou não estruturadas não apagam nada.
         const reply = parseCanvasReply(result.text);
@@ -1790,6 +1795,7 @@ ${extractedDoc ? "O conteúdo do arquivo anexado já foi colocado no documento d
             ? validateDocumentCitations(reply.document, knownDocumentPages).text
             : reply.document;
         const chatText =
+          editNotApplied ? t("app.canvasEditNotApplied") :
           reply.chat ||
           (nextContent
             ? t("app.docUpdatedCanvas")
