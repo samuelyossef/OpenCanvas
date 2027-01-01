@@ -9,7 +9,7 @@ import { buildDecisionsText } from "../services/decisionsInput";
 import { DECISION_QUESTIONS } from "../services/gemini";
 import { openRouterDecisions } from "../services/openrouter";
 import { toDecisionsQuestions } from "../services/openrouterDecisions";
-import { isTaskRequest } from "../lib/utils";
+import { needsRouting } from "../lib/utils";
 
 const { cases } = casesFile;
 const LANGS = ["pt", "en", "es"];
@@ -105,8 +105,8 @@ export function DecisionsEval() {
       {busy && <p>Rodando {busy}…</p>}
       {failure && <p style={{ color: "#b00020" }}>{failure}</p>}
       <p>
-        Hoje o app só chama o Decisions quando o filtro local vê uma tarefa:{" "}
-        {LANGS.map((lang) => `${lang} ${cases.filter((c) => c.lang === lang && isTaskRequest(c.text, c.files ?? [])).length}/30`).join(" · ")}.
+        O app chama o Decisions quando o filtro local vê mais que saudação ou agradecimento:{" "}
+        {LANGS.map((lang) => `${lang} ${cases.filter((c) => c.lang === lang && needsRouting(c.text, c.files ?? [])).length}/30`).join(" · ")}.
       </p>
 
       {sources.map(({ name, raws, offered, rows }) => {
@@ -154,7 +154,7 @@ export function DecisionsEval() {
           </section>
         );
       })}
-      <p>Skill: o Decisions hoje oferece {OFFERED.length - 1} das skills; para os modelos, rótulo fora delas conta como “none”.</p>
+      <p>Skill: o Decisions recebe as {OFFERED.length - 1} skills do app.</p>
 
       <h2 style={{ fontSize: 16 }}>Casos e rótulos</h2>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>

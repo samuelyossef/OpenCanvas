@@ -44,7 +44,7 @@ import {
   shouldShowInApp,
 } from "./lib/notificationPrefs";
 import { getDefaultChatModel, getDefaultImageModel, isDecisionsEnabled } from "./config/modelPrefs";
-import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, isTaskRequest, sanitizeChatsForStorage } from "./lib/utils";
+import { cn, createEmptyChat, extractDocumentTitle, getFileDescriptor, isDocumentWorthy, needsRouting, sanitizeChatsForStorage } from "./lib/utils";
 import { buildTabularPreview } from "./lib/dataParsers.js";
 import { shouldGenerateImage } from "./lib/intentRouting.js";
 import { allowsChartInChat, CHART_NOT_ALLOWED_RULE } from "./lib/chartIntent.js";
@@ -69,7 +69,7 @@ import { withFormulaValuesSafe } from "./lib/formulaCache";
 
 import { chatSkillContext, workbookChatRule } from "./lib/chatSkillContext";
 import { AGENT_SKILLS, DEFAULT_AGENTS_MD, NO_AGENT_SKILLS, resolveChatSkillId } from "./config/agents";
-import { callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
+import { askVagueEdit, callGeminiDecisionsAPI, callGeminiStructuredCanvasAction, callGeminiTTSAPI, callGeminiTextAPI, callNanoBananaImageAPI, generateImageWithOpenRouter } from "./services/gemini";
 import { appChatTools, runConfirmedAppAction } from "./services/composioApps";
 import { createTask, serverAvailable, shouldUseAgent, taskState } from "./services/agentTasks.js";
 import { useChatAgent } from "./components/useChatAgent";
@@ -1058,6 +1058,13 @@ export function App() {
             return;
           }
         }
+        const earlierQuestions = (baseHistory || []).filter((m) => m.role === "user").map((m) => m.text).slice(-2);
+        const askRouting = () =>
+          callGeminiDecisionsAPI({ prompt: promptText, files, earlier: earlierQuestions, enabledSkills: curSkills, signal: controller.signal });
+        // Started before the attachments are read, so the two waits overlap. The Image button needs no routing.
+        const routing = isDecisionsEnabled() && !options.imageMode && needsRouting(promptText, files) ? askRouting() : null;
+        routing?.catch(() => {}); // a failure is thrown where the answer is awaited
+
         // Documents attached in this chat (PDF, Word, PowerPoint): the text is indexed for follow-up questions
         // and kept for the "open in Canvas" button. A read error is shown, and the send goes on with the files.
         const attachedDocFiles = files.filter(isCanvasDocumentFile);
@@ -1082,7 +1089,7 @@ export function App() {
         // When the question finds nothing in those documents, the chat's model may write search words for it (one call).
         const documentPassages = earlierDocumentKeys.length
           ? await findDocumentPassages(earlierDocumentKeys, promptText, {
-              recentQuestions: (baseHistory || []).filter((m) => m.role === "user").map((m) => m.text).slice(-2),
+              recentQuestions: earlierQuestions,
               rewrite: ({ question, recentQuestions, sample }) =>
                 rewriteDocumentQuestion({
                   question,
@@ -1101,14 +1108,7 @@ export function App() {
           : promptText;
         const citationNote = attachedDoc && promptText.trim() ? DOCUMENT_CITATION_RULE : "";
 
-        // The Decisions API only runs for tasks. Simple conversation skips this extra call.
-        const decisionInsights = isDecisionsEnabled() && isTaskRequest(promptText, files)
-          ? await callGeminiDecisionsAPI({
-              prompt: promptText,
-              files,
-              signal: controller.signal,
-            })
-          : null;
+        const decisionInsights = await routing;
 
         const hasImageFile = files.some((f) => getFileDescriptor(f).category === "image");
         const wantsImage = shouldGenerateImage({
@@ -1234,8 +1234,7 @@ export function App() {
             callText: researchCall,
             // Research always asks the router, even when the chat would not have called it.
             callDecisions: async () =>
-              decisionInsights ??
-              (await callGeminiDecisionsAPI({ prompt: promptText, files, signal: controller.signal })),
+              decisionInsights ?? (await askRouting()),
             // The plan is shown in the chat as a card; the run continues only when the person resumes it.
             approve: async () => Boolean(options.resumePlan),
             documentIndex,
@@ -1784,9 +1783,18 @@ export function App() {
         }
 
         // Pedido genérico de edição ("Melhore isso."): pergunta o que mudar antes de o modelo reescrever o texto.
-        // The gate is Portuguese-only (isVagueEdit), so the question falls back to Portuguese when the language is not detected.
+        // isVagueEdit reads Portuguese; the decision model covers short requests in other words and languages.
         // Repeating a vague request is not an answer: it asks again. An answer has criteria, or says "pode decidir".
-        if (hasExistingDoc && files.length === 0 && isVagueEdit(promptText)) {
+        if (
+          hasExistingDoc &&
+          files.length === 0 &&
+          (isVagueEdit(promptText) ||
+            (await askVagueEdit({
+              prompt: promptText,
+              earlier: baseCanvasMessages.filter((m) => m.role === "user").map((m) => m.text).slice(-2),
+              signal: controller.signal,
+            })))
+        ) {
           updateChatById(targetChatId, (prev) => ({
             ...prev,
             canvasMessages: [

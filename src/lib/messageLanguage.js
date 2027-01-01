@@ -2,8 +2,8 @@
 // Returns "pt", "es", "en", or null when the text does not say (for example, a file with no message).
 const WORDS = {
   pt: ["não", "você", "uma", "para", "com", "que", "isso", "são", "então", "por", "favor", "minha", "meu", "está", "obrigado", "também", "qual", "do", "da", "é"],
-  es: ["usted", "puedes", "una", "para", "con", "que", "por", "favor", "mi", "está", "gracias", "también", "los", "las", "sí", "cuál", "el", "es"],
-  en: ["the", "and", "is", "you", "this", "what", "how", "can", "please", "with", "of", "to", "my", "thanks"],
+  es: ["usted", "puedes", "una", "para", "con", "que", "por", "favor", "mi", "está", "gracias", "también", "los", "las", "sí", "cuál", "el", "es", "esto"],
+  en: ["the", "and", "is", "you", "this", "what", "how", "can", "please", "with", "of", "to", "my", "thanks", "it"],
 };
 
 export function detectMessageLanguage(text) {

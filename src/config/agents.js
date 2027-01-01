@@ -89,6 +89,7 @@ export function resolveChatSkillId({
 export const AGENT_SKILLS = [
   {
     id: "gemini_dev_expert",
+    route: "Building with the Gemini API, Google AI Studio, the @google/genai SDK, or AI agents.",
     name: "Arquiteto Gemini API & SDK",
     slug: "gemini-api-dev",
     get description() {
@@ -106,6 +107,7 @@ description: Especialista em Google AI Studio, SDK @google/genai, Interactions A
   },
   {
     id: "research_agent",
+    route: "In-depth web research: multi-source synthesis, market or trend reports, facts to investigate.",
     name: "Pesquisador Profundo (Deep Research)",
     slug: "deep-research",
     get description() {
@@ -125,6 +127,7 @@ description: Pesquisa aprofundada com fontes verificadas e relatório estruturad
   },
   {
     id: "data_analyst",
+    route: "Simple questions and calculations on CSV, JSON or spreadsheet data: sums, averages, filters.",
     name: "Analista de Dados & Python Sandbox",
     slug: "data-analyst",
     get description() {
@@ -143,6 +146,7 @@ description: Responde perguntas e faz cálculos sobre planilhas (Excel, ODS, CSV
   },
   {
     id: "editorial_writer",
+    route: "Drafting or rewriting general or creative texts: articles, essays, poems, e-mails, posts.",
     name: "Editor Executivo & Canvas",
     slug: "editorial-canvas",
     get description() {
@@ -162,6 +166,7 @@ description: Redação editorial de alta legibilidade pronta para edição colab
   // desta planilha" pedem leitura, não um contrato ou uma planilha nova.
   {
     id: "document_comparison",
+    route: "Comparing two or more documents, contracts, versions or files and listing the differences.",
     name: "Comparador de Documentos",
     slug: "document-comparison",
     worksWithData: true,
@@ -190,6 +195,7 @@ description: Compara dois ou mais documentos anexados ou colados (contratos, ver
   },
   {
     id: "deep_data_analysis",
+    route: "In-depth analysis of a dataset or spreadsheet: trends, segments, anomalies, correlations.",
     name: "Análise Profunda de Dados",
     slug: "deep-data-analysis",
     worksWithData: true,
@@ -217,6 +223,7 @@ description: Análise aprofundada de planilhas (Excel, ODS, CSV), JSON e tabelas
   },
   {
     id: "data_charts",
+    route: "Creating a chart from data, or explaining what a chart shows.",
     name: "Gráficos de Dados",
     slug: "data-charts",
     worksWithData: true,
@@ -243,6 +250,7 @@ description: Cria gráficos de barras, linha, área e pizza a partir de planilha
 
   {
     id: "spreadsheet_builder",
+    route: "Building a new spreadsheet: budgets, trackers, schedules, with columns and formulas.",
     name: "Montador de Planilhas",
     slug: "spreadsheet-builder",
     intent: /\b(planilha|planilhas|excel|xlsx|csv|or[cç]amento|cronograma|controle financeiro|tabela de (controle|custos|pre[cç]os))\b/i,
@@ -266,6 +274,7 @@ description: Monta planilhas novas (orçamentos, controles, cronogramas) com col
   // Vem antes de formal_document para que "carta de oferta" caia aqui, não na carta genérica.
   {
     id: "hr_people",
+    route: "Human resources: hiring, interviews, offers, onboarding, performance reviews, HR policies, pay.",
     worksWithData: true,
     name: "Pessoas e RH",
     slug: "recursos-humanos",
@@ -294,6 +303,7 @@ description: Apoia o trabalho de pessoas e RH, com vagas e entrevistas, carta of
   },
   {
     id: "formal_document",
+    route: "Formal documents: minutes, official letters, proposals, technical reports, terms, resumes.",
     name: "Documentos Formais",
     slug: "formal-document",
     intent: /\b(ata|contrato|proposta comercial|carta|of[ií]cio|memorando|relat[oó]rio t[eé]cnico|procura[cç][aã]o|termo de|documento formal|curr[ií]culo|cv)\b/i,
@@ -316,6 +326,7 @@ description: Redige documentos formais (atas, cartas, propostas, relatórios té
   },
   {
     id: "presentation_outline",
+    route: "Outlining a slide presentation or a pitch deck.",
     name: "Roteiro de Apresentações",
     slug: "presentation-outline",
     intent: /\b(apresenta[cç][aã]o|apresenta[cç][oõ]es|slides?|slide deck|pitch|powerpoint|pptx|keynote)\b/i,
@@ -339,6 +350,7 @@ description: Cria o roteiro de uma apresentação em slides, com uma ideia por s
   // Adaptada, com texto novo, da skill canvas-design da Anthropic (Apache-2.0): ver THIRD_PARTY_NOTICES.md.
   {
     id: "design_visual",
+    route: "Visual direction of a poster, banner, flyer or brand: concept, colors, typography, layout.",
     name: "Design Visual",
     slug: "design-visual",
     intent:
@@ -365,6 +377,7 @@ description: Define a direção visual de uma peça (identidade, cartaz, banner,
   },
   {
     id: "proofreading",
+    route: "Fixing spelling, grammar, punctuation and clarity of a text, keeping the author's voice.",
     name: "Revisor de Texto",
     slug: "proofreading",
     // Código fica de fora: "corrija o bug" não é revisão de texto.
@@ -386,6 +399,7 @@ description: Revisa ortografia, gramática, pontuação e clareza de um texto ma
   },
   {
     id: "translation",
+    route: "Translating a text into another language.",
     worksWithData: true,
     name: "Tradutor Fiel",
     slug: "translation",
@@ -410,6 +424,7 @@ description: Traduz textos preservando sentido, formatação, nomes próprios, t
   // (finance/skills, commit cda82fc, licença Apache 2.0). Texto reescrito para o app.
   {
     id: "finance_accounting",
+    route: "Accounting and finance work: month close, journal entries, reconciliations, financial statements.",
     worksWithData: true,
     name: "Finanças & Contabilidade",
     slug: "finance-accounting",
@@ -436,6 +451,7 @@ description: Apoia fechamento mensal, lançamentos contábeis, conciliações, d
   },
   {
     id: "skill_creator",
+    route: "Creating, improving or evaluating an agent skill (SKILL.md).",
     worksWithData: true,
     name: "Criador e Avaliador de Skills",
     slug: "skill-creator",
@@ -464,6 +480,7 @@ description: Cria uma skill nova, melhora uma existente e monta casos de teste c
   // O app não tem o visualizador interativo nem o servidor MCP do plugin: esta versão cobre só o que o app faz.
   {
     id: "pdf_viewer",
+    route: "Working on an attached PDF: finding pages, highlighting, annotating, signing or filling it.",
     name: "Leitor de PDF",
     slug: "pdf-viewer",
     intent: /\b(anot\w*|destaqu\w*|highlight\w*|annotat\w*|assin\w*|sign(s|ed|ing)?|carimb\w*|stamp\w*|preench\w*|fill\w*|abr(a|e|ir)|visualiz\w*|marqu\w*)\b[^.?!\n]{0,40}\bpdf\b|\bpdf\b[^.?!\n]{0,40}\b(anot\w*|destaqu\w*|assin\w*|carimb\w*|preench\w*|marqu\w*|highlight\w*|annotat\w*|sign(s|ed|ing)?|stamp\w*|fill\w*)\b/i,
@@ -489,6 +506,7 @@ description: Ajuda a localizar, conferir e marcar trechos de PDFs anexados, por 
     // Adaptada de enterprise-search (anthropics/knowledge-work-plugins, Apache-2.0).
     // Ver THIRD_PARTY_NOTICES.md. Fica por último: outras skills por tema têm prioridade.
     id: "unified_search",
+    route: "Finding where something was said, decided or written, across files, the web and connected apps.",
     name: "Busca Unificada",
     slug: "unified-search",
     intent:

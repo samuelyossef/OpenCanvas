@@ -52,3 +52,8 @@ test("a newer message in the other list decides, by timestamp", () => {
   assert.equal(languageForReply("", chat, canvas), "es");
   assert.equal(languageForReply("", canvas, chat), "es");
 });
+
+test("pedidos curtos de edição em inglês e espanhol dizem o idioma", () => {
+  assert.equal(detectMessageLanguage("Improve it."), "en");
+  assert.equal(detectMessageLanguage("Mejora esto."), "es");
+});

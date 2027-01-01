@@ -528,18 +528,16 @@ export function parseSortableNumber(val = "") {
   return Number.isFinite(num) ? num : null;
 }
 
-/**
- * Decides whether to call the Decisions API. It should only run for tasks
- * (documentos, tabelas, pesquisa, código, workspace, imagem, anexos).
- * Conversa simples, saudações e perguntas curtas vão direto ao roteamento padrão.
- */
-const TASK_PATTERN =
-  /\b(escreva|escreve|resuma|resume|crie|cria|gere|gera|desenhe|ilustre|compare|comparar|planeje|planejar|analise|analisar|tabela|planilha|csv|código|codigo|programe|script|função|funcao|e-?mail|rascunhe|rascunho|traduza|pesquise|pesquisar|busque|documento|canvas|agenda|calend[aá]rio|drive|gmail|docs|sheets|imagem|reescreva|revise|corrija|edite|passo a passo|etapas|lista|roteiro)\b/i;
+// Greetings, thanks and short acknowledgements in Portuguese, English and Spanish: there is nothing to route.
+const SMALL_TALK =
+  /^(?:(?:oi|olá|ola|opa|e a[ií]|bom dia|boa tarde|boa noite|tudo (?:bem|bom|certo)|como vai|(?:muito )?obrigad[oa]|valeu|vlw|sim|não|ok|okay|blz|beleza|certo|entendi|perfeito|ótimo|legal|pode|tchau|até (?:mais|logo)|hi|hey|hello|there|good (?:morning|afternoon|evening|night)|how are you|thanks(?: a lot)?|thank you|thx|yes|no|great|cool|nice|got it|bye|hola|buenos d[ií]as|buenas(?: tardes| noches)?|qu[eé] tal|c[oó]mo est[aá]s|(?:muchas )?gracias|s[ií]|vale|genial|perfecto|adi[oó]s)(?=[\s,.!?¿¡…]|$)[\s,.!?¿¡…]*)+$/iu;
 
-export function isTaskRequest(prompt = "", files = []) {
-  const text = String(prompt || "").trim();
+/**
+ * Decides whether to call the Decisions API: every request, in any language, except small talk.
+ * Attachments always count.
+ */
+export function needsRouting(prompt = "", files = []) {
   if (files.length > 0) return true;
-  if (!text) return false;
-  if (text.length > 220) return true;
-  return TASK_PATTERN.test(text);
+  const text = String(prompt || "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/^[\s¿¡]+/, "").trim();
+  return /[\p{L}\p{N}]/u.test(text) && !SMALL_TALK.test(text);
 }

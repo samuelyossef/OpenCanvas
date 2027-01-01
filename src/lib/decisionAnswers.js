@@ -3,7 +3,8 @@
 
 /**
  * Cuts applied to the routing answers, measured on gemini-decision-2 and jev-1.16 with the evaluation page
- * (/?eval=decisions). complexity is the confidence the Auto mode needs to follow the score.
+ * (/?eval=decisions). complexity is the confidence the Auto mode needs to follow the score. The skill cut was measured
+ * with seven skills offered; every enabled skill goes now, so measure it again.
  */
 export const ROUTING_THRESHOLDS = { skill: 0.9, web: 0.72, canvas: 0.53, image: 0.78, complexity: 0.75 };
 

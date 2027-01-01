@@ -24,7 +24,7 @@ import { buildDecisionsText } from "./decisionsInput.js";
 import { fetchCatalog, supportsResponseFormat, supportsStructured, supportsVoice } from "./openrouterCatalog.js";
 import { keepCatalogCandidates, runWithModelFallback } from "./openrouterRouting.js";
 import { fetchWithAttemptTimeout, sendWithReserve } from "./requestAttempt.js";
-import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
+import { extractUrlsFromText, fileToBase64, formatFileSize, getFileDescriptor, needsRouting, pcm16ToWavBlob, selectGeminiTextModel } from "../lib/utils.js";
 import { extractFileText } from "../lib/fileExtraction.js";
 import { MAX_EXTRACTED_CHARS } from "../lib/fileFormats.js";
 import { spreadsheetSummary } from "../lib/spreadsheetSummary.js";
@@ -41,8 +41,8 @@ import { MAX_EXCERPT_CHARS } from "../lib/citationView.js";
 // 5. SERVIÇOS DE API GEMINI (DECISIONS, TEXTO, PESQUISA, URL, CODE, TTS E NANO BANANA)
 // ============================================================================
 
-/** Perguntas da Decisions API, compartilhadas entre Gemini e OpenRouter. */
-export const DECISION_QUESTIONS = {
+/** Perguntas da Decisions API, compartilhadas entre Gemini e OpenRouter. A de skill é montada em routingQuestions. */
+const BASE_QUESTIONS = {
   intent: {
     type: "choice",
     instructions: "What is the primary goal of this user request?",
@@ -50,20 +50,6 @@ export const DECISION_QUESTIONS = {
       chat: "General conversation, Q&A, explanation, or troubleshooting.",
       document: "Writing or editing a poem, article, essay, report, email, or creative text.",
       image: "Generating, drawing, illustrating, or visually editing a picture, illustration, photo or artwork. Charts, tables, and data visualizations are NOT images: they belong to chat.",
-    },
-  },
-  skill: {
-    type: "choice",
-    instructions: "Which specialized agent skill best fits this user request?",
-    criteria: {
-      gemini_dev_expert: "Building with Gemini API, Google AI Studio, SDK @google/genai, or AI agents.",
-      research_agent: "In-depth web research, multi-source synthesis, or current facts investigation.",
-      data_analyst: "Simple questions and calculations on CSV/JSON datasets, spreadsheets or numbers.",
-      deep_data_analysis: "In-depth analysis of a dataset or spreadsheet: trends, segments, anomalies, correlations.",
-      data_charts: "Creating a chart from data, or explaining what a chart shows.",
-      document_comparison: "Comparing two or more documents, contracts, versions or files and listing the differences.",
-      editorial_writer: "Drafting, rewriting, or polishing articles, essays, poems, or structured documents.",
-      none: "Casual greeting or simple direct conversation without specialized skill.",
     },
   },
   complexity: {
@@ -94,6 +80,26 @@ export const DECISION_QUESTIONS = {
   },
 };
 
+/** The routing questions with the skills that are on. The API wants two options or more, so none on means no skill question. */
+export function routingQuestions(enabledSkills = {}) {
+  const on = AGENT_SKILLS.filter((skill) => enabledSkills[skill.id] !== false);
+  if (!on.length) return BASE_QUESTIONS;
+  return {
+    ...BASE_QUESTIONS,
+    skill: {
+      type: "choice",
+      instructions: "Which specialized agent skill best fits this user request?",
+      criteria: {
+        ...Object.fromEntries(on.map((skill) => [skill.id, skill.route])),
+        none: "Casual greeting or simple direct conversation without specialized skill.",
+      },
+    },
+  };
+}
+
+/** With every skill on; the evaluation page (/?eval=decisions) sends these. */
+export const DECISION_QUESTIONS = routingQuestions();
+
 /** Turns a Decisions result into the object the App consumes. What was not answered stays unset, so local rules apply. */
 function normalizeDecisionAnswers({ answers, model }) {
   const intent = readChoice(answers.intent);
@@ -122,11 +128,34 @@ function normalizeDecisionAnswers({ answers, model }) {
  * Attachments go in by name only (see decisionsInput.js). Returns null when there is no answer,
  * and the local rules decide.
  */
-export async function callGeminiDecisionsAPI({ prompt, files = [], signal }) {
-  const state = buildDecisionsText(prompt, files.map((f) => f.name));
+export async function callGeminiDecisionsAPI({ prompt, files = [], earlier = [], enabledSkills, signal }) {
+  const state = buildDecisionsText(prompt, files.map((f) => f.name), earlier);
   if (!state) return null;
-  const result = await decide({ task: "routing", state, questions: DECISION_QUESTIONS, signal });
+  const result = await decide({ task: "routing", state, questions: routingQuestions(enabledSkills), signal });
   return result && normalizeDecisionAnswers(result);
+}
+
+/** Longer edit requests already say what to change. */
+const VAGUE_MAX_CHARS = 80;
+/** Not measured yet: high on purpose, because a wrong question interrupts the person. */
+const VAGUE_CUT = 0.8;
+const VAGUE_QUESTIONS = {
+  vague: {
+    type: "noul",
+    instructions: "The person is editing a document that is already open. Is an essential detail missing, so the editor must ask before changing it?",
+    criteria: {
+      true_description: "An order to improve, fix or change the document that names no part, goal or criterion, such as 'Improve this.'",
+      false_description: "A question, an order with a target or criterion, an answer to an earlier question of the editor, or leaving the choice to the editor.",
+    },
+  },
+};
+
+/** True for a Canvas edit request with nothing to act on, in any language: isVagueEdit reads only Portuguese. */
+export async function askVagueEdit({ prompt, earlier = [], signal }) {
+  const text = String(prompt || "").trim();
+  if (text.length > VAGUE_MAX_CHARS || !needsRouting(text)) return false;
+  const result = await decide({ task: "routing", state: buildDecisionsText(text, [], earlier), questions: VAGUE_QUESTIONS, signal });
+  return readNoul(result?.answers.vague) >= VAGUE_CUT;
 }
 
 /** The error a failed text call throws, with the provider's message. */
