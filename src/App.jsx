@@ -1756,14 +1756,14 @@ export function App() {
         }
 
         // Pedido genérico de edição ("Melhore isso."): pergunta o que mudar antes de o modelo reescrever o texto.
-        const CLARIFY_TEXTS = ["pt", "en", "es"].map((lang) => t("app.canvasClarifyVague", {}, lang));
-        const lastCanvasReply = [...(latestChatRef.current?.canvasMessages || [])].reverse().find((m) => m.role === "assistant")?.text;
-        if (hasExistingDoc && files.length === 0 && isVagueEdit(promptText) && !CLARIFY_TEXTS.includes(lastCanvasReply)) {
+        // The gate is Portuguese-only (isVagueEdit), so the question falls back to Portuguese when the language is not detected.
+        // Repeating a vague request is not an answer: it asks again. An answer has criteria, or says "pode decidir".
+        if (hasExistingDoc && files.length === 0 && isVagueEdit(promptText)) {
           updateChatById(targetChatId, (prev) => ({
             ...prev,
             canvasMessages: [
               ...(prev.canvasMessages || []),
-              { id: `cmsg-a-${Date.now()}`, role: "assistant", text: t("app.canvasClarifyVague", {}, replyLang), timestamp: Date.now() },
+              { id: `cmsg-a-${Date.now()}`, role: "assistant", text: t("app.canvasClarifyVague", {}, replyLang || "pt"), timestamp: Date.now() },
             ],
           }));
           soundEngine.play("receive");
