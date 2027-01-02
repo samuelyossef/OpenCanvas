@@ -152,7 +152,7 @@ test("basic chat, Research and spreadsheets keep their priority", () => {
   assert.equal(resolveChatSkillId({ basic: true, prompt: "Monte uma planilha de orçamento", decisionSkill: "research_agent" }), null);
   assert.equal(resolveChatSkillId({ research: true, prompt: "Monte um roteiro de entrevista para um analista de RH" }), "research_agent");
   assert.equal(resolveChatSkillId({ hasTabularData: true, prompt: "Some a coluna de valores" }), "data_analyst");
-  assert.equal(resolveChatSkillId({ prompt: "Use a API do Gemini para gerar imagem" }), "gemini_dev_expert");
+  assert.equal(resolveChatSkillId({ prompt: "Use a API do Gemini para gerar imagem" }), null);
 });
 
 test("questions about the page of an attached PDF go to the PDF reader", () => {

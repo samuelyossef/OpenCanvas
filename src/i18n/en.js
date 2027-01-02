@@ -477,7 +477,6 @@ export default {
   "svc.quotaZero": "Your Gemini key has no quota to generate images{modelLabel}: the free plan does not include this model. Retrying will not help. Turn on billing in Google AI Studio to unlock the quota ({url}), choose another image model in the message selector, or use OpenRouter if you have a key.",
   "svc.quotaFreeTier": "Your free plan has a low limit for images.",
   "svc.quotaExhausted": "Gemini quota exhausted for the image model{modelLabel}.{plan} {when}, or check your limits at {url}.",
-  "agents.desc.geminiDev": "Guides code with the current official Gemini SDK and API.",
   "agents.desc.research": "Synthesizes multiple web sources, compares evidence and delivers structured reports.",
   "agents.desc.data": "Runs calculations and answers questions on Excel, CSV and JSON data.",
   "agents.desc.comparison": "Compares two or more documents (contracts, versions, proposals, reports, spreadsheets): what changed, what differs and what is missing in each, with the source of each point.",

@@ -74,12 +74,6 @@ export function resolveChatSkillId({
   }
   // Perguntas sobre a página de um PDF anexado vão ao leitor de PDF, que acha trechos por página.
   if (hasPdf && on("pdf_viewer") && PDF_PAGE_QUESTION.test(prompt || "")) return "pdf_viewer";
-  if (
-    /\b(gemini|ai studio|@google\/genai|decisions api|nano banana)\b/i.test(prompt || "") &&
-    on("gemini_dev_expert")
-  ) {
-    return "gemini_dev_expert";
-  }
   const byIntent = pickIntentSkill(prompt, enabledSkills);
   if (byIntent) return byIntent.id;
   return on(decisionSkill) && AGENT_SKILLS.some((skill) => skill.id === decisionSkill) ? decisionSkill : null;
@@ -87,24 +81,6 @@ export function resolveChatSkillId({
 
 /** Catálogo de Skills modulares (SKILL.md) carregadas sob demanda (Progressive Disclosure) */
 export const AGENT_SKILLS = [
-  {
-    id: "gemini_dev_expert",
-    route: "Building with the Gemini API, Google AI Studio, the @google/genai SDK, or AI agents.",
-    name: "Arquiteto Gemini API & SDK",
-    slug: "gemini-api-dev",
-    get description() {
-      return t("agents.desc.geminiDev");
-    },
-    enabledByDefault: true,
-    skillMd: `---
-name: gemini-api-dev
-description: Especialista em Google AI Studio, SDK @google/genai, Interactions API e Decisions API.
----
-# Instruções da Skill
-1. Sempre que o pedido envolver modelos Gemini, SDKs, function calling, Live API ou agentes, responda com base na documentação oficial atual.
-2. Forneça exemplos completos e atualizados usando \`@google/genai\` (v3.2+) ou REST \`v1beta\`.
-3. Evite APIs depreciadas como \`gemini-2.5-*\` ou \`@google/generative-ai\`.`,
-  },
   {
     id: "research_agent",
     route: "In-depth web research: multi-source synthesis, market or trend reports, facts to investigate.",
