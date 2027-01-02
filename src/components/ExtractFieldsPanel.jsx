@@ -279,7 +279,7 @@ export default function ExtractFieldsPanel({ hidden, onApply, onOpenOriginal, on
             </button>
           ) : (
             <>
-              <button type="button" onClick={run} disabled={!openRouter || busy || !estimate?.requests} className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50">
+              <button type="button" onClick={run} disabled={!openRouter || busy || !documents.length} className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50">
                 {t("extract.run")}
               </button>
               {result && (
