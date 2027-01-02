@@ -29,14 +29,73 @@ test("docx: não apaga texto que contém < ou entidades XML", () => {
     '<w:document><w:body><w:p><w:r><w:t>a &lt; b &amp; c</w:t></w:r></w:p>' +
     '<w:p><w:r><w:t>tag &lt;w:t&gt; literal</w:t><w:tab/><w:t>fim</w:t></w:r></w:p></w:body></w:document>';
   const bytes = zipSync({ "word/document.xml": strToU8(xml) });
-  assert.equal(extractDocx(bytes), "a < b & c\ntag <w:t> literal\tfim");
+  assert.equal(extractDocx(bytes), "a < b & c\n\ntag <w:t> literal\tfim");
 });
 
 test("pptx: extrai o texto de cada slide em ordem", async () => {
   const { text } = await extractFileText(fileFrom(fixture("sample.pptx"), "sample.pptx"));
-  assert.match(text, /--- Slide 1 ---[\s\S]*Slide de teste um[\s\S]*Texto do primeiro slide/);
-  assert.match(text, /--- Slide 2 ---[\s\S]*Texto do segundo slide com ação/);
+  assert.match(text, /## Slide 1[\s\S]*Slide de teste um[\s\S]*Texto do primeiro slide/);
+  assert.match(text, /## Slide 2[\s\S]*Texto do segundo slide com ação/);
   assert.ok(text.indexOf("Slide 1") < text.indexOf("Slide 2"));
+});
+
+test("docx: títulos, listas e tabelas saem estruturados em Markdown", () => {
+  const p = (style, inner) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ""}${inner}</w:p>`;
+  const run = (text) => `<w:r><w:t>${text}</w:t></w:r>`;
+  const cell = (text) => `<w:tc><w:tcPr/>${p("", run(text))}</w:tc>`;
+  const row = (...cells) => `<w:tr>${cells.map(cell).join("")}</w:tr>`;
+  const item = (text, ilvl = 0) =>
+    `<w:p><w:pPr><w:numPr><w:ilvl w:val="${ilvl}"/><w:numId w:val="1"/></w:numPr></w:pPr>${run(text)}</w:p>`;
+  const xml =
+    "<w:document><w:body>" +
+    p("Ttulo1", run("Contrato de serviço")) +
+    p("", run("Texto introdutório.")) +
+    p("Heading2", run("Prazos")) +
+    item("Entrega em 30 dias") +
+    item("Pagamento na entrega", 1) +
+    "<w:tbl><w:tblPr/>" +
+    row("Item", "Valor") +
+    row("Consultoria | horas", "R$ 100") +
+    "</w:tbl>" +
+    p("", run("Fim.")) +
+    "</w:body></w:document>";
+  const bytes = zipSync({ "word/document.xml": strToU8(xml) });
+  assert.equal(
+    extractDocx(bytes),
+    [
+      "# Contrato de serviço",
+      "",
+      "Texto introdutório.",
+      "",
+      "## Prazos",
+      "",
+      "- Entrega em 30 dias",
+      "  - Pagamento na entrega",
+      "",
+      "| Item | Valor |",
+      "| --- | --- |",
+      "| Consultoria \\| horas | R$ 100 |",
+      "",
+      "Fim.",
+    ].join("\n")
+  );
+});
+
+test("pptx: título do slide vira cabeçalho, tópicos viram lista e tabela vira Markdown", () => {
+  const slide =
+    '<p:sld><p:cSld><p:spTree>' +
+    '<p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Resultados</a:t></a:r></a:p></p:txBody></p:sp>' +
+    '<p:sp><p:nvSpPr><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>Receita cresceu</a:t></a:r></a:p><a:p><a:pPr lvl="1"/><a:r><a:t>no Sul</a:t></a:r></a:p></p:txBody></p:sp>' +
+    '<p:graphicFrame><a:graphic><a:graphicData><a:tbl>' +
+    '<a:tr><a:tc><a:txBody><a:p><a:r><a:t>Região</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>Valor</a:t></a:r></a:p></a:txBody></a:tc></a:tr>' +
+    '<a:tr><a:tc><a:txBody><a:p><a:r><a:t>Sul</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>10</a:t></a:r></a:p></a:txBody></a:tc></a:tr>' +
+    "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>" +
+    "</p:spTree></p:cSld></p:sld>";
+  const text = extractPptx(zipSync({ "ppt/slides/slide1.xml": strToU8(slide) }));
+  assert.equal(
+    text,
+    ["## Slide 1", "", "### Resultados", "", "- Receita cresceu", "  - no Sul", "", "| Região | Valor |", "| --- | --- |", "| Sul | 10 |"].join("\n")
+  );
 });
 
 test("pptx: ordena slides com número de dois dígitos corretamente", () => {

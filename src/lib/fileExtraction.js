@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { strFromU8, unzipSync } from "fflate";
 import { getExtension, OFFICE_FORMATS } from "./fileFormats.js";
 import { attachmentMeta, traced } from "./activityLog.js";
+import { headingLevel, joinMarkdownBlocks, markdownTable } from "./officeMarkdown.js";
 
 // Directory and stream names of the OLE2 container that appear as text in every .doc.
 const OLE_STREAM_NAMES = new Set([
@@ -83,29 +84,66 @@ export function extractSpreadsheet(bytes) {
   }).join("\n\n");
 }
 
-/** Lê os parágrafos de word/document.xml. Tabelas viram linhas de texto na ordem do documento. */
+/**
+ * Lê word/document.xml na ordem do corpo. Títulos (estilos Heading/Título) viram cabeçalhos Markdown,
+ * itens de lista viram "- " (com recuo pelo nível), e cada tabela vira uma tabela Markdown.
+ */
 export function extractDocx(bytes) {
   const entries = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
   const xml = entries["word/document.xml"];
   if (!xml) throw new Error("documento Word sem word/document.xml");
-  const paragraphs = strFromU8(xml).match(/<w:p[\s>][\s\S]*?<\/w:p>/g) || [];
-  // A single pass: only the content of <w:t> is decoded, and the tags are never removed afterwards.
-  const TOKEN = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br\/>|<[^>]+>/g;
-  return paragraphs
-    .map((p) =>
-      p.replace(TOKEN, (match, text) => {
-        if (text !== undefined) return decodeXml(text);
-        if (match === "<w:tab/>") return "\t";
-        if (match === "<w:br/>") return "\n";
-        return "";
-      })
-    )
-    .map((line) => line.trimEnd())
-    .filter((line) => line.trim() !== "")
-    .join("\n");
+  const source = strFromU8(xml);
+  const body = source.match(/<w:body>([\s\S]*)<\/w:body>/)?.[1] ?? source;
+  // Top-level tables and paragraphs, in document order: a table is matched first, so its cells are not read as paragraphs.
+  const blocks = body.match(/<w:tbl>[\s\S]*?<\/w:tbl>|<w:p[\s>][\s\S]*?<\/w:p>/g) || [];
+  return joinMarkdownBlocks(
+    blocks.map((block) => (block.startsWith("<w:tbl>") ? docxTable(block) : docxParagraph(block)))
+  );
 }
 
-/** Reads the text of each slide, in numeric order. Speaker notes are not included. */
+/** The text of one Word paragraph. Tabs and line breaks are kept; the tags are removed in one pass. */
+function docxParagraphText(p) {
+  // A single pass: only the content of <w:t> is decoded, and the tags are never removed afterwards.
+  const TOKEN = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br\/>|<[^>]+>/g;
+  return p.replace(TOKEN, (match, text) => {
+    if (text !== undefined) return decodeXml(text);
+    if (match === "<w:tab/>") return "\t";
+    if (match === "<w:br/>") return "\n";
+    return "";
+  });
+}
+
+function docxParagraph(p) {
+  const text = docxParagraphText(p).trim();
+  if (!text) return "";
+  const style = p.match(/<w:pStyle w:val="([^"]+)"/)?.[1] ?? "";
+  const level = headingLevel(style);
+  if (level) return `${"#".repeat(level)} ${text}`;
+  if (/<w:numPr>/.test(p)) {
+    const depth = Number(p.match(/<w:ilvl w:val="(\d+)"/)?.[1] ?? 0);
+    return `${"  ".repeat(depth)}- ${text}`;
+  }
+  return text;
+}
+
+/** A Word table as Markdown: each cell is its paragraphs joined by a space. */
+function docxTable(tbl) {
+  const rows = (tbl.match(/<w:tr[\s>][\s\S]*?<\/w:tr>/g) || []).map((row) =>
+    (row.match(/<w:tc[\s>][\s\S]*?<\/w:tc>/g) || []).map((cell) =>
+      (cell.match(/<w:p[\s>][\s\S]*?<\/w:p>/g) || [])
+        .map((p) => docxParagraphText(p).trim())
+        .filter(Boolean)
+        .join(" ")
+    )
+  );
+  return markdownTable(rows);
+}
+
+/**
+ * Reads each slide in numeric order, as "## Slide N". The title becomes a "###" heading, body text
+ * becomes list items (with the level of the paragraph), and tables become Markdown tables.
+ * Speaker notes are not included.
+ */
 export function extractPptx(bytes) {
   const entries = unzipSync(bytes, { filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) });
   const slides = Object.keys(entries)
@@ -115,13 +153,42 @@ export function extractPptx(bytes) {
   return slides
     .map(({ number, name }) => {
       const xml = strFromU8(entries[name]);
-      const TOKEN = /<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>|<[^>]+>/g;
-      const lines = (xml.match(/<a:p[\s>][\s\S]*?<\/a:p>/g) || [])
-        .map((p) => p.replace(TOKEN, (_, text) => (text === undefined ? "" : decodeXml(text))))
-        .filter((line) => line.trim() !== "");
-      return [`--- Slide ${number} ---`, ...lines].join("\n");
+      // Shapes and tables in slide order. A slide with none of them is read as one block.
+      const shapes = xml.match(/<p:sp[\s>][\s\S]*?<\/p:sp>|<p:graphicFrame[\s>][\s\S]*?<\/p:graphicFrame>/g) || [xml];
+      const blocks = shapes.map(pptxShape);
+      return [`## Slide ${number}`, joinMarkdownBlocks(blocks)].join("\n\n");
     })
     .join("\n\n");
+}
+
+/** The text of one DrawingML paragraph. */
+function pptxParagraphText(p) {
+  const TOKEN = /<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>|<[^>]+>/g;
+  return p.replace(TOKEN, (_, text) => (text === undefined ? "" : decodeXml(text))).trim();
+}
+
+/** One shape of a slide: a table, a title, body list items, or plain text. "" when it has no text. */
+function pptxShape(shape) {
+  if (shape.includes("<a:tbl>")) {
+    const rows = (shape.match(/<a:tr[\s>][\s\S]*?<\/a:tr>/g) || []).map((row) =>
+      (row.match(/<a:tc[\s>][\s\S]*?<\/a:tc>/g) || []).map((cell) =>
+        (cell.match(/<a:p[\s>][\s\S]*?<\/a:p>/g) || []).map(pptxParagraphText).filter(Boolean).join(" ")
+      )
+    );
+    return markdownTable(rows);
+  }
+  const isTitle = /<p:ph[^>]*\btype="(?:title|ctrTitle)"/.test(shape);
+  const isPlaceholder = /<p:ph[\s/>]/.test(shape);
+  return (shape.match(/<a:p[\s>][\s\S]*?<\/a:p>/g) || [])
+    .map((p) => {
+      const text = pptxParagraphText(p);
+      if (!text) return "";
+      if (isTitle) return `### ${text}`;
+      const depth = Number(p.match(/<a:pPr[^>]*\blvl="(\d+)"/)?.[1] ?? 0);
+      return isPlaceholder ? `${"  ".repeat(depth)}- ${text}` : text;
+    })
+    .filter(Boolean)
+    .join("\n");
 }
 
 /**
