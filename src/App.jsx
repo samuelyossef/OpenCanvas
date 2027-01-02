@@ -163,7 +163,6 @@ export function App() {
       // ignore error
     }
     return {
-      gemini_dev_expert: true,
       research_agent: true,
       data_analyst: true,
       editorial_writer: true,

@@ -508,7 +508,6 @@ export default {
   "svc.quotaZero": "Sua chave Gemini não tem cota para gerar imagens{modelLabel}: o plano gratuito não inclui esse modelo. Repetir não resolve. Ative o faturamento no Google AI Studio para liberar a cota ({url}), escolha outro modelo de imagem no seletor da mensagem ou use o OpenRouter, se tiver chave.",
   "svc.quotaFreeTier": "Seu plano gratuito tem limite baixo para imagens.",
   "svc.quotaExhausted": "Cota do Gemini esgotada para o modelo de imagem{modelLabel}.{plan} {when}, ou confira seus limites em {url}.",
-  "agents.desc.geminiDev": "Orienta o código com o SDK oficial e a API atual do Gemini.",
   "agents.desc.research": "Sintetiza múltiplas fontes web, compara evidências e entrega relatórios estruturados.",
   "agents.desc.data": "Faz cálculos e responde perguntas sobre dados em Excel, CSV e JSON.",
   "agents.desc.comparison": "Compara dois ou mais documentos (contratos, versões, propostas, relatórios, planilhas): o que mudou, o que diverge e o que falta em cada um, com a fonte de cada ponto.",
