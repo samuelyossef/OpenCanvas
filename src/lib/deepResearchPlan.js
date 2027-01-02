@@ -72,6 +72,18 @@ export function setSubquestionResult(plan, id, { status, findings = [] }) {
   };
 }
 
+/**
+ * A saved plan, ready to run again: failed subquestions go back to pending, and the run gets its own call budget
+ * (only the planner call is already spent), because the person asked for it.
+ */
+export function reopenPlan(plan) {
+  return {
+    ...plan,
+    usage: { generative: 1, extraRoundUsed: false },
+    subquestions: plan.subquestions.map((q) => (q.status === "failed" ? { ...q, status: "pending" } : q)),
+  };
+}
+
 /** Counts one text-producing call. Throws when it would pass the hard cap, so no run overspends. */
 export function spendGenerative(plan) {
   const used = plan.usage.generative + 1;

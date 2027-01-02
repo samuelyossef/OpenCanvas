@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coverageQuestions, makeCoverageCheck, missingByRule } from "./deepResearchCoverage.js";
+import { coverageQuestions, coverageState, makeCoverageCheck, missingByRule } from "./deepResearchCoverage.js";
 
 const subs = [
   { id: "q1", text: "Qual o prazo?", status: "done", findings: [{ key: "a", label: "A", text: "30 dias" }] },
@@ -37,4 +37,14 @@ test("sem resposta ou recusa, vale a regra, não um 'não'; erro de chave é rep
 
 test("as perguntas de cobertura têm uma por subpergunta", () => {
   assert.deepEqual(Object.keys(coverageQuestions(subs)), ["q1", "q2"]);
+});
+
+
+test("o corte do texto avaliado deixa todas as subperguntas com seus achados", () => {
+  const long = Array.from({ length: 5 }, (_, i) => ({
+    id: `q${i + 1}`, text: `Pergunta ${i + 1}?`, findings: [{ key: "k", label: `Fonte ${i + 1}`, text: "x".repeat(6000) }],
+  }));
+  const state = coverageState(long);
+  assert.ok(state.length <= 12000);
+  for (const q of long) assert.ok(state.includes(`Subpergunta ${q.id}`) && state.includes(q.findings[0].label));
 });
