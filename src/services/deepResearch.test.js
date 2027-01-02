@@ -144,3 +144,66 @@ test("Reflexion: a revisão piorada é descartada", async () => {
   const result = await runDeepResearch({ question: "q", deps, mode: "compare" });
   assert.deepEqual(result.invalid, [9]);
 });
+
+
+test("cobertura é checada mesmo quando todas as buscas terminam, e a refeita soma achados", async () => {
+  const { deps, calls } = fakeDeps({
+    worker: async ({ subquestion }) => {
+      calls.worker += 1;
+      return { findings: [finding(`k${calls.worker}`, `${subquestion} ${calls.worker}`)] };
+    },
+    checkCoverage: async () => { calls.coverage += 1; return ["q2"]; },
+  });
+  const result = await runDeepResearch({ question: "A vs B", deps });
+  assert.equal(calls.coverage, 1);
+  assert.equal(calls.worker, 3);
+  assert.deepEqual(result.plan.subquestions[1].findings.map((f) => f.key), ["k3", "k2"]);
+});
+
+test("se a busca refeita falha, os achados anteriores continuam no relatório", async () => {
+  let seen;
+  const { deps, calls } = fakeDeps({
+    worker: async ({ subquestion }) => {
+      calls.worker += 1;
+      if (calls.worker > 2) throw new Error("rede caiu");
+      return { findings: [finding(subquestion, subquestion)] };
+    },
+    checkCoverage: async () => ["q2"],
+    synthesize: async ({ findings }) => { seen = findings.map((f) => f.label); return "Relatório [1]."; },
+  });
+  const result = await runDeepResearch({ question: "A vs B", deps });
+  assert.equal(calls.worker, 3);
+  assert.deepEqual(seen, ["sub a", "sub b"]);
+  assert.equal(result.plan.subquestions[1].status, "done");
+});
+
+test("retomar refaz a subpergunta que falhou, mesmo com o teto da rodada anterior gasto, e mais de uma vez", async () => {
+  const saved = createPlan({ question: "A vs B", mode: "compare", subquestions: ["sub a", "sub b"] });
+  saved.subquestions[0] = { ...saved.subquestions[0], status: "done", findings: [finding("k1", "antigo")] };
+  saved.subquestions[1] = { ...saved.subquestions[1], status: "failed" };
+  saved.usage = { generative: 7, extraRoundUsed: true };
+
+  const offline = fakeDeps({ worker: async () => { throw new Error("rede caiu"); } });
+  const first = await runDeepResearch({ question: "A vs B", deps: offline.deps, resume: saved });
+  assert.equal(first.plan.subquestions[1].status, "failed");
+
+  const { deps, calls } = fakeDeps();
+  const second = await runDeepResearch({ question: "A vs B", deps, resume: first.plan });
+  assert.equal(calls.planner, 0);
+  assert.equal(calls.worker, 1);
+  assert.deepEqual(second.plan.subquestions.map((q) => q.status), ["done", "done"]);
+});
+
+test("nenhum achado: não escreve relatório, diz o motivo e devolve o plano para retomar", async () => {
+  for (const [worker, reason] of [
+    [async () => { throw new Error("rede caiu"); }, "rede caiu"],
+    [async () => ({ findings: [finding("sem-fonte:x", "  ")] }), ""],
+  ]) {
+    const { deps, calls } = fakeDeps({ worker });
+    const result = await runDeepResearch({ question: "A vs B", deps });
+    assert.equal(calls.synth, 0);
+    assert.equal(result.noEvidence, true);
+    assert.equal(result.reason, reason);
+    assert.deepEqual(result.plan.subquestions.map((q) => q.status), ["failed", "failed"]);
+  }
+});

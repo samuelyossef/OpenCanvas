@@ -289,7 +289,7 @@ export async function runResearchForChat({
   onSteps(steps);
   if (result.cancelled) return { cancelled: true, plan: result.plan || null };
   return {
-    text: result.text,
+    text: result.noEvidence ? [t("research.noEvidence"), result.reason].filter(Boolean).join("\n\n") : result.text,
     sources: toAppSources(result.sources),
     researchMode: result.mode,
     plan: result.plan,

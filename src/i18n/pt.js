@@ -527,6 +527,7 @@ export default {
   "research.confirm": "Pesquisa ampla: {count} buscas em paralelo, com teto fixo de chamadas de texto. Continuar?",
   "research.paused": "Plano pronto. Confira as subperguntas e clique em Retomar pesquisa para rodar as buscas.",
   "research.cancelled": "Pesquisa cancelada.",
+  "research.noEvidence": "Nenhuma busca trouxe resultado, então o relatório não foi escrito. Clique em Retomar pesquisa para tentar de novo.",
   "research.progress.mode": "Pesquisa em modo {mode}",
   "research.progress.plan": "Plano com {count} subperguntas",
   "research.progress.workers": "Buscando {count} subperguntas em paralelo",

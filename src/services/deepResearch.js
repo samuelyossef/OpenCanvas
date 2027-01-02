@@ -10,6 +10,7 @@ import {
   parsePlan,
   parsePlannerOutput,
   pendingSubquestions,
+  reopenPlan,
   RESEARCH_LIMITS,
   setSubquestionResult,
   spendGenerative,
@@ -43,13 +44,18 @@ const ResearchState = Annotation.Root({
   result: Annotation(),
 });
 
-/** Applies worker outcomes to a plan: each one is a text call, whether it failed or not. */
+/**
+ * Applies worker outcomes to a plan: each one is a text call, whether it failed or not.
+ * New findings are added to the ones the subquestion already had, so a failed rerun loses nothing.
+ */
 function applyOutcomes(plan, outcomes) {
-  return outcomes.reduce(
-    (next, { id, status, findings }) => setSubquestionResult(spendGenerative(next), id, { status, findings }),
-    plan
-  );
+  return outcomes.reduce((next, { id, findings }) => {
+    const all = findings.concat(next.subquestions.find((q) => q.id === id)?.findings ?? []);
+    return setSubquestionResult(spendGenerative(next), id, { status: all.length > 0 ? "done" : "failed", findings: all });
+  }, plan);
 }
+
+const hasFindings = (plan) => plan.subquestions.some((q) => q.status === "done" && q.findings?.length > 0);
 
 /** Numbers the findings, asks for the report and keeps only citations that point to a real source. */
 async function writeReport({ plan, deps, signal }) {
@@ -99,15 +105,18 @@ async function writeReport({ plan, deps, signal }) {
  *
  * route -> direct (simple questions)
  * route -> planning -> approval -> dispatch -> searchWorker (one per subquestion, in parallel)
- *       -> collect -> gapCheck -> dispatch (one extra round) or synthesis
+ *       -> collect -> gapCheck -> dispatch (one extra round) or synthesis (no report when nothing was found)
  */
 function buildResearchGraph({ question, deps, mode, resume, approve, emit, signal }) {
   // Plan as seen by progress events: updated as each worker ends, before the graph joins them.
   let progress = null;
+  // Message of the last failed search, to explain a run that found nothing.
+  let lastFailure = "";
 
   const route = async () => {
-    const saved = resume ? parsePlan(resume) : null;
-    if (saved) {
+    const parsed = resume ? parsePlan(resume) : null;
+    if (parsed) {
+      const saved = reopenPlan(parsed);
       emit({ type: "resume", mode: saved.mode });
       return { mode: saved.mode, plan: saved };
     }
@@ -161,37 +170,43 @@ function buildResearchGraph({ question, deps, mode, resume, approve, emit, signa
 
   const searchWorker = async ({ item }) => {
     throwIfAborted(signal);
-    let outcome;
+    let findings = [];
     try {
       const result = await deps.worker({ subquestion: item.text, question, signal });
-      outcome = { id: item.id, status: "done", findings: result.findings ?? [] };
+      findings = (result.findings ?? []).filter((f) => String(f.text ?? "").trim());
     } catch (err) {
       if (err?.name === "AbortError" || signal?.aborted) throw err;
       // One failed search must not sink the report: mark it and let the others finish.
-      outcome = { id: item.id, status: "failed", findings: [] };
+      lastFailure = err?.message ?? "";
     }
     throwIfAborted(signal);
+    const outcome = { id: item.id, findings };
     progress = applyOutcomes(progress, [outcome]);
-    emit({ type: "subquestion", id: item.id, status: outcome.status, plan: progress });
+    emit({ type: "subquestion", id: item.id, status: findings.length > 0 ? "done" : "failed", plan: progress });
     return { outcomes: [outcome] };
   };
 
   const collect = async ({ plan, outcomes }) => ({ plan: applyOutcomes(plan, outcomes), queue: [] });
 
-  // Gap check: a Decisions call (not counted as text). Re-runs only the missing subquestions, once.
+  // Gap check: a Decisions call (not counted as text). A search that ended may still not answer its subquestion,
+  // so it always runs. Re-runs only the missing subquestions, once.
   const gapCheck = async ({ plan }) => {
     const allowance = extraWorkerAllowance(plan);
-    if (allowance <= 0 || plan.subquestions.every((q) => q.status === "done")) return { queue: [] };
+    if (allowance <= 0) return { queue: [] };
     const missing = new Set((await deps.checkCoverage({ question, subquestions: plan.subquestions, signal })) ?? []);
     throwIfAborted(signal);
     const rerun = plan.subquestions.filter((q) => missing.has(q.id) || q.status === "failed").slice(0, allowance);
     if (rerun.length === 0) return { queue: [] };
     let next = { ...plan, usage: { ...plan.usage, extraRoundUsed: true } };
-    for (const item of rerun) next = setSubquestionResult(next, item.id, { status: "pending", findings: [] });
+    for (const item of rerun) next = setSubquestionResult(next, item.id, { status: "pending", findings: item.findings });
     return { plan: next, queue: rerun.map((item) => next.subquestions.find((q) => q.id === item.id)) };
   };
 
   const synthesis = async ({ plan }) => {
+    // Without evidence the model would write from memory: no report, and the plan goes back so the person can resume it.
+    if (!hasFindings(plan)) {
+      return { result: { mode: plan.mode, text: "", sources: [], invalid: [], plan, noEvidence: true, reason: lastFailure } };
+    }
     emit({ type: "synthesis" });
     return { result: await writeReport({ plan, deps, signal }) };
   };
@@ -237,12 +252,13 @@ function buildResearchGraph({ question, deps, mode, resume, approve, emit, signa
  *
  * options:
  *   mode     skips the router when given
- *   resume   a saved plan (JSON string or object): only pending subquestions run again
+ *   resume   a saved plan (JSON string or object): only pending and failed subquestions run again
  *   approve  async ({ plan }) -> boolean; asked before a "broad" run starts
  *   onEvent  receives progress events: mode, plan, workers, subquestion, synthesis
  *   signal   AbortSignal; cancelling throws an AbortError
  *
  * Returns { mode, text, sources, invalid, plan } or { mode, cancelled: true, plan }.
+ * When no search found anything, text is "" and the result also has { noEvidence: true, reason }.
  */
 export async function runDeepResearch({ question, deps, mode, resume, approve, onEvent = () => {}, signal }) {
   const graph = buildResearchGraph({ question, deps, mode, resume, approve, emit: (event) => onEvent(event), signal });

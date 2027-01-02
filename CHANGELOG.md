@@ -23,6 +23,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Fixed
 
+- **Deep Research gaps:** the coverage check now runs on every planned research, not only when a search fails, and may add up to two searches within the same call cap. A repeated search adds to the earlier findings. **Resume research** also repeats the failed searches. When no search finds anything, the chat says so, with the reason, instead of writing a report without sources.
 - **Privacy in Decisions:** column filling and the Deep Research coverage check now send the saved OpenRouter routing preferences, including zero data retention and no data collection.
 - **Page and line citations:** marks such as "[p. 11, linha 8]" become clickable references that mark the cited line in the original, also when the answer is in another language than the document.
 - **Sent files:** clicking a PDF or document sent in the chat opens its view.

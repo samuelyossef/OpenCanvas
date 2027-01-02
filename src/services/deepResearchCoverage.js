@@ -30,15 +30,15 @@ export function coverageQuestions(subquestions) {
   );
 }
 
-/** The gathered evidence, grouped by subquestion, cut to a safe size. */
+/** The gathered evidence, grouped by subquestion. Each one gets an equal share of the safe size, so none is left out. */
 export function coverageState(subquestions) {
-  const text = subquestions
+  const share = Math.floor(MAX_STATE_CHARS / Math.max(1, subquestions.length)) - 2; // 2: the blank line between them
+  return subquestions
     .map((q) => {
       const evidence = (q.findings || []).map((f) => `- ${f.label}: ${f.text}`).join("\n") || "(sem achados)";
-      return `Subpergunta ${q.id}: ${q.text}\nAchados:\n${evidence}`;
+      return `Subpergunta ${q.id}: ${q.text}\nAchados:\n${evidence}`.slice(0, share);
     })
     .join("\n\n");
-  return text.length > MAX_STATE_CHARS ? text.slice(0, MAX_STATE_CHARS) : text;
 }
 
 /**

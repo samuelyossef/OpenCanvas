@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createResearchDeps, localModeFor, modeFromComplexity, passagesBySource, plannerPrompt, runResearchForChat, stripCitationMarkers, synthesisPrompt, toAppSources, workerPrompt } from "./deepResearchRunner.js";
 import { buildDocumentIndex } from "../lib/ragDocuments.js";
+import { t } from "../i18n/index.js";
 
 test("nota de complexidade do Decisions vira modo de pesquisa", () => {
   assert.equal(modeFromComplexity(0), "simple");
@@ -234,4 +235,19 @@ test("documentos: sem resposta do Decisions vale a regra das palavras", async ()
   for (const documentsAlone of [async () => null, async () => { throw new Error("rede"); }]) {
     assert.equal(await workerWith(documentsAlone), 0);
   }
+});
+
+
+test("pesquisa sem nenhum achado avisa no chat, com o motivo, em vez de mostrar um relatório", async () => {
+  const result = await runResearchForChat({
+    question: "compare X e Y",
+    callText: async ({ search }) => {
+      if (search) throw new Error("rede caiu");
+      return { text: '{"subquestions": ["sub um"]}' };
+    },
+    callDecisions: async () => ({ complexityScore: 2 }),
+  });
+  assert.equal(result.text, `${t("research.noEvidence")}\n\nrede caiu`);
+  assert.deepEqual(result.sources, []);
+  assert.equal(result.plan.subquestions[0].status, "failed");
 });

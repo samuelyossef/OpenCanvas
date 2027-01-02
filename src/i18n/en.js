@@ -527,6 +527,7 @@ export default {
   "research.confirm": "Broad research: {count} parallel searches, with a fixed cap on text calls. Continue?",
   "research.paused": "Plan ready. Check the sub-questions and click Resume research to run the searches.",
   "research.cancelled": "Research cancelled.",
+  "research.noEvidence": "No search returned a result, so the report was not written. Click Resume research to try again.",
   "research.progress.mode": "Research in {mode} mode",
   "research.progress.plan": "Plan with {count} subquestions",
   "research.progress.workers": "Searching {count} subquestions in parallel",
