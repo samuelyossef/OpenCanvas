@@ -30,6 +30,7 @@ const categoryLabels = () => ({
   imagem: t("logs.cat.image"),
   decisions: "Decisions",
   preencher: t("logs.cat.fill"),
+  extrair: t("logs.cat.extract"),
   anexo: t("logs.cat.attachments"),
   canvas: "Canvas",
   voz: t("logs.cat.voice"),

@@ -6,6 +6,7 @@ All notable changes to espaço.branco are listed here. The format follows [Keep 
 
 ### Added
 
+- **Extract fields from documents:** with OpenRouter, the Canvas reads fields you name (text, number or date) from PDF, Word, PowerPoint or text files and builds a table, one document per row. Values the model is unsure of are left blank, and a page link shows where each PDF value came from. The document text goes to OpenRouter (`cloudflare/clairic`, fallback `liquid/d1.2`), one request per document, billed to your key.
 - **Decisions evaluation (development):** 90 labelled requests in Portuguese, English and Spanish (`evals/decisions-cases.json`) and the page `/?eval=decisions`, which compares the local rule with four models: accuracy by question and language, response time, cost and best threshold.
 - **One Decisions module:** routing, research mode, research coverage and column filling follow the same rules. Only the active provider receives the content, each request has a time limit, and Logs show model, time and cost. Coverage and column filling now also work with Gemini. With OpenRouter active and no Decisions model chosen, `typesafe/jev-1.16` is used and billed to the OpenRouter key. Turning Decisions off applies to every automatic use.
 - **Document comparison skill:** compares two or more documents (contracts, versions, proposals, reports, spreadsheets) and lists what changed, what differs and what is missing, with the source of each point.

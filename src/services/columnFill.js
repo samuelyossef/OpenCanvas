@@ -202,7 +202,7 @@ export function findTable(content) {
 }
 
 const escapeCell = (value) => String(value ?? "").replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
-const formatRow = (cells) => `| ${cells.map(escapeCell).join(" | ")} |`;
+export const formatRow = (cells) => `| ${cells.map(escapeCell).join(" | ")} |`;
 
 /**
  * Appends (or overwrites, if the header already exists) a column in the first table of the content.

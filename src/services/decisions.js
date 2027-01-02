@@ -25,7 +25,12 @@ const TASKS = {
   // Runs after the answer is on screen, so nobody waits for it.
   citations: { timeoutMs: 8000 },
   column: { timeoutMs: 15000, manual: true },
+  // Value questions (extract_*): only OpenRouter has them, and the model of the Decisions tab may not.
+  extract: { timeoutMs: 60000, manual: true, model: "cloudflare/clairic", fallbacks: ["liquid/d1.2"] },
 };
+
+/** cloudflare/clairic, US$ per input token. */
+export const EXTRACT_PRICE_PER_TOKEN = 0.1 / 1e6;
 
 // gemini-decision-2, US$ per input token on the paid tier.
 const GEMINI_PRICE_PER_TOKEN = 0.1 / 1e6;
@@ -59,8 +64,8 @@ async function askGemini({ state, questions, signal, timeoutMs }) {
   return { answers: data?.answers, model: data?.model || GEMINI_MODEL, usage: data?.usage };
 }
 
-function askOpenRouter({ state, questions, signal, timeoutMs }) {
-  const chosen = getFunctionPrefs("decisions");
+function askOpenRouter({ state, questions, signal, timeoutMs, model }) {
+  const chosen = model ? TASKS.extract : getFunctionPrefs("decisions");
   return openRouterDecisions({
     model: chosen.model || OPENROUTER_MODEL,
     fallbacks: chosen.model ? chosen.fallbacks : OPENROUTER_FALLBACKS,
@@ -72,21 +77,21 @@ function askOpenRouter({ state, questions, signal, timeoutMs }) {
 }
 
 /**
- * task: "routing" | "search" | "citations" | "coverage" | "column". questions use the Gemini format.
- * Returns { answers, model, provider, usage }, or null when there is no useful answer.
+ * task: "routing" | "search" | "citations" | "coverage" | "column" | "extract". questions use the Gemini format.
+ * Returns { answers, model, provider, usage, truncated }, or null when there is no useful answer.
  * Cancellation and a rejected key (401) are errors.
  */
 export async function decide({ task, state, questions, signal }) {
-  const { timeoutMs, manual } = TASKS[task];
+  const { timeoutMs, manual, model: fixed } = TASKS[task];
   if (!manual && !isDecisionsEnabled()) return null;
   const openRouter = isOpenRouterActive(getOpenRouterApiKey());
-  if (!openRouter && !getGeminiApiKey()) return null;
+  if (!openRouter && (fixed || !getGeminiApiKey())) return null;
 
   const provider = openRouter ? "openrouter" : "gemini";
   const startedAt = Date.now();
   try {
     const ask = openRouter ? askOpenRouter : askGemini;
-    const { answers, model, usage } = await ask({ state, questions, signal, timeoutMs });
+    const { answers, model, usage, truncated } = await ask({ state, questions, signal, timeoutMs, model: fixed });
     if (!answers || !Object.keys(answers).length) return null;
     if (!manual) {
       const ms = Date.now() - startedAt;
@@ -96,7 +101,7 @@ export async function decide({ task, state, questions, signal }) {
         details: { tarefa: task, modelo: model, duracaoMs: ms, custo: usage?.cost ?? null },
       });
     }
-    return { answers, model, provider, usage };
+    return { answers, model, provider, usage, truncated };
   } catch (err) {
     if (err?.name === "AbortError" || err?.status === 401) throw err;
     logEvent({

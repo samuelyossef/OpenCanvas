@@ -201,3 +201,18 @@ test("preço por token: fixo no Gemini; no OpenRouter, o do modelo no catálogo 
     globalThis.window = previous;
   }
 });
+
+test("extração usa o modelo de extração, não o escolhido na aba, e só com OpenRouter", async () => {
+  assert.equal((await run({ task: "extract" })).sent.length, 0);
+  const cut = new Response(JSON.stringify({ model: "liquid/d1.2", answers: { q: { noul: 1 } }, truncated: true }));
+  const { result, sent } = await run({
+    task: "extract",
+    provider: "openrouter",
+    disabled: true,
+    prefs: { functions: { decisions: { model: "meu/modelo" } }, routing: { zdr: true } },
+    responses: [new Response("{}", { status: 429 }), cut],
+  });
+  assert.deepEqual(sent.map((s) => s.body.model), ["cloudflare/clairic", "liquid/d1.2"]);
+  assert.equal(sent[0].body.provider.zdr, true);
+  assert.equal(result.truncated, true);
+});
