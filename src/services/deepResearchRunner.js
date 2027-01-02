@@ -7,6 +7,7 @@ import { DOC_KEY_PREFIX, documentFileNames, documentFindings, followUpPassages, 
 import { DOCUMENT_CITATION_RULE } from "../lib/canvasDocumentText.js";
 import { t } from "../i18n/index.js";
 import { reduceResearchSteps, finishResearchSteps } from "../lib/researchSteps.js";
+import { NO_SOURCE_PREFIX } from "../lib/citations.js";
 import { missingByRule } from "./deepResearchCoverage.js";
 
 /** Removes [n] markers from a worker's text: its numbers mean nothing outside that call. */
@@ -195,7 +196,7 @@ export function createResearchDeps({ callText, callDecisions, signal, documentIn
       const docFindings = documentFindings(documentIndex, subquestion);
       const findings = [...webFindings, ...docFindings];
       if (findings.length === 0) {
-        return { findings: [{ key: `sem-fonte:${subquestion.slice(0, 80)}`, label: "Sem fonte web", text: summary }] };
+        return { findings: [{ key: `${NO_SOURCE_PREFIX}${subquestion.slice(0, 80)}`, label: "Sem fonte web", text: summary }] };
       }
       return { findings };
     },

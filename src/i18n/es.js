@@ -527,7 +527,7 @@ export default {
   "research.confirm": "Investigación amplia: {count} búsquedas en paralelo, con un límite fijo de llamadas de texto. ¿Continuar?",
   "research.paused": "Plan listo. Revisa las subpreguntas y pulsa Reanudar investigación para ejecutar las búsquedas.",
   "research.cancelled": "Investigación cancelada.",
-  "research.noEvidence": "Ninguna búsqueda dio resultado, así que el informe no se escribió. Pulsa Reanudar investigación para intentarlo de nuevo.",
+  "research.noEvidence": "Ninguna búsqueda devolvió fuentes, así que el informe no se escribió. Pulsa Reanudar investigación para intentarlo de nuevo.",
   "research.progress.mode": "Investigación en modo {mode}",
   "research.progress.plan": "Plan con {count} subpreguntas",
   "research.progress.workers": "Buscando {count} subpreguntas en paralelo",

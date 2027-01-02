@@ -197,7 +197,8 @@ test("retomar refaz a subpergunta que falhou, mesmo com o teto da rodada anterio
 test("nenhum achado: não escreve relatório, diz o motivo e devolve o plano para retomar", async () => {
   for (const [worker, reason] of [
     [async () => { throw new Error("rede caiu"); }, "rede caiu"],
-    [async () => ({ findings: [finding("sem-fonte:x", "  ")] }), ""],
+    [async () => ({ findings: [finding("https://x.com", "  ")] }), ""],
+    [async () => ({ findings: [finding("sem-fonte:x", "resposta de memória")] }), ""],
   ]) {
     const { deps, calls } = fakeDeps({ worker });
     const result = await runDeepResearch({ question: "A vs B", deps });

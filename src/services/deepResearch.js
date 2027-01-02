@@ -16,7 +16,7 @@ import {
   spendGenerative,
   hardCap,
 } from "../lib/deepResearchPlan.js";
-import { buildSourceList, citedSources, validateCitations } from "../lib/citations.js";
+import { buildSourceList, citedSources, NO_SOURCE_PREFIX, validateCitations } from "../lib/citations.js";
 
 /** Longest text kept from one finding when it goes to synthesis (about 1,000 tokens). */
 export const MAX_FINDING_CHARS = 4000;
@@ -55,7 +55,7 @@ function applyOutcomes(plan, outcomes) {
   }, plan);
 }
 
-const hasFindings = (plan) => plan.subquestions.some((q) => q.status === "done" && q.findings?.length > 0);
+const hasSources = (plan) => plan.subquestions.some((q) => q.findings?.some((f) => !String(f.key ?? "").startsWith(NO_SOURCE_PREFIX)));
 
 /** Numbers the findings, asks for the report and keeps only citations that point to a real source. */
 async function writeReport({ plan, deps, signal }) {
@@ -105,7 +105,7 @@ async function writeReport({ plan, deps, signal }) {
  *
  * route -> direct (simple questions)
  * route -> planning -> approval -> dispatch -> searchWorker (one per subquestion, in parallel)
- *       -> collect -> gapCheck -> dispatch (one extra round) or synthesis (no report when nothing was found)
+ *       -> collect -> gapCheck -> dispatch (one extra round) or synthesis (no report when no source was found)
  */
 function buildResearchGraph({ question, deps, mode, resume, approve, emit, signal }) {
   // Plan as seen by progress events: updated as each worker ends, before the graph joins them.
@@ -203,9 +203,10 @@ function buildResearchGraph({ question, deps, mode, resume, approve, emit, signa
   };
 
   const synthesis = async ({ plan }) => {
-    // Without evidence the model would write from memory: no report, and the plan goes back so the person can resume it.
-    if (!hasFindings(plan)) {
-      return { result: { mode: plan.mode, text: "", sources: [], invalid: [], plan, noEvidence: true, reason: lastFailure } };
+    // Without a source the model would write from memory: no report, and every subquestion goes back as failed, so the person can resume it.
+    if (!hasSources(plan)) {
+      const failed = { ...plan, subquestions: plan.subquestions.map((q) => ({ ...q, status: "failed", findings: [] })) };
+      return { result: { mode: plan.mode, text: "", sources: [], invalid: [], plan: failed, noEvidence: true, reason: lastFailure } };
     }
     emit({ type: "synthesis" });
     return { result: await writeReport({ plan, deps, signal }) };
@@ -258,7 +259,7 @@ function buildResearchGraph({ question, deps, mode, resume, approve, emit, signa
  *   signal   AbortSignal; cancelling throws an AbortError
  *
  * Returns { mode, text, sources, invalid, plan } or { mode, cancelled: true, plan }.
- * When no search found anything, text is "" and the result also has { noEvidence: true, reason }.
+ * When no search found a source, text is "" and the result also has { noEvidence: true, reason }.
  */
 export async function runDeepResearch({ question, deps, mode, resume, approve, onEvent = () => {}, signal }) {
   const graph = buildResearchGraph({ question, deps, mode, resume, approve, emit: (event) => onEvent(event), signal });

@@ -1,6 +1,9 @@
 // Source list and citation checks for Deep Research and document answers.
 // Pure: no browser APIs.
 
+/** Key prefix of a worker answer that came with no source. It may complement a report, never support one alone. */
+export const NO_SOURCE_PREFIX = "sem-fonte:";
+
 const CITATION = /\[(\d{1,3})\]/g;
 
 /**
