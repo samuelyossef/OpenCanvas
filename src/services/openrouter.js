@@ -651,7 +651,7 @@ export async function openRouterDecisions({ model, fallbacks = [], state, questi
       if (tentativas.length) {
         logEvent({ category: "decisions", message: `Decisions respondeu com ${json.model || modelId} depois de ${tentativas.length} falha(s)`, details: { tentativas } });
       }
-      return { model: json.model || modelId, answers: json.answers, usage: json.usage };
+      return { model: json.model || modelId, answers: json.answers, usage: json.usage, truncated: json.truncated };
     } catch (err) {
       if (err?.name === "AbortError") throw err;
       const status = err?.status;

@@ -36,3 +36,11 @@ export function readScore(answer) {
   const levels = Object.values(read.probabilities || {}).filter(Number.isFinite);
   return { score: read.score, confidence: levels.length ? Math.max(...levels) : numberOr(read.confidence) };
 }
+
+/** An extraction answer. A null `value` means the document does not have the field; a null result, no answer. */
+export function readExtract(answer, type) {
+  const read = answerOf(answer, `extract_${type}`);
+  if (read?.value === undefined) return null;
+  const { value, confidence, span } = read;
+  return { value, confidence: numberOr(confidence), span: Array.isArray(span) && Number.isFinite(span[0]) ? span : null };
+}

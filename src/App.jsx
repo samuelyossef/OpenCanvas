@@ -3,7 +3,8 @@ import { t } from "./i18n";
 import { useLanguage } from "./i18n/useLanguage.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Archive, ArchiveRestore, Copy, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, GitCompare, Bell, CheckCheck } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, Edit3, Eye, FileText, History, Loader2, MessageSquare, PenLine, Plus, Search, Settings, Sparkles, Square, Table2, Trash2, Volume2, VolumeX, Wand2, X, FileSearch,
+  GitCompare, Bell, CheckCheck } from "lucide-react";
 
 import { AIComposer } from "./components/AIComposer";
 import { CanvasDocumentView } from "./components/CanvasDocumentView";
@@ -23,6 +24,7 @@ import { mergeDocumentPages, validateDocumentCitations } from "./lib/citations.j
 import { loadDocumentIndexByKey, loadOrBuildDocumentIndex } from "./services/ragIndexStore";
 import { documentSetKey } from "./lib/ragDocuments.js";
 import { versionsBeforeReplace } from "./lib/canvasVersions";
+import ExtractFieldsPanel from "./components/ExtractFieldsPanel.jsx";
 import { ToolCallsSection } from "./components/ToolCallsSection";
 import { agentStepToEntry, finishResearchSteps } from "./lib/researchSteps";
 import { makeCoverageCheck } from "./services/deepResearchCoverage";
@@ -129,6 +131,8 @@ export function App() {
   const [canvasWidgetPos, setCanvasWidgetPos] = useState(null);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  // Chat that will receive the fields extracted from documents; null while the panel is closed.
+  const [extractChatId, setExtractChatId] = useState(null);
   const [isApplyingQuickAction, setIsApplyingQuickAction] = useState(false);
   const [editingCanvasMsgId, setEditingCanvasMsgId] = useState(null);
   const [editingCanvasDraft, setEditingCanvasDraft] = useState("");
@@ -564,6 +568,32 @@ export function App() {
   // --------------------------------------------------------------------------
   // Canvas, Ações Rápidas e Exportação de Documentos / Agentes
   // --------------------------------------------------------------------------
+  // The table of extracted fields replaces the Canvas; what was there stays as a version.
+  const handleApplyExtraction = useCallback(
+    (extracted) => {
+      updateChatById(extractChatId, (prev) => ({
+        ...prev,
+        canvasData: {
+          ...(prev.canvasData || {}),
+          ...extracted,
+          title: t("extract.canvasTitle"),
+          mode: "text",
+          isResearchArtifact: false,
+          sources: [],
+          ocrSources: [],
+          imageUrl: null,
+          imageBase64: null,
+          imageMimeType: null,
+          versions: versionsBeforeReplace(prev.canvasData, extracted.content),
+        },
+      }));
+      setExtractChatId(null);
+      setCanvasTab("preview");
+      setCanvasOpen(true);
+    },
+    [extractChatId, updateChatById]
+  );
+
   const handleUpdateCanvasData = useCallback(
     (patch, chatId) => {
       const currentChatId = chatId || latestChatRef.current.id;
@@ -2659,6 +2689,18 @@ ${CANVAS_CLARIFY_RULE}`;
                   </button>
                 )}
 
+                {/* Not over a workbook or an image: the table would take their place. */}
+                {!["image", "workbook"].includes(activeChat?.canvasData?.mode) && (
+                  <button
+                    type="button"
+                    onClick={() => setExtractChatId(activeChatId)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+                  >
+                    <FileSearch className="size-3.5" />
+                    <span className="hidden sm:inline">{t("extract.button")}</span>
+                  </button>
+                )}
+
                 {activeChat?.canvasData?.mode !== "image" &&
                   Boolean(activeChat?.canvasData?.content?.trim()) && (
                     <button
@@ -2936,6 +2978,14 @@ ${CANVAS_CLARIFY_RULE}`;
         )}
         {originalOpen && (
           <OriginalDocumentPanel target={originalTarget} onClose={handleCloseOriginal} />
+        )}
+        {extractChatId && (
+          <ExtractFieldsPanel
+            hidden={originalOpen}
+            onApply={handleApplyExtraction}
+            onOpenOriginal={handleOpenOriginal}
+            onClose={() => setExtractChatId(null)}
+          />
         )}
         </div>
 

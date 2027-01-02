@@ -15,7 +15,7 @@ export const LOG_LIMIT = 500;
 export const LOG_STORAGE_KEY = "espaco_branco_logs_v1";
 export const LOG_ENABLED_KEY = "espaco_branco_logs_enabled_v1";
 export const LOG_LEVELS = ["info", "warn", "error"];
-export const LOG_CATEGORIES = ["chat", "imagem", "decisions", "preencher", "anexo", "canvas", "voz", "app"];
+export const LOG_CATEGORIES = ["chat", "imagem", "decisions", "preencher", "extrair", "anexo", "canvas", "voz", "app"];
 
 const MASK = "[mascarado]";
 const OMITTED = "[omitido]";
